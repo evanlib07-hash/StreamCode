@@ -1,5 +1,6 @@
 import {spawn} from 'node:child_process'
-import {existsSync} from 'node:fs'
+import {existsSync,readdirSync} from 'node:fs'
+import {homedir} from 'node:os'
 import {delimiter,isAbsolute,join,resolve} from 'node:path'
 import {createInterface} from 'node:readline'
 import {redact} from '../shared/safe.js'
@@ -14,8 +15,27 @@ function executable(){
     ?? resolve(process.execPath,'..','codex.exe')
 }
 
+// Larp Code shows Codex's own subagents in Stack. When the app is launched from
+// an Orca terminal, Codex would otherwise inherit Orca's session variables and
+// skills and fan work out to Orca workers that Larp Code cannot see.
+const ORCA_SKILL=/^(orca|orchestration$)/
+export function codexIsolation(env=process.env,home=homedir()){
+  const roots=[join(home,'.agents','skills'),join(env.CODEX_HOME||join(home,'.codex'),'skills')]
+  const skills=[]
+  for(const root of roots){
+    let names=[]
+    try{names=readdirSync(root)}catch{continue}
+    for(const name of names){
+      const file=join(root,name,'SKILL.md')
+      if(ORCA_SKILL.test(name)&&existsSync(file))skills.push(file)
+    }
+  }
+  const args=skills.length?['-c','skills.config=['+skills.map(p=>'{path='+JSON.stringify(p)+',enabled=false}').join(',')+']']:[]
+  return {args,env:Object.fromEntries(Object.entries(env).filter(([key])=>!/^ORCA_/i.test(key)))}
+}
+
 // One private stdio connection. Codex owns sign-in and all credential handling.
-export function codexRPC({cwd, onNotification, onRequest, onDisconnect, spawnImpl=spawn}={}){
+export function codexRPC({cwd, onNotification, onRequest, onDisconnect, spawnImpl=spawn, isolation=codexIsolation}={}){
   const pending=new Map()
   let child, reader, starting, closed=false, seq=0
 
@@ -97,8 +117,9 @@ export function codexRPC({cwd, onNotification, onRequest, onDisconnect, spawnImp
   }
   async function connect(){
     try{
-      child=spawnImpl(executable(),['app-server','--stdio'],{
-        cwd, windowsHide:true, shell:false, stdio:['pipe','pipe','ignore']
+      const isolated=isolation()
+      child=spawnImpl(executable(),[...isolated.args,'app-server','--stdio'],{
+        cwd, env:isolated.env, windowsHide:true, shell:false, stdio:['pipe','pipe','ignore']
       })
       child.once('error',()=>finish(new Error('Could not start Codex. Install the Codex CLI or set CODEX_BIN to the executable.')))
       child.once('exit',failed)

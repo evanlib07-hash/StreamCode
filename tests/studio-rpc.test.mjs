@@ -11,6 +11,7 @@ async function connected(t,callbacks={}){
   child.stdin.on('data',bytes=>sent.push(JSON.parse(bytes.toString())))
   const rpc=codexRPC({
     ...callbacks,onDisconnect:error=>errors.push(error),
+    isolation:()=>({args:[],env:{}}),
     spawnImpl:(_exe,args,options)=>{
       assert.deepEqual(args,['app-server','--stdio'])
       assert.equal(options.shell,false)
@@ -62,4 +63,25 @@ test('Codex stdio rejects unknown requests, times out calls, and closes pending 
   await assert.rejects(pending,/Lost connection/)
   await assert.rejects(rpc.call('test'),/not connected/)
   assert.equal(errors.length,1)
+})
+
+test('Codex runs without Orca session variables or Orca skills',async t=>{
+  const {mkdtempSync,mkdirSync,writeFileSync,rmSync}=await import('node:fs')
+  const {tmpdir}=await import('node:os')
+  const {join}=await import('node:path')
+  const {codexIsolation}=await import('../adapters/studio-rpc.mjs')
+  const home=mkdtempSync(join(tmpdir(),'larp-home-'))
+  t.after(()=>rmSync(home,{recursive:true,force:true}))
+  for(const name of ['orca-cli','orchestration','imagegen']){
+    mkdirSync(join(home,'.agents','skills',name),{recursive:true})
+    writeFileSync(join(home,'.agents','skills',name,'SKILL.md'),'---\nname: '+name+'\n---\n')
+  }
+  const {args,env}=codexIsolation({PATH:'/bin',ORCA_AGENT_SESSION_ID:'x',orca_pairing_code:'y'},home)
+  assert.deepEqual(env,{PATH:'/bin'})
+  assert.equal(args[0],'-c')
+  assert.match(args[1],/^skills\.config=\[/)
+  assert.ok(args[1].includes(JSON.stringify(join(home,'.agents','skills','orca-cli','SKILL.md'))))
+  assert.ok(args[1].includes('orchestration'))
+  assert.ok(!args[1].includes('imagegen'))
+  assert.deepEqual(codexIsolation({},join(home,'missing')).args,[])
 })
