@@ -1,0 +1,73 @@
+# Launch Larp Code
+
+## Windows desktop
+
+Open **Larp Code Setup.exe** on a Windows x64 computer with Microsoft Edge WebView2 Runtime. The wizard installs the app for your Windows account and adds a Start menu shortcut. Leave **Open Larp Code** checked. This preview build is unsigned. The first launch checks for Node.js and Codex and installs missing components in your local app data folder. Complete any ChatGPT sign-in yourself.
+
+## Use Stack
+
+Larp Code opens in **Split view** with chat on the left and Stack on the right. Choose a project and send a prompt. The lead gets its own terminal until it delegates work. Each worker then gets a color and a terminal. Select a terminal or the lead to inspect its task, token usage, tool calls, files and time. Arrow keys move between terminals. Escape closes the details. All counts come from the session's reported activity. An ordinary solo task can finish with zero subagents.
+
+Choose **Agents only** to fill the window with Stack. Use **Chat** for a wider conversation and **Stack** to return. **Ctrl+K** searches threads, **Ctrl+Shift+N** starts one and **F11** toggles full screen in the desktop app.
+
+## Stream in OBS
+
+With a thread open, select **OBS** and copy the URL into a 1920 × 1080 Browser Source on the same computer. **Show agents and stats only** leaves the conversation out of the display response. This option starts checked when you open OBS from **Agents only**. Check the preview before going live. Agent names, task descriptions and filenames can still contain private information. The link is scoped to this thread. Copy a new one to broadcast a different thread.
+
+## Try the replay
+
+Open **Stack.html** offline or use **Replay** in the app. The example uses simulated activity and sends no model requests. Press **Space** to pause, seek with the timeline or choose **Failed test** and **Recovery** to see the same run at different moments. Use **Open app** to return to your live workspace from the in-app replay.
+
+## Source checkout
+
+The desktop build instructions are in `packaging/README.md` in the source tree. For browser access from a source checkout, double-click **Start Larp Code.cmd** on Windows or run this in PowerShell.
+
+```powershell
+& '.\Start Larp Code.cmd'
+```
+
+On macOS or Linux, run the following in the source folder to use the browser version.
+
+```sh
+sh setup.sh
+```
+
+If [Node.js 22 or newer](https://nodejs.org/en/download) is installed you can also run `node setup.mjs` directly. Both launchers check for Node. If missing, they download the [official Node 24 archive](https://nodejs.org/dist/latest-v24.x/) for your processor, check its SHA-256 against the published manifest and extract it to the app’s private runtime directory. This leaves your system PATH unchanged.
+
+The launcher checks for the [Codex CLI](https://developers.openai.com/codex/cli/) on your PATH, in the Windows Codex app and in Larp Code’s private tools directory. If missing, it uses npm to install `@openai/codex` privately. The live app runs without any development dependencies.
+
+Project files stay in the folders you choose. Chat history and patches are stored locally in the Larp Code folder under your local app data directory. Submit tasks only for folders you trust. Select **Open diff** below a completed edit to review the patch.
+
+The browser launcher prints the loopback address, normally [127.0.0.1:4174](http://127.0.0.1:4174/). If that port belongs to another app it selects an available one. The desktop and browser clients can share a running workspace. Closing the window leaves the local server running. The installer keeps projects and history separate from your program files. Uninstalling keeps your projects, conversations and Codex sign-in on this computer.
+
+## Video prompts
+
+Click the video icon beside the paperclip to record your screen or camera, or choose a clip up to 60 seconds long. You can also drag a video into chat. Review the preview and click **Attach clip**. Type a question if you like, then send or queue it. Click the attached thumbnail to review it again.
+
+The original video stays in the browser. Codex receives up to ten sampled frames with timestamps. With a model that supports audio, you can opt in to recording your microphone or including an uploaded clip’s audio. Screen recording captures no system audio. Review the frames and audio for private details before sending. Larp Code saves the clip name, length, frame count and audio indicator in your local chat. Codex manages its own thread history.
+
+For recording, use a browser that supports the selected source, such as desktop Edge or Chrome. Allow camera, microphone or screen access only for the source you want to use. File selection also works without capture permissions.
+
+## First sign-in
+
+Codex manages your ChatGPT sign-in. If prompted, use the account button in Larp Code and complete sign-in in your own browser. Keep credentials out of agent messages. If your CLI uses an API key, switch to ChatGPT with `codex login` and reconnect. The launcher only checks sign-in status. It sends no prompts.
+
+## Options
+
+Append any of these options to either command.
+
+| Option | Effect |
+| --- | --- |
+| `--check` | Check Node, Codex sign-in and app availability without installing or starting anything. |
+| `--dry-run` | Print what setup finds and the address it would use. |
+| `--browser` | Open a browser tab instead of an app window. |
+| `--no-open` | Start or reuse the server and print its URL without opening a window. |
+| `--no-install` | Skip automatic installation. |
+| `--port 4330` | Prefer another port on first launch. An already running workspace takes precedence. |
+
+## Troubleshooting
+
+- If the app cannot open a window, paste the printed address into your browser on the same computer.
+- If another agent started the server from a sandbox, use the desktop launcher outside that sandbox so it can discover your running workspace and existing sign-in.
+- For a custom CLI installation, set `CODEX_BIN` to the full path of the native Codex executable. On Windows, point it at `codex.exe`.
+- The local data directory is `%LOCALAPPDATA%\Larp Code` on Windows and `~/.local/share/Larp Code` elsewhere. Keep this directory private. If a different version already runs, finish any active tasks and close that server before switching versions.

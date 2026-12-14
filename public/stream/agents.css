@@ -1,0 +1,96 @@
+.sa-agents {
+  --sa-muted: #819299;
+  --sa-cold: #586c78;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  font: 400 1em/1.3 "JetBrains Mono", monospace;
+  font-variant-ligatures: none;
+  white-space: pre;
+  color: var(--ink);
+}
+.sa-agents * { box-sizing: border-box; min-width: 0 }
+.sa-agents button {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--tone);
+  padding: 0;
+  margin: 0;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  line-height: inherit;
+}
+.sa-agents button:focus-visible { outline: 1px solid var(--ink); outline-offset: -2px }
+.sa-agents button:hover, .sa-agents button[aria-pressed=true] { background: color-mix(in srgb, var(--tone) 7%, transparent) }
+.sa-agents button[data-state=crashed], .sa-agents[data-state=crashed] { background: #2a101ac9 }
+.sa-agents .sa-line, .sa-agents .sa-activity, .sa-agents .sa-name, .sa-agents .sa-task,
+.sa-agents .sa-focus, .sa-agents .sa-stats, .sa-agents .sa-tokens {
+  display: block;
+  white-space: pre;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sa-agents .sa-line, .sa-agents .sa-activity { color: var(--sa-muted) }
+.sa-agents .sa-task { color: var(--tone); font-weight: 600 }
+.sa-agents .sa-name { font-weight: 600 }
+.sa-agents [data-ink=read] { color: var(--c) }
+.sa-agents [data-ink=edit] { color: var(--g) }
+.sa-agents [data-ink=test] { color: var(--a) }
+.sa-agents [data-ink=plan] { color: var(--m) }
+.sa-agents [data-ink=crash], .sa-agents [data-state=crashed] .sa-activity { color: var(--r) }
+.sa-agents[data-kind=idle] { color: var(--sa-muted); display: grid; place-items: center }
+.sa-agents[data-kind=tiles], .sa-agents[data-kind=panes] { display:grid }
+.sa-agents .sa-pane {
+  border: 1px solid var(--tone);
+  border-radius: .45em;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: 0;
+  padding: var(--sa-pad) .75em;
+  overflow: hidden;
+}
+.sa-agents .sa-pane > * { width:100%; flex: 0 0 auto }
+.sa-agents .sa-pane[data-state=done] { border-color: color-mix(in srgb,var(--tone) 60%, transparent) }
+.sa-agents .sa-pane[data-state=done] .sa-line { color: #697d87 }
+.sa-agents .sa-head { display:flex; align-items:center; gap:.55em; margin-bottom:auto }
+.sa-agents .sa-pane .sa-tokens { flex:0 0 auto }
+.sa-agents[data-kind=panes] .sa-pane { border-radius: .15em; padding-inline:.6em }
+.sa-agents[data-kind=panes] .sa-head { background:color-mix(in srgb,var(--tone) 9%,transparent);padding-left:.12em }
+.sa-agents[data-kind=table], .sa-agents[data-kind=timeline] {
+  display:grid;
+  grid-template-columns:100%;
+  grid-auto-rows:minmax(0,1.45em);
+  align-content: start;
+}
+.sa-agents .sa-row {
+  display:grid;
+  grid-template-columns:8em minmax(0,1fr) 10.5em 4.6em 5em 3em;
+  align-items:center;
+  column-gap:.6em;
+  line-height: 1.16;
+  min-height:0;
+  overflow:hidden;
+}
+.sa-agents .sa-row .sa-tokens, .sa-agents .sa-percent { color:var(--ink); text-align:right }
+.sa-agents .sa-spark { overflow:hidden; text-align:right }
+.sa-agents .sa-meter { color:var(--sa-muted); overflow:hidden }
+.sa-agents[data-kind=timeline] .sa-row { grid-template-columns:7.6em minmax(0,1fr) }
+.sa-agents .sa-history { display:flex;align-items:center; color:#344957; white-space:pre; letter-spacing:0; line-height:1.16 }
+.sa-agents .sa-piece { text-align:center; overflow:hidden; min-width:0 }
+.sa-agents .sa-piece:is([data-ink=read],[data-ink=edit],[data-ink=test],[data-ink=plan]) {
+  background:currentColor;
+  height:.92em;
+  margin-inline-end:.06em;
+}
+.sa-agents[data-kind=cam] { line-height:1.4 }
+.sa-agents .sa-rail { display:flex; align-items:center; gap:1.1em; font-size:.85em; height:1.6em }
+.sa-agents .sa-focus { color:var(--tone);font-weight:600 }
+.sa-agents .sa-stats { color:#aec0cb }
+.sa-agents .sa-pick { display:flex; margin-left:auto; flex:none }
+.sa-agents .sa-choose { width:1.55em; text-align:center; color:var(--tone); opacity:.78 }
+.sa-agents .sa-choose.sa-active,.sa-agents .sa-choose:hover { opacity:1 }
+.sa-agents .sa-choose[aria-pressed=true] { box-shadow:inset 0 -1px var(--tone) }

@@ -1,0 +1,186 @@
+import {createHash} from 'node:crypto'
+import {makeMeter,redact} from '../shared/safe.js'
+
+const colors=['#e8eeed','#57c7ff','#5af78e','#ffd166','#ff9f43','#ff6ac1','#ff686a','#c79cff']
+const workerId=thread=>'agent-'+createHash('sha256').update(thread).digest('hex').slice(0,12)
+const file=path=>redact(String(path||'').split(/[\\/]/).at(-1)).replace(/[\x00-\x1f]/g,'').slice(0,64)
+const label=(value,fallback)=>typeof value==='string'&&/^[\p{L}\p{N}_. -]{1,32}$/u.test(value)&&redact(value)===value?value:fallback
+const count=n=>Number.isSafeInteger(n)&&n>0?n:0
+
+// Inspect commands locally for categories only. Arguments, output, diffs, and
+// prompts must never be copied to the broadcast event feed.
+function command(item){
+ const actions=item.commandActions||[]
+ if(actions.length&&actions.every(a=>['read','listFiles','search'].includes(a.type))){
+  const a=actions[0]
+  const task=a.type==='read'?'Read '+(file(a.path)||'file'):a.type==='search'?'Search files':'List files'
+  return {tool:'read',task}
+ }
+ const cmd=String(item.command||'').trim().replace(/^.*?\s(?:-lc|-command|-c)\s+["']?/i,'').replace(/^(?:cd|set-location)\s+[^;&]+(?:&&|;)\s*/i,'')
+ if(/^(?:get-content|select-string|get-childitem|cat|rg|ls|grep|findstr)\b/i.test(cmd))return {tool:'read',task:'Read files'}
+ const script=cmd.replace(/^(?:npm(?:\.cmd)?|npx|pnpm|yarn|bun|deno|cargo|dotnet|go|make)\s+(?:run\s+)?/i,'')
+ if(/^(?:test|check|pytest|jest|vitest|playwright\s+test|node\s+--test|python3?\s+-m\s+(?:pytest|unittest))\b/i.test(script))
+  return {tool:'test',task:'Run tests',check:'test'}
+ if(/^(?:build|compile|rojo\s+build|tsc|make|cmake\s+--build)\b/i.test(script))
+  return {tool:'bash',task:'Run build',check:'build'}
+ return {tool:'bash',task:'Run command'}
+}
+
+function changes({path,kind,diff=''}){
+ const lines=diff.split('\n')
+ if(!lines.at(-1))lines.pop()
+ let added=0,removed=0
+ if(kind?.type==='add')added=lines.length
+ else if(kind?.type==='delete')removed=lines.length
+ else for(const line of lines){
+  if(line.startsWith('+')&&!line.startsWith('+++ '))added++
+  if(line.startsWith('-')&&!line.startsWith('--- '))removed++
+ }
+ // Keep same-named files in different folders distinct without broadcasting paths.
+ const target=kind?.move_path||path
+ const fileId=target?createHash('sha256').update(String(target).replaceAll('\\','/')).digest('hex').slice(0,16):undefined
+ return {path:file(target)||'file',fileId,added,removed}
+}
+
+// One adapter per conversation. The caller routes only its own thread tree.
+// Resetting a turn never resets cumulative counters for the same Codex thread.
+export function studioEvents({emit,leadId='lead',clock,rootId,restore=[]}){
+ const meter=makeMeter(),people=new Map(),active=new Set(),totals=new Map(),fills=new Map()
+ const started=new Set(),completed=new Set(),delegated=new Set()
+ const post=(id,kind,fields={})=>emit(meter({t:clock(),id,kind,...fields}))
+ const idFor=thread=>!thread||thread===rootId?leadId:workerId(thread)
+ for(const e of restore){
+  const m=meter(e)
+  if(e.kind==='spawn')people.set(e.id,{name:e.name,role:e.role,color:e.color,parent:e.parent})
+  if(e.kind==='usage')totals.set(e.id,m.agent)
+  if(e.kind==='context')fills.set(e.id,e.fill)
+  if(e.kind==='handoff')delegated.add(e.to)
+ }
+ function join(id,parent=leadId,name,role){
+  if(active.has(id))return
+  if(!people.has(id)){
+   const n=people.size
+   people.set(id,id===leadId?{name:'Codex',role:'Lead',parent:null,color:colors[0]}:{
+    name:label(name,'Agent '+Math.max(1,n)),role:label(role,'Worker'),parent,color:colors[1+Math.max(0,n-1)%(colors.length-1)]
+   })
+  }
+  active.add(id)
+  post(id,'spawn',people.get(id))
+ }
+ function stop(id,reason){
+  if(!active.delete(id))return
+  if(reason)post(id,'crash',{reason})
+  else post(id,'finish')
+ }
+ function handoff(from,to,task){
+  if(from===to)return
+  if(task==='Delegate task'&&delegated.has(to))return
+  delegated.add(to)
+  post(from,'handoff',{to,task})
+ }
+ function usage(id,u){
+  if(!u?.total)return
+  const old=totals.get(id)||{input:0,output:0}
+  // Cached input and reasoning output are already included in these totals.
+  const input=count(u.total.inputTokens),output=count(u.total.outputTokens)
+  if(input<old.input||output<old.output)return
+  if(input>old.input||output>old.output){
+   totals.set(id,{input,output})
+   post(id,'usage',{input:input-old.input,output:output-old.output,cost:0})
+  }
+  if(count(u.modelContextWindow)&&u.last?.totalTokens!=null){
+   const fill=Math.min(1,count(u.last.totalTokens)/u.modelContextWindow)
+   if(fills.get(id)!==fill){fills.set(id,fill);post(id,'context',{fill})}
+  }
+ }
+ function collab(owner,item){
+  const id=item.senderThreadId?idFor(item.senderThreadId):owner
+  if(!people.has(id))join(id,owner)
+  const states=item.agentsStates||{}
+  const targets=new Set([...(item.receiverThreadIds||[]),...Object.keys(states)])
+  for(const thread of targets){
+   if(!thread)continue
+   const target=idFor(thread),status=states[thread]?.status
+   const spawn=item.tool==='spawnAgent',send=['sendMessage','sendInput','resumeAgent','followupTask'].includes(item.tool)
+   if(status==='notFound'||target===id)continue
+   if(!people.has(target)||status==='running'||status==='pendingInit'||(send&&item.tool!=='sendMessage'&&!status))join(target,id)
+   if(spawn||send)handoff(id,target,spawn?'Delegate task':'Follow up')
+   if(status==='errored')stop(target,'Task failed')
+   else if(status==='interrupted'||item.tool==='interruptAgent')stop(target,'Interrupted')
+   else if(status==='completed'||status==='shutdown'||item.tool==='closeAgent')stop(target)
+  }
+ }
+ function itemUpdate(id,item,done){
+  const key=id+':'+item.id
+  if(completed.has(key))return
+  const first=!started.has(key)
+  if(done)completed.add(key)
+  else started.add(key)
+  const tool=(tool,task)=>{if(first)post(id,'tool',{tool,task})}
+  switch(item.type){
+   case 'commandExecution':{
+    const cmd=command(item)
+    tool(cmd.tool,cmd.task)
+    if(done&&cmd.check&&item.status!=='declined'&&(item.exitCode!=null||item.status==='failed')){
+     const ok=item.status!=='failed'&&item.exitCode===0
+     post(id,'build',{check:cmd.check,ok,label:cmd.check==='test'?'Tests':'Build'})
+    }
+    break
+   }
+   case 'fileChange':{
+    const list=item.changes||[]
+    tool('edit','Edit '+(list.length===1?file(list[0].path):'files'))
+    if(done&&item.status==='completed')for(const change of list)post(id,'file',changes(change))
+    break
+   }
+   case 'webSearch':tool('read','Search web');break
+   case 'imageView':tool('read','View image');break
+   case 'imageGeneration':tool('edit','Generate image');break
+   case 'dynamicToolCall':case 'mcpToolCall':tool(item.readOnlyHint?'read':'bash','Use connected tool');break
+   case 'collabAgentToolCall':
+    if(done&&item.status==='completed')collab(id,item)
+    break
+   case 'subAgentActivity':{
+    if(!first||!item.agentThreadId)break
+    const target=idFor(item.agentThreadId)
+    if(item.kind==='started'||item.kind==='interacted'){
+     join(target,id,file(item.agentPath))
+     handoff(id,target,item.kind==='started'?'Delegate task':'Follow up')
+    }else stop(target,item.kind==='interrupted'?'Interrupted':null)
+    break
+   }
+  }
+ }
+ function accept(method,p={}){
+  if(method==='thread/started'){
+   const thread=p.thread,spawn=(thread?.source?.subAgent||thread?.source?.subagent)?.thread_spawn
+   const parent=thread?.parentThreadId||spawn?.parent_thread_id
+   if(!thread?.id)return
+   if(!parent||thread.id===rootId){rootId??=thread.id;return}
+   rootId??=parent
+   const from=idFor(parent),to=idFor(thread.id)
+   if(!people.has(from))join(from)
+   join(to,from,thread.agentNickname||spawn?.agent_nickname||file(spawn?.agent_path),thread.agentRole||spawn?.agent_role)
+   handoff(from,to,'Delegate task')
+   return
+  }
+  if(!p.threadId)return
+  rootId??=p.threadId
+  const id=idFor(p.threadId)
+  if(method==='turn/started')join(id)
+  else if(method==='turn/completed'){
+   const status=p.turn?.status
+   stop(id,status==='failed'?'Task failed':status==='interrupted'?'Interrupted':null)
+  }else if(method==='thread/tokenUsage/updated'){
+   if(!people.has(id))join(id)
+   usage(id,p.tokenUsage)
+  }else if(method==='item/started'||method==='item/completed'){
+   if(!p.item?.id)return
+   if(!people.has(id))join(id)
+   itemUpdate(id,p.item,method==='item/completed')
+  }else if(method==='error'&&!p.willRetry)stop(id,'Task failed')
+  else if(method==='thread/status/changed'&&p.status?.type==='systemError')stop(id,'Session error')
+  else if(method==='thread/closed')stop(id)
+ }
+ return {accept,resetTurn(){started.clear();completed.clear()}}
+}

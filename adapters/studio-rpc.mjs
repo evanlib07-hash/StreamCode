@@ -1,0 +1,127 @@
+import {spawn} from 'node:child_process'
+import {existsSync} from 'node:fs'
+import {delimiter,isAbsolute,join,resolve} from 'node:path'
+import {createInterface} from 'node:readline'
+import {redact} from '../shared/safe.js'
+
+function executable(){
+  if(process.env.CODEX_BIN)return resolve(process.env.CODEX_BIN)
+  if(process.platform!=='win32')return 'codex'
+  // On Windows an unqualified executable name can pick up a binary from the project.
+  const dirs=(process.env.PATH||'').split(delimiter)
+  if(process.env.LOCALAPPDATA)dirs.push(join(process.env.LOCALAPPDATA,'Programs','OpenAI','Codex','bin'))
+  return dirs.filter(isAbsolute).map(dir=>join(dir,'codex.exe')).find(path=>existsSync(path))
+    ?? resolve(process.execPath,'..','codex.exe')
+}
+
+// One private stdio connection. Codex owns sign-in and all credential handling.
+export function codexRPC({cwd, onNotification, onRequest, onDisconnect, spawnImpl=spawn}={}){
+  const pending=new Map()
+  let child, reader, starting, closed=false, seq=0
+
+  function finish(error){
+    if(closed)return
+    closed=true
+    reader?.close()
+    for(const request of pending.values()){
+      clearTimeout(request.timer)
+      request.reject(error??new Error('Codex connection closed.'))
+    }
+    pending.clear()
+    if(child?.pid && child.exitCode===null && !child.signalCode){
+      child.stdin.end()
+      const stop=setTimeout(()=>child.kill(),1000)
+      stop.unref()
+      child.once('exit',()=>clearTimeout(stop))
+    }
+    if(error)onDisconnect?.(error)
+  }
+  function failed(){
+    finish(new Error('Lost connection to local Codex. Reconnect to continue.'))
+  }
+  function write(message){
+    if(closed || !child?.stdin.writable)return false
+    try{
+      child.stdin.write(JSON.stringify(message)+'\n')
+      return true
+    }catch{
+      failed()
+      return false
+    }
+  }
+  function reply(id,result){return write({id,result})}
+  function reject(id,message){
+    return write({id,error:{code:-32601,message:message||'Unsupported request'}})
+  }
+  function receive(line){
+    if(closed || !line.trim())return
+    let msg
+    try{msg=JSON.parse(line)}catch{return failed()}
+    if(!msg || typeof msg!=='object')return failed()
+    const {method,id,params}=msg
+    if(typeof method==='string'){
+      if(id!=null && !onRequest)return reject(id)
+      try{
+        const result=id!=null ? onRequest(id,method,params) : onNotification?.(method,params)
+        Promise.resolve(result).catch(()=>id!=null ? reject(id,'Request failed') : failed())
+      }catch{
+        if(id!=null)reject(id,'Request failed')
+        else failed()
+      }
+      return
+    }
+    const request=pending.get(id)
+    if(!request)return // e.g. a late reply to a timed-out call
+    pending.delete(id)
+    clearTimeout(request.timer)
+    if(msg.error){
+      const err=new Error(redact(msg.error.message||'Codex request failed.').slice(0,500))
+      err.code=msg.error.code
+      request.reject(err)
+    }else request.resolve(msg.result)
+  }
+  function call(method,params={},timeoutMs=30000){
+    return new Promise((resolve,reject)=>{
+      const id=++seq
+      const timer=setTimeout(()=>{
+        pending.delete(id)
+        reject(new Error('Codex '+method+' timed out.'))
+      },Math.max(1,Math.min(120000,Number(timeoutMs)||30000)))
+      pending.set(id,{resolve,reject,timer})
+      if(!write({id,method,params})){
+        pending.delete(id)
+        clearTimeout(timer)
+        reject(new Error('Codex is not connected.'))
+      }
+    })
+  }
+  async function connect(){
+    try{
+      child=spawnImpl(executable(),['app-server','--stdio'],{
+        cwd, windowsHide:true, shell:false, stdio:['pipe','pipe','ignore']
+      })
+      child.once('error',()=>finish(new Error('Could not start Codex. Install the Codex CLI or set CODEX_BIN to the executable.')))
+      child.once('exit',failed)
+      child.stdin.on('error',failed)
+      child.stdout.on('error',failed)
+      reader=createInterface({input:child.stdout,crlfDelay:Infinity})
+      reader.on('error',failed)
+      reader.on('line',receive)
+      reader.once('close',failed)
+      const result=await call('initialize',{
+        clientInfo:{name:'swarmcast',title:'Swarmcast',version:'1.0.0'},
+        capabilities:{experimentalApi:false,requestAttestation:false}
+      },15000)
+      if(!write({method:'initialized'}))throw new Error('Codex disconnected during startup.')
+      return result
+    }catch(err){
+      finish(err)
+      throw err
+    }
+  }
+  function start(){
+    if(closed)return Promise.reject(new Error('Codex connection closed.'))
+    return starting??=connect()
+  }
+  return {start,call,reply,reject,close:()=>finish()}
+}

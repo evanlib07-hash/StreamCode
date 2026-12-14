@@ -1,0 +1,65 @@
+import {test} from 'node:test'
+import {strict as assert} from 'node:assert'
+import {EventEmitter} from 'node:events'
+import {PassThrough} from 'node:stream'
+import {codexRPC} from '../adapters/studio-rpc.mjs'
+
+async function connected(t,callbacks={}){
+  const child=Object.assign(new EventEmitter(),{stdin:new PassThrough(),stdout:new PassThrough()})
+  const sent=[], errors=[]
+  const send=message=>child.stdout.write(JSON.stringify(message)+'\r\n')
+  child.stdin.on('data',bytes=>sent.push(JSON.parse(bytes.toString())))
+  const rpc=codexRPC({
+    ...callbacks,onDisconnect:error=>errors.push(error),
+    spawnImpl:(_exe,args,options)=>{
+      assert.deepEqual(args,['app-server','--stdio'])
+      assert.equal(options.shell,false)
+      assert.equal(options.stdio[2],'ignore')
+      return child
+    }
+  })
+  t.after(()=>rpc.close())
+  const startup=rpc.start()
+  assert.equal(sent[0].method,'initialize')
+  send({id:sent[0].id,result:{userAgent:'test'}})
+  await startup
+  assert.deepEqual(sent[1],{method:'initialized'})
+  return {rpc,child,send,sent,errors}
+}
+
+test('Codex stdio routes interleaved replies, server requests and stream events',async t=>{
+  const messages=[]
+  const {rpc,send,sent,errors}=await connected(t,{
+    onNotification:(...args)=>messages.push(args),
+    onRequest:(id,method,params)=>rpc.reply(id,{decision:'decline'})
+  })
+  const a=rpc.call('account/read'), b=rpc.call('model/list')
+  send({id:sent[3].id,result:{data:[]}})
+  send({id:0,method:'item/commandExecution/requestApproval',params:{}})
+  send({method:'item/agentMessage/delta',params:{delta:'hey'}})
+  send({id:sent[2].id,result:{account:null}})
+  assert.deepEqual(await a,{account:null})
+  assert.deepEqual(await b,{data:[]})
+  assert.deepEqual(sent.at(-1),{id:0,result:{decision:'decline'}})
+  assert.deepEqual(messages,[['item/agentMessage/delta',{delta:'hey'}]])
+  rpc.close()
+  assert.deepEqual(errors,[])
+})
+
+test('Codex stdio rejects unknown requests, times out calls, and closes pending calls once',async t=>{
+  const {rpc,child,send,sent,errors}=await connected(t)
+  send({id:'unknown',method:'missing'})
+  assert.equal(sent.at(-1).error.code,-32601)
+  const late=rpc.call('model/list',{},15)
+  await assert.rejects(late,/timed out/)
+  send({id:sent.at(-1).id,result:{data:[]}})
+  const denied=rpc.call('test')
+  send({id:sent.at(-1).id,error:{code:42,message:'API_KEY=sk-testdummytest'}})
+  await assert.rejects(denied,e=>e.code===42 && e.message.includes('[REDACTED]'))
+  const pending=rpc.call('account/read')
+  child.emit('exit',1)
+  child.stdout.end()
+  await assert.rejects(pending,/Lost connection/)
+  await assert.rejects(rpc.call('test'),/not connected/)
+  assert.equal(errors.length,1)
+})

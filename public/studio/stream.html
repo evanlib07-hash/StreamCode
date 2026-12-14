@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stack replay · Larp Code</title>
+<link rel="icon" href="/studio/larp.svg">
+<link rel="stylesheet" href="/studio/cast.css">
+</head>
+<body id="lc-lab">
+ <header id="lc-bar"></header>
+ <main><aside id="lc-lines"></aside><section id="lc-stage" aria-label="Stream stats and agents"></section></main>
+ <footer id="lc-controls">
+  <button class="lc-toggle" aria-label="Pause replay"></button>
+  <time></time><input type="range" aria-label="Replay time" min="0" max="740" step=".25">
+  <button class="lc-speed" title="Replay speed">2×</button>
+  <label><select aria-label="Jump to a moment">
+    <option value="0" disabled>Jump to…</option>
+    <option value="22">First spawn</option>
+    <option value="335" selected>Full swarm</option>
+    <option value="501">Failed test</option>
+    <option value="582">Recovery</option>
+    <option value="717">Build done</option>
+  </select></label>
+ </footer>
+ <script type="module" src="/studio/preview.js"></script>
+</body>
+</html>

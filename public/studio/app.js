@@ -1,0 +1,592 @@
+import {studioBoard} from './board.js'
+import {cast} from './stream-ui.js'
+import {renderMessage} from './markdown.js'
+import {clipType,clipTitle,videoDialog} from './video.js'
+import {mountIcons,badge,designs,icon,since,filesChanged,workLog} from './ui.js'
+const $=selector=>document.querySelector(selector)
+const attr=(el,key,value)=>el.setAttribute(key,String(value))
+const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n}
+const appendButton=(root,label,fn,cls='popup')=>{
+ const b=node('button',label,cls);b.type='button';b.onclick=fn;root.append(b);return b
+}
+mountIcons()
+const params=new URLSearchParams(location.search)
+const lab=document.body.hasAttribute('data-lab')||location.pathname==='/chat-styles'
+const mock=lab?(await import('./lab.js')).preview():null
+const storage=(()=>{try{return window.localStorage}catch{return {getItem(){},setItem(){}}}})()
+const initialStyle=params.get('style')||storage.getItem(lab?'labStyle':'design')
+let design=designs.find(d=>d[0]===initialStyle)?.[0]||'carbon'
+const header=document.querySelector('[name=studio]').content,display=location.pathname==='/display'
+const board=studioBoard($('#board')),studio=$('#studio'),box=$('#prompt'),sheet=$('#sheet'),content=$('#sheetBody')
+let id=lab?mock.initial:location.hash.slice(1),project=lab?'harbor':storage.getItem('project'),data={},s=null,revision=0,epoch=0,busy=false,toastTimer,pollTimer,err='',lastPrompt='',lastDecision,lastNav,lastChoice
+const isActive=()=>['running','stopping'].includes(s?.status)
+const tablet=matchMedia('(max-width:1010px)'),small=matchMedia('(max-width:850px)')
+const drafts=new Map(),queuedDrafts=new Map(),closed=new Set()
+let paper=[],filter='all',reading=false
+const preference=k=>(lab?'lab:':'live:')+k
+let modeOwner=null,loading=true
+const streamHeader=$('#lc-bar'),streamStage=$('#lc-stage')
+let streamEnabled=false
+const streamer=cast({header:streamHeader,stage:streamStage,wrapper:document.body,display,exit:()=>setStreaming(false)})
+const obsButton=streamHeader.querySelector('.lc-obs')
+if(!display&&!lab){
+ const review=appendButton(streamHeader.querySelector('.lc-right'),'Review request',()=>{
+  if(innerWidth<735)setStreaming(false)
+  else streamer.expand(false)
+  $('#decision').scrollIntoView({block:'nearest'})
+ },'lc-review')
+ review.title='Open chat to review a pending request'
+}
+if(obsButton){obsButton.disabled=true;obsButton.onclick=()=>$('#obs').click()}
+function setStreaming(enable){
+ streamEnabled=enable
+ if(!display&&!lab)history.replaceState(null,'',location.pathname+(enable?'?stream=1':'?stream=0')+location.hash)
+ document.body.classList.toggle('lc-on',enable)
+ streamHeader.hidden=streamStage.hidden=!enable
+ if(enable){
+  studio.classList.add('collapsed','solo')
+  studio.classList.remove('panel')
+  $('#back').hidden=true
+  attr($('#monitor'),'aria-pressed',false)
+  updateStream()
+  streamer.redraw()
+ }else{
+  streamer.expand(false)
+  board.render(s,data.limits)
+  responsive()
+ }
+}
+function updateStream(){
+ if(!streamEnabled)return
+ const seconds=s?.createdAt?(Date.now()-s.createdAt)/1000:0
+ streamer.update(s?.events||[],seconds,s?.status||'idle',s?.id||'empty')
+}
+setInterval(()=>{if(streamEnabled&&isActive()&&!document.hidden)updateStream()},1000)
+$('#streamMode').onclick=()=>setStreaming(true)
+window.addEventListener('larp:stream-view',()=>{streamer.expand(false);setStreaming(true)})
+const ready=()=>data.account?.state==='ready'
+const name=()=>data.projects?.find(p=>p.id===project)
+const alertText=e=>e?.message==='Failed to fetch'?'Connection lost. Check that Larp Code is running.':e.message
+async function api(method,body={}){
+ if(lab)return mock.action(method,body)
+ const r=await fetch('/api/'+method,{method:'POST',headers:{'content-type':'application/json','x-studio':header},body:JSON.stringify(body)})
+ if(r.status===403){if(!box.value.trim()&&!paper.length&&!sheet.open)location.reload();throw Error('Server restarted. Copy your draft before refreshing.')}
+ const d=await r.json()
+ if(!r.ok)throw Error(d.error)
+ return d
+}
+function toast(message){clearTimeout(toastTimer);$('#toast').hidden=false;$('#toast').textContent=message;toastTimer=setTimeout(()=>$('#toast').hidden=true,3000)}
+async function copy(value){try{await navigator.clipboard.writeText(value);toast('Copied')}catch{window.prompt('Copy this text',value)}}
+function openSheet(title){
+ $('#sheet strong').textContent=title;content.replaceChildren()
+ if(!sheet.open)sheet.showModal()
+}
+$('#close').onclick=()=>sheet.close()
+sheet.addEventListener('click',e=>{if(e.target===sheet){const r=sheet.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)sheet.close()}})
+function showDesign(key,persist=true){
+ design=key;document.documentElement.dataset.design=key
+ if(persist)storage.setItem(lab?'labStyle':'design',key)
+ for(const btn of document.querySelectorAll('[data-theme]'))attr(btn,'aria-pressed',btn.dataset.theme===key)
+}
+function appearance(){
+ openSheet('Appearance')
+ for(const [key,label,description,color] of designs){
+  const b=appendButton(content,'',()=>{showDesign(key);sheet.close();layoutForDesign()},'design')
+  b.dataset.theme=key;attr(b,'aria-pressed',key===design)
+  const swatch=node('i');swatch.style.background=color
+  const info=node('span',label);info.append(node('small',description))
+  b.append(swatch,info,icon('check'))
+ }
+ if(!lab){const link=node('a','Watch a Stack replay ↗','compare');link.href='/styles?view='+streamer.view;link.target='_blank';link.rel='noopener';content.append(link)}
+}
+$('#themes').onclick=appearance
+function accountDialog(){
+ openSheet('ChatGPT subscription')
+ if(lab){content.append(node('p','The style preview uses sample conversations and never sends your prompts to Codex.'));return}
+ const a=data.account
+ const label={ready:'Connected through Codex using ChatGPT '+(a?.plan||'')+'.',offline:a?.error,other:'Codex is configured for a different sign-in method. Use codex login to sign in through ChatGPT, then reconnect.',signedOut:'Sign in with your ChatGPT account to use Codex.',connecting:'Connecting to Codex…'}
+ content.append(node('p',label[a?.state]||'Start the Larp Code server to connect.'))
+ content.append(node('p','Codex handles authentication and model requests. Studio saves chat history and patches on this computer.'))
+ if(a?.state==='signedOut'){
+  appendButton(content,'Sign in with ChatGPT',async e=>{
+   e.currentTarget.disabled=true
+   try{
+    const {url}=await api('login')
+    const link=node('a','Continue to ChatGPT ↗')
+    link.href=url;link.target='_blank';link.rel='noopener noreferrer';content.append(link);link.click()
+   }catch(e){content.append(node('p',alertText(e),'notice'))}
+  },'popup primary')
+ }
+ appendButton(content,'Reconnect',async()=>{try{await api('connect');sheet.close();refresh(true)}catch(e){content.append(node('p',alertText(e),'notice'))}})
+}
+$('#connection').onclick=$('#account').onclick=accountDialog
+function projectDialog(){
+ openSheet('Project folder')
+ if(name())content.append(node('p','Working in '+name().name),node('code',name().path))
+ const form=node('form')
+ form.innerHTML='<label>Open an existing folder<input name="path" placeholder="Paste an absolute folder path" autocomplete="off"></label><label>Or create a new project<input name="name" maxlength="70" placeholder="Project name" autocomplete="off"></label><p>Choose a folder you trust. Edit mode lets Codex change files there.</p><button class="popup primary">Open project</button>'
+ const [path,label]=form.querySelectorAll('input')
+ path.oninput=()=>{label.disabled=!!path.value};label.oninput=()=>{path.disabled=!!label.value}
+ const error=node('p','','notice')
+ if(!lab&&/Win/.test(navigator.platform)){
+  const browse=appendButton(path.parentNode,'Browse…',async()=>{
+   browse.disabled=true
+   try{
+    const selected=await api('browse')
+    if(selected.path){path.disabled=false;label.value='';path.value=selected.path;path.oninput()}
+   }catch(e){error.textContent=alertText(e)}
+   finally{browse.disabled=false}
+  })
+ }
+ form.onsubmit=async e=>{
+  e.preventDefault()
+  try{
+   const selected=await api('project',{path:path.value,name:label.value})
+   sheet.close();switchTo('',selected.id)
+  }catch(e){error.textContent=alertText(e)}
+ }
+ content.append(form,error);path.focus()
+}
+$('#add').onclick=$('#folder').onclick=projectDialog
+$('#pick').onclick=()=>{
+ openSheet('Switch project')
+ for(const p of data.projects||[])appendButton(content,p.name,()=>{sheet.close();switchTo('',p.id)}).title=p.path
+ appendButton(content,'+ Add project',projectDialog,'popup primary')
+}
+$('#obs').onclick=()=>{
+ openSheet('Stream this chat')
+ if(lab){content.append(node('p','Open a real chat in Larp Code to copy its OBS link.'));return}
+ const url=location.origin+'/display?view='+streamer.view+'#'+id
+ content.append(node('p','This view shows the prompts, replies, and agent activity for this chat. It hides your project path, approval dialogs, account limits, and file diffs.'))
+ content.append(node('p','Secrets can still appear in messages. Review the chat before sharing it. Add the URL as a 1920 × 1080 OBS browser source.'))
+ const link=node('a','Preview ↗');link.href=url;link.target='_blank';link.rel='noopener noreferrer'
+ const label=node('label'),toggle=node('input');toggle.type='checkbox'
+ label.className='lc-obsCheck';label.append(toggle,'Show agents and stats only')
+ toggle.checked=document.body.classList.contains('lc-expanded')
+ toggle.onchange=()=>{link.href=toggle.checked?url.replace('#','&focus=1#'):url}
+ toggle.onchange()
+ content.append(label)
+ appendButton(content,'Copy OBS URL',()=>copy(link.href),'popup primary')
+ content.append(link)
+}
+function showBoard(show,page){
+ if(display)return
+ if(streamEnabled&&!show)return
+ if(streamEnabled&&show)setStreaming(false)
+ const floating=small.matches
+ studio.classList.toggle('panel',floating&&show)
+ studio.classList.toggle('solo',floating||!show)
+ $('#back').hidden=!(floating&&show)
+ attr($('#monitor'),'aria-pressed',show)
+ if(show){
+  if(tablet.matches)studio.classList.add('collapsed')
+  if(page)$('#board [data-page='+page+']')?.click()
+ }
+}
+function layoutForDesign(){
+ if(display||streamEnabled)return
+ const side=design==='harbor'||(design==='signal'&&window.innerWidth>1280)
+ showBoard(!small.matches&&side,design==='signal'?'technical':'activity')
+}
+function responsive(){studio.classList.toggle('collapsed',tablet.matches||display||streamEnabled);layoutForDesign()}
+showDesign(design,!display)
+if(!display&&!lab&&(params.has('style')||params.has('view')))history.replaceState(null,'',location.pathname+(params.has('view')?'?stream=1':'')+location.hash)
+responsive()
+small.onchange=tablet.onchange=responsive
+$('#menu').onclick=$('#closeRail').onclick=$('#scrim').onclick=()=>studio.classList.toggle('collapsed')
+$('#monitor').onclick=$('#back').onclick=()=>showBoard($('#monitor').getAttribute('aria-pressed')!=='true')
+$('#usage').onclick=()=>lab?showBoard(true,'activity'):setStreaming(true)
+$('#new').onclick=$('#quickNew').onclick=()=>switchTo('',project)
+function switchTo(chat,pid){
+ drafts.set(id||project,{text:box.value,files:paper})
+ id=chat;project=pid;revision=0;s=null;lastChoice=null;lastDecision=null;lastNav=null;loading=true;modeOwner=null
+ updateStream()
+ if(!lab)history.replaceState(null,'',location.pathname+(streamEnabled?'?stream=1':'?stream=0')+(id?'#'+id:''))
+ const draft=drafts.get(id||project)
+ box.value=draft?.text||'';paper=draft?.files||[];files();resize()
+ $('#conversation').replaceChildren();$('#patches')?.remove();$('#decision').hidden=true;$('#pending').hidden=true
+ $('#search').value='';filter='all';closed.delete(pid)
+ if(tablet.matches||streamEnabled)studio.classList.add('collapsed')
+ board.clear();if(design==='signal')$('#board [data-page=technical]').click();renderInputs();refresh(true);if(!small.matches)box.focus()
+}
+function switchFilter(){
+ openSheet('Show threads')
+ for(const [key,label] of [['all','All threads'],['active','Working'],['done','Completed'],['error','Interrupted or failed']]){
+  const btn=appendButton(content,label,()=>{filter=key;navigation();sheet.close()},'choice')
+  if(filter===key)btn.append(icon('check'))
+ }
+}
+$('#filter').onclick=switchFilter
+$('#search').oninput=navigation
+function navigation(){
+ if(!data.projects)return
+ const search=$('#search').value.trim().toLowerCase()
+ const key=JSON.stringify([id,project,search,filter,[...closed],data.projects,data.chats.map(c=>[c.id,c.title,c.status,c.pendingApproval])])
+ if(lastNav===key)return
+ lastNav=key
+ attr($('#filter'),'aria-pressed',filter!=='all')
+ const target=$('#projects')
+ target.replaceChildren()
+ for(const p of data.projects){
+  const chats=data.chats.filter(c=>c.project===p.id&&(!search||(c.title+' '+p.name).toLowerCase().includes(search))&&
+   (filter==='all'||filter==='done'&&c.status==='idle'||filter==='active'&&['running','stopping'].includes(c.status)||filter===c.status))
+  if(!chats.length&&(search||filter!=='all'))continue
+  const fold=closed.has(p.id)&&!search
+  const row=node('div','','project-head')
+  const toggle=appendButton(row,'',()=>{if(fold)closed.delete(p.id);else closed.add(p.id);navigation()},'fold')
+  toggle.append(icon(fold?'next':'chevron'));toggle.title=fold?'Expand project':'Collapse project';attr(toggle,'aria-label',toggle.title)
+  const b=appendButton(row,'',()=>switchTo('',p.id),'project-name')
+  b.append(badge(p.name),node('span',p.name));attr(b,'aria-label',p.name);b.title=p.path
+  const plus=appendButton(row,'',()=>switchTo('',p.id),'project-add')
+  plus.append(icon('plus'));plus.title='New thread in '+p.name;attr(plus,'aria-label',plus.title)
+  target.append(row)
+  if(fold)continue
+  if(!id&&p.id===project){
+   const n=appendButton(target,'New thread',()=>box.focus(),'topic new-thread');attr(n,'aria-current',true)
+  }
+  for(const item of chats){
+   const x=appendButton(target,'',()=>switchTo(item.id,p.id),'topic')
+   attr(x,'aria-current',item.id===id);x.title=item.title
+   const state=item.pendingApproval?'Approval':item.status==='running'?'Working':item.status==='stopping'?'Stopping':item.status==='error'?'Stopped':since(item.updatedAt)
+   const time=node('small',state);time.dataset.status=item.pendingApproval?'approval':item.status
+   x.append(node('span',item.title),time)
+  }
+ }
+ if(!target.childElementCount)target.append(node('p','No matching threads','empty-result'))
+}
+function selectOptions(el,list,want){
+ el.replaceChildren()
+ for(const x of list)el.append(new Option(x.label,x.value))
+ if(list.some(x=>x.value===want))el.value=want
+}
+function efforts(effort){
+ const m=data.models?.find(m=>m.id===$('#model').value)
+ selectOptions($('#effort'),(m?.efforts||[]).map(value=>({value,label:value[0].toUpperCase()+value.slice(1)})),effort||m?.effort)
+ $('#effort').hidden=!m?.efforts?.length
+}
+const selectedModel=()=>data.models?.find(m=>m.id===$('#model').value)
+$('#model').onchange=()=>{storage.setItem(preference('model'),$('#model').value);efforts();renderInputs()}
+function controls(){
+ const current=id||project
+ if(modeOwner!==current){$('#mode').value=s?.mode||'edit';modeOwner=current}
+ const list=data.models
+ const key=JSON.stringify([id,list.map(m=>m.id)])
+ if(lastChoice===key)return
+ lastChoice=key
+ const selected=s?.model||storage.getItem(preference('model'))||list.find(m=>m.default)?.id
+ selectOptions($('#model'),list.map(m=>({label:m.name,value:m.id})),selected)
+ if(!list.length)$('#model').append(new Option('Codex',''))
+ efforts(s?.effort)
+}
+function renderInputs(){
+ if(display)return
+ const active=isActive()
+ $('#send').disabled=loading||busy||reading||!ready()||(!box.value.trim()&&!paper.length)||!!s?.queued||s?.status==='stopping'
+ $('#videoPrompt').disabled=$('#attach').disabled=busy||loading||reading
+ $('#mode').disabled=loading
+ $('#stop').hidden=!active;$('#stop').disabled=s?.status==='stopping'
+ $('#obs').disabled=!s
+ if(obsButton){obsButton.disabled=!s;obsButton.title=s?'Stream this chat in OBS':'Start a thread to get its OBS link'}
+ const label=active?'Queue follow-up':'Send'
+ attr($('#send'),'aria-label',label);$('#send').title=label
+ box.placeholder=active?'Queue a follow-up…':s?'Ask for a follow-up…':'Ask anything, or drop files here…'
+}
+function resize(){box.style.height='auto';box.style.height=Math.max(48,box.scrollHeight)+'px';renderInputs()}
+function files(){
+ const target=$('#files');target.replaceChildren();target.hidden=!paper.length
+ paper.forEach((item,index)=>{
+  const tag=node('div','','file-tag')
+  if(item.type===clipType){
+   const preview=appendButton(tag,'',()=>openClip(null,item),'clip-badge')
+   const img=node('img');img.src=item.data[0].url;img.alt=''
+   preview.title='Review video prompt';preview.append(img,icon('video'),node('span',clipTitle(item)))
+  }else{
+   if(item.type.startsWith('image/')){const img=node('img');img.src=item.data;img.alt=item.name;tag.append(img)}
+   else tag.append(icon('file'))
+   tag.append(node('span',item.name))
+  }
+  const remove=appendButton(tag,'',()=>{paper.splice(index,1);files();renderInputs()},'remove')
+  remove.append(icon('x'));attr(remove,'aria-label','Remove '+item.name)
+  target.append(tag)
+ })
+}
+function openClip(file,existing){
+ if(display||sheet.open||busy||reading)return
+ if(!existing&&paper.length>=4)return toast('Attach up to four files.')
+ if(!existing&&paper.some(x=>x.type===clipType))return toast('Remove the attached clip before adding another.')
+ const source=id||project
+ openSheet('Video prompt')
+ videoDialog({sheet,content,node,appendButton,icon,model:selectedModel(),withAudio:data.models?.find(m=>m.audio),lab,file,existing,save:item=>{
+  if(source!==(id||project))throw Error('The active conversation changed. Reopen this clip in your new chat.')
+  const other=paper.filter(x=>x!==existing)
+  if(other.reduce((n,x)=>n+x.size,item.size)>6*1024*1024)throw Error('Files must total 6 MB or less. Try a shorter clip.')
+  paper=[...other,item];files();renderInputs()
+  requestAnimationFrame(()=>box.focus())
+ }})
+}
+$('#videoPrompt').onclick=()=>openClip(undefined,paper.find(x=>x.type===clipType))
+async function attach(selected){
+ const source=id||project
+ if(reading||display||busy||sheet.open)return
+ const video=selected.find(f=>f.type.startsWith('video/')||/\.(mp4|m4v|webm|mov|mkv)$/i.test(f.name))
+ if(video)return selected.length===1?openClip(video):toast('Attach the video separately so you can review it first.')
+ reading=true;renderInputs()
+ try{
+  const next=[...paper]
+  for(const f of selected){
+   if(next.length>=4)throw Error('Attach up to four files.')
+   if(f.size+next.reduce((n,x)=>n+x.size,0)>6*1024*1024)throw Error('Files must total 6 MB or less.')
+   let type=f.type,data
+   if(['image/png','image/jpeg','image/webp'].includes(type)){
+    data=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>no(Error('Unable to read image.'));r.readAsDataURL(f)})
+   }else{
+    if(f.size>320000||type.startsWith('image/')||type.startsWith('video/'))throw Error('Choose PNG, JPEG, WebP or a small text file.')
+    type='text/plain';data=await f.text()
+    if(data.includes('\0')||data.includes('\ufffd'))throw Error('Choose UTF-8 text files.')
+    if(data.length+next.reduce((n,x)=>n+(x.type===type?x.data.length:0),0)>80000)throw Error('Text files can total up to 80,000 characters.')
+   }
+   next.push({name:f.name,size:f.size,type,data})
+  }
+  if(source===(id||project)){paper=next;files();box.focus()}
+ }catch(e){toast(e.message)}
+ finally{reading=false;renderInputs()}
+}
+$('#attach').onclick=()=>$('#file').click()
+$('#file').onchange=e=>{void attach([...e.target.files]);e.target.value=''}
+box.onpaste=e=>{if(e.clipboardData.files.length){e.preventDefault();attach([...e.clipboardData.files])}}
+document.ondragover=e=>{if(e.dataTransfer.types.includes('Files')){e.preventDefault();$('#compose').classList.add('drag')}}
+document.ondragleave=e=>{if(!e.relatedTarget)$('#compose').classList.remove('drag')}
+document.ondrop=e=>{e.preventDefault();$('#compose').classList.remove('drag');attach([...e.dataTransfer.files])}
+box.oninput=resize
+box.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!$('#send').disabled)$('#compose').requestSubmit()}}
+$('#compose').onsubmit=async e=>{
+ e.preventDefault()
+ if($('#send').disabled)return
+ const text=box.value,initial=id,initialProject=project
+ const queueing=isActive(),sending=paper
+ if(sending.some(item=>item.audio)&&!selectedModel()?.audio)return toast('Choose a model with audio support or turn off audio in your clip.')
+ const args={id,project,text,attachments:sending.map(({name,type,data,duration,audio})=>({name,type,data,duration,audio})),model:$('#model').value,effort:$('#effort').value,mode:$('#mode').value}
+ busy=true;renderInputs()
+ try{
+  const reply=await api(queueing?'queue':'send',args)
+  if(queueing)queuedDrafts.set(initial,{text,files:sending})
+  if(id===initial&&project===initialProject){
+   if(box.value===text)box.value=''
+   paper=[];files()
+   drafts.delete(id||project)
+   if(!id){id=reply.id;modeOwner=id;loading=true;if(!lab)history.replaceState(null,'','#'+id)}
+   resize();box.focus()
+  }
+  refresh(true)
+ }catch(e){toast(alertText(e))}
+ finally{busy=false;renderInputs()}
+}
+$('#stop').onclick=async()=>{
+ try{await api('stop',{id});refresh(true)}catch(e){toast(alertText(e))}
+}
+function decision(request){
+ const target=$('#decision')
+ if(lastDecision===request?.key)return
+ lastDecision=request?.key;target.hidden=!request;target.replaceChildren()
+ if(!request)return
+ const inputs=new Map(),key=request.key
+ async function answer(allow){
+  const answers=Object.fromEntries([...inputs].map(([k,n])=>[k,n.value]))
+  try{await api('answer',{id,key,allow,answers});target.hidden=true;refresh(true)}
+  catch(e){toast(alertText(e))}
+ }
+ if(request.kind==='questions'){
+  for(const q of request.questions){
+   const label=node('label',q.question),input=node('input');label.append(input);target.append(label);inputs.set(q.id,input)
+   for(const option of q.options||[])appendButton(label,option.label,()=>{input.value=option.label}).title=option.description
+  }
+  appendButton(target,'Reply',()=>answer(true),'primary')
+ }else{
+  target.append(node('strong',request.kind==='command'?'Allow this command?':'Allow this file change?'))
+  for(const text of [request.reason,request.path,request.host])if(text)target.append(node('p',text))
+  if(request.command)target.append(node('pre',request.command))
+  for(const file of request.changes||[]){
+   target.append(node('p',file.kind.type+' · '+file.path),node('pre',file.diff))
+  }
+  appendButton(target,'Allow once',()=>answer(true),'primary')
+  appendButton(target,'Decline',()=>answer(false))
+ }
+}
+function changesCard(text){
+ const totals=filesChanged(text)
+ if(!totals.length)return
+ const group=node('div','','patches')
+ const head=node('div','','patch-heading')
+ const fold=appendButton(head,'',()=>{group.classList.toggle('expanded');attr(fold,'aria-expanded',group.classList.contains('expanded'))},'toggle-files')
+ const counts=rows=>{
+  const more=rows.reduce((n,r)=>n+r.add,0),less=rows.reduce((n,r)=>n+r.del,0)
+  const wrap=node('span','','counts')
+  wrap.append(node('b','+'+more),node('b','−'+less))
+  return wrap
+ }
+ attr(fold,'aria-expanded',false)
+ fold.append(icon('next'),totals.length+(totals.length===1?' changed file':' changed files'),counts(totals))
+ const diff=appendButton(head,'',()=>showBoard(true,'changes'),'open-diff')
+ diff.append(icon('diff'),'Open diff')
+ group.append(head)
+ for(const row of totals){
+  const line=appendButton(group,'',()=>showBoard(true,'changes'),'changed-file')
+  line.append(icon('file'),node('span',row.path),counts([row]))
+ }
+ return group
+}
+function messages(){
+ const root=$('#conversation'),scroll=$('#chat'),messages=s?.messages||[]
+ const follow=lastPrompt!==id||scroll.scrollHeight-scroll.scrollTop-scroll.clientHeight<100
+ lastPrompt=id
+ $('#intro').hidden=messages.length>0||display
+ studio.classList.toggle('empty',!display&&!messages.length)
+ const latest=messages.findLastIndex(m=>m.role==='user')
+ for(let i=0;i<messages.length;i++){
+  const m=messages[i],user=m.role==='user'
+  if(!root.children[i])root.append(node('article'))
+  const row=root.children[i]
+  if(!row.body||row.dataset.role!==m.role){
+   row.dataset.role=m.role;row.body=node('div');row.replaceChildren(row.body)
+   if(!display&&m.role!=='notice'){
+    const bar=node('div','','message-actions')
+    if(m.startedAt){const date=new Date(m.startedAt);bar.append(node('time',date.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})))}
+    const clipboard=appendButton(bar,'',()=>copy(row.body.original),'copy-message')
+    clipboard.append(icon('copy'));clipboard.title='Copy message';attr(clipboard,'aria-label','Copy message')
+    if(user){
+     const reuse=appendButton(bar,'',()=>{box.value=[box.value,m.text].filter(Boolean).join('\n');resize();box.focus()},'reuse')
+     reuse.append(icon('write'));reuse.title='Reuse prompt';attr(reuse,'aria-label','Reuse prompt')
+    }
+    row.append(bar)
+   }
+  }
+  if(row.body.original!==m.text){
+   renderMessage(row.body,m,{display,copy});row.body.original=m.text
+   if(m.attachments?.length){
+    const files=node('div','','file-labels')
+    for(const item of m.attachments){
+     const tag=node('span'),clip=item.type===clipType;tag.append(icon(clip?'video':'file'),clip?clipTitle(item):item.name);tag.title=item.name;files.append(tag)
+    }
+    row.body.prepend(files)
+   }
+  }
+  if(user){
+   const start=m.eventStart??(i===latest?0:null)
+   const finish=m.eventEnd??s.events.length
+   const working=i===latest&&isActive()
+   const key=[start,finish,working,m.finishedAt].join('/')
+   if(row.logKey!==key&&start!=null){
+    row.logKey=key
+    const open=row.log?.open
+    row.log?.remove()
+    if(finish>start||working||m.finishedAt){
+     row.log=workLog(s,m,s.events.slice(start,finish),working)
+     row.log.open=open===true;row.append(row.log)
+    }
+   }
+  }
+ }
+ while(root.children.length>messages.length)root.lastChild.remove()
+ const after=$('#patches')
+ if(!display&&s?.diff){
+  if(after?.original!==s.diff){
+   after?.remove()
+   const card=changesCard(s.diff)
+   if(card){card.id='patches';card.original=s.diff;root.after(card)}
+  }
+ }else after?.remove()
+ if(follow)scroll.scrollTop=scroll.scrollHeight
+ updateJump()
+}
+function updateJump(){
+ const v=$('#chat')
+ $('#latest').hidden=display||v.scrollHeight-v.scrollTop-v.clientHeight<120
+}
+$('#chat').onscroll=updateJump
+$('#latest').onclick=()=>$('#chat').scrollTo({top:$('#chat').scrollHeight,behavior:'smooth'})
+function warning(){
+ const target=$('#warning')
+ target.replaceChildren()
+ const message=err||data.storageError||(data.account?.state==='connecting'?'Connecting to Codex…':!ready()?'Connect ChatGPT to start coding.':'')
+ target.hidden=!message
+ if(message){
+  target.append(message)
+  if(!err&&!ready()&&data.account?.state!=='connecting')appendButton(target,'Account',accountDialog,'')
+ }
+}
+function render(){
+ if(!display&&!streamEnabled)board.render(s,data.limits)
+ updateStream()
+ if(display){
+  $('#title').textContent=s?'Codex · '+s.model:'Waiting for this chat'
+  messages()
+  if(!s)$('#intro').hidden=true
+  return
+ }
+ if(s)project=s.project
+ if(!name())project=data.projects[0].id
+ if(!lab)storage.setItem('project',project)
+ navigation();controls();renderInputs()
+ const p=name()
+ $('#folder').replaceChildren(badge(p.name),node('span',p.name));$('#folder').title=p.path
+ $('#pick').replaceChildren(badge(p.name),p.name,icon('chevron'))
+ $('#title').textContent=s?.title||'New thread'
+ $('#title').title=s?.title||p.path
+ const a=data.account
+ const plan=a.plan&&a.plan!=='unknown'?a.plan[0].toUpperCase()+a.plan.slice(1):''
+ $('#accountName').textContent=lab?'Preview':ready()?('ChatGPT '+plan):a.state==='connecting'?'Connecting…':'Connect ChatGPT'
+ $('#account').classList.toggle('ready',ready())
+ $('#connection').hidden=false;$('#connection').title=ready()?'ChatGPT connected':'Connect ChatGPT'
+ $('#connection').textContent=lab?'Preview':ready()?'ChatGPT':a.state==='connecting'?'Connecting…':'Sign in'
+ $('#connection').classList.toggle('ready',ready())
+ $('#progress').hidden=!isActive()
+ $('#progress').textContent=s?.request?'Waiting for you':s?.status==='stopping'?'Stopping…':s?.events?.at(-1)?.task||'Codex is working…'
+ $('#pending').hidden=!(s?.queued||s?.draft)
+ if(s&&!s.queued&&!s.draft)queuedDrafts.delete(s.id)
+ if(s?.queued||s?.draft){
+  const draft=!s.queued,text=s.queued||s.draft
+  $('#pending').replaceChildren(node('span',(draft?'Unsent · ':'Queued · ')+text))
+  appendButton($('#pending'),draft?'Restore':'Remove',async()=>{
+   try{
+    const prev=queuedDrafts.get(id)
+    await api('unqueue',{id,draft})
+    box.value=[box.value,prev?.text??text].filter(Boolean).join('\n')
+    if(prev){paper=[...paper,...prev.files];files();queuedDrafts.delete(id)}
+    else if((s.draftAttachments||s.queuedAttachments)?.length)toast('Select the attachments again before sending.')
+    resize();refresh(true)
+   }catch(e){toast(alertText(e))}
+  },'')
+ }
+ warning();decision(s?.request);messages()
+}
+async function refresh(force=false){
+ clearTimeout(pollTimer)
+ const t=++epoch
+ try{
+  const next=await api(display?'display':'state',{id,since:force?0:revision,...(display?{agentsOnly:params.get('focus')==='1'}:{})})
+  if(t!==epoch)return
+  if(err){err='';if(!display)warning()}
+  if('session' in next||next.projects){
+   data=next;s=data.session||null;loading=false
+   if(!s&&id&&!display){id='';history.replaceState(null,'',location.pathname)}
+   if(!lab&&!display&&id)storage.setItem('recentThread',id)
+   render();revision=data.version
+  }
+ }catch(e){if(t===epoch){err=alertText(e);if(!display)warning();else $('#title').textContent=err}}
+ finally{if(t===epoch)pollTimer=setTimeout(()=>refresh(),isActive()?185:1100)}
+}
+studio.classList.toggle('display',display)
+if(display||!lab&&params.get('stream')!=='0'&&(params.has('view')||params.get('stream')==='1'||innerWidth>=735))setStreaming(true)
+if(lab)mock.mount({designs,switchTo,showDesign:key=>{showDesign(key);layoutForDesign()},getDesign:()=>design,refresh:()=>refresh(true)})
+if(!lab&&!display)window.addEventListener('storage',e=>{
+ if(e.key==='design'&&designs.some(d=>d[0]===e.newValue)){showDesign(e.newValue,false);layoutForDesign()}
+})
+document.onvisibilitychange=()=>{if(!document.hidden)refresh(true)}
+document.onkeydown=e=>{
+ if(sheet.open)return
+ if(!display&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();streamer.expand(false);studio.classList.remove('collapsed');$('#search').focus();return}
+ if(lab&&!e.target.matches('textarea,input,select')&&/^[1-5]$/.test(e.key))$('#lab [data-theme="'+designs[Number(e.key)-1][0]+'"]').click()
+ if(!display&&e.key.toLowerCase()==='n'&&(e.metaKey||e.ctrlKey)&&e.shiftKey){e.preventDefault();streamer.expand(false);switchTo('',project)}
+ if(e.key==='Escape'&&small.matches){showBoard(false);studio.classList.add('collapsed')}
+}
+renderInputs();refresh(true)

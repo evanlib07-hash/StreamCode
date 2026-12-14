@@ -1,0 +1,262 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {mkdtempSync,readFileSync,unlinkSync,rmdirSync} from 'node:fs'
+import {join} from 'node:path'
+import {tmpdir} from 'node:os'
+import {createStudio} from '../adapters/studio.mjs'
+
+const png={name:'C:\\private\\icon.png',type:'image/png',data:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='}
+const txt={name:'../docs/brief\n\u202e.md',type:'text/plain',data:'Private attachment contents'}
+
+async function fixture(t,models=[{model:'test',isDefault:true}]){
+ const home=mkdtempSync(join(tmpdir(),'larp-attachment-test-'))
+ const projectsDir=join(home,'scratch'),db=join(home,'chats.json')
+ const starts=[]
+ let notice
+ function transport({onNotification}){
+  notice=onNotification
+  return {start(){},close(){},async call(method,params){
+   switch(method){
+    case 'account/read':return {account:{type:'chatgpt'}}
+    case 'account/rateLimits/read':return {}
+    case 'model/list':return {data:models}
+    case 'thread/start':return {thread:{id:'thread'},modelProvider:'openai',sandbox:{type:'workspaceWrite'}}
+    case 'turn/start':{
+     starts.push(params.input)
+     const turn={id:String(starts.length)}
+     notice('turn/started',{threadId:'thread',turn})
+     return {turn}
+    }
+    case 'turn/interrupt':
+     notice('turn/completed',{threadId:'thread',turn:{id:params.turnId,status:'interrupted'}})
+     return {}
+    default:throw Error('Unexpected provider method: '+method)
+   }
+  }}
+ }
+ const studio=createStudio({home,projectsDir,transport})
+ t.after(()=>{
+  studio.close()
+  unlinkSync(db)
+  rmdirSync(join(projectsDir,'Playground'))
+  rmdirSync(projectsDir)
+  rmdirSync(home)
+ })
+ await studio.connect()
+ const {action}=studio
+ const project=(await action('state')).projects[0].id
+ const state=async id=>(await action('state',{id})).session
+ const send=body=>action('send',{project,...body})
+ const finish=(status='completed')=>notice('turn/completed',{threadId:'thread',turn:{id:String(starts.length),status}})
+ return {action,state,send,starts,finish,notice,history:()=>readFileSync(db,'utf8')}
+}
+
+test('Stack closes active spans exactly once when a thread drops',async t=>{
+ const {send,state,notice}=await fixture(t)
+ const {id}=await send({text:'Start work'})
+ notice('thread/started',{thread:{id:'worker',parentThreadId:'thread'}})
+ notice('thread/closed',{threadId:'thread'})
+ notice('thread/closed',{threadId:'thread'})
+ const s=await state(id)
+ assert.equal(s.status,'error')
+ const ended=s.events.filter(e=>e.kind==='crash')
+ assert.equal(ended.length,2)
+ assert.deepEqual(new Set(ended.map(e=>e.id)),new Set(s.events.filter(e=>e.kind==='spawn').map(e=>e.id)))
+})
+
+test('Codex receives native inline images and labelled text while Studio stores labels only',async t=>{
+ const {send,starts,state,finish,history}=await fixture(t)
+ const {id}=await send({text:' Check this ',attachments:[png,txt]})
+ assert.deepEqual(starts[0],[
+  {type:'text',text:'Check this',text_elements:[]},
+  {type:'image',url:png.data},
+  {type:'text',text:'Attached file: brief .md\n\n'+txt.data,text_elements:[]}
+ ])
+ finish()
+ const s=await state(id)
+ assert.deepEqual(s.messages[0].attachments,[{name:'icon.png',type:'image/png'},{name:'brief .md',type:'text/plain'}])
+ for(const payload of [JSON.stringify(s),history()]){
+  assert(!payload.includes(png.data))
+  assert(!payload.includes(txt.data))
+  assert(!payload.includes('private'))
+ }
+})
+
+test('attachment-only sends and queued turns preserve order and exclusive event ranges',async t=>{
+ const {send,starts,state,action,finish}=await fixture(t)
+ const {id}=await send({attachments:[png]})
+ assert.equal((await state(id)).title,'icon.png')
+ assert.deepEqual(starts[0],[{type:'image',url:png.data}])
+ await assert.rejects(action('queue',{id,attachments:[{...png,data:'https://example.invalid/image.png'}]}),/inline image/)
+ await action('queue',{id,text:'',attachments:[txt]})
+ const queued=await state(id)
+ assert.equal(queued.queued,'brief .md')
+ assert(!JSON.stringify(queued).includes(txt.data))
+ finish()
+ assert.match(starts[1][0].text,/Private attachment contents/)
+ finish()
+ const {messages:[first,next],events}=await state(id)
+ assert.equal(first.eventStart,0)
+ assert.equal(first.eventEnd,next.eventStart)
+ assert.equal(next.eventEnd,events.length)
+ for(const turn of [first,next]){
+  assert(turn.startedAt>0&&turn.finishedAt>=turn.startedAt)
+  assert.deepEqual(events.slice(turn.eventStart,turn.eventEnd).map(e=>e.kind),['spawn','finish'])
+ }
+})
+
+test('failed and interrupted turns include timing and event boundaries',async t=>{
+ const {send,state,action,finish}=await fixture(t)
+ const {id}=await send({text:'Stop me'})
+ await action('queue',{id,attachments:[png]})
+ await action('stop',{id})
+ const stopped=await state(id)
+ assert.equal(stopped.draft,'icon.png')
+ assert.deepEqual(stopped.draftAttachments,[{name:'icon.png',type:'image/png'}])
+ assert(!JSON.stringify(stopped).includes(png.data))
+ assert.equal(stopped.messages[0].eventEnd,stopped.events.length)
+ assert(stopped.messages[0].finishedAt>=stopped.messages[0].startedAt)
+ await send({id,text:'Fail me'})
+ finish('failed')
+ const failed=await state(id)
+ const turn=failed.messages.find(m=>m.text==='Fail me')
+ assert.equal(failed.status,'error')
+ assert.equal(turn.eventEnd,failed.events.length)
+ assert(turn.finishedAt>=turn.startedAt)
+})
+
+test('server rejects malformed, unsupported and oversized attachments before creating a turn',async t=>{
+ const {send,starts}=await fixture(t)
+ const huge=Buffer.alloc(3*1024*1024+1)
+ huge.write('ffd8ff',0,'hex')
+ const jpeg={name:'large.jpg',type:'image/jpeg',data:'data:image/jpeg;base64,'+huge.toString('base64')}
+ for(const attachments of [
+  null,{},[null],[{...txt,data:3}],Array(5).fill(txt),
+  [{...txt,data:'a'.repeat(79999)},txt],[{...txt,data:'a\0b'}],
+  [{...png,type:'image/svg+xml'}],[{...png,type:'image/webp'}],
+  [{...png,data:'data:image/png;base64,bm90IGFuIGltYWdl'}],
+  [{...png,data:png.data+'!!!'}],[jpeg,jpeg]
+ ])await assert.rejects(send({attachments}))
+ await assert.rejects(send({text:' '}))
+ assert.equal(starts.length,0)
+})
+
+// Distinct JPEG signature fixtures let the synthetic client check ordering.
+const frameUrl=i=>'data:image/jpeg;base64,'+Buffer.from([0xff,0xd8,0xff,0xe0,i,0xff,0xd9]).toString('base64')
+const clip={name:'../take.webm',type:'video/frames',duration:4.5,data:[{time:0,url:frameUrl(1)},{time:4.5,url:frameUrl(2)}]}
+
+test('clip-only turns and follow-ups send chronological JPEG frames and retain only clip metadata',async t=>{
+ const {send,starts,action,state,finish,history}=await fixture(t)
+ const {id}=await send({attachments:[clip]})
+ const label={name:'take.webm',type:'video/frames',duration:4.5,count:2}
+ assert.equal((await state(id)).title,label.name)
+ assert.match(starts[0][0].text,/take\.webm \(4\.5 seconds\).*sampled frames.*without audio/)
+ assert.deepEqual(starts[0].slice(1),[
+  {type:'text',text:'Frame at 0 seconds',text_elements:[]},
+  {type:'image',url:clip.data[0].url},
+  {type:'text',text:'Frame at 4.5 seconds',text_elements:[]},
+  {type:'image',url:clip.data[1].url}
+ ])
+ await action('queue',{id,attachments:[clip]})
+ const pending=await state(id)
+ assert.equal(pending.queued,label.name)
+ assert.deepEqual(pending.queuedAttachments,[label])
+ assert(!JSON.stringify(pending).includes('data:image/'))
+ finish()
+ assert.deepEqual(starts[1],starts[0])
+ finish()
+ const session=await state(id)
+ for(const message of session.messages)assert.deepEqual(message.attachments,[label])
+ assert(!JSON.stringify(session).includes('data:image/'))
+ assert(!history().includes('data:image/'))
+})
+
+test('clip validation enforces length, strict timestamps, JPEG encoding and shared size and file limits',async t=>{
+ const {send,starts}=await fixture(t)
+ const single=clip.data[0]
+ const withTime=time=>({...single,time})
+ for(const duration of [undefined,NaN,Infinity,0,-1,'4.5',60.01]){
+  await assert.rejects(send({attachments:[{...clip,duration}]}),/duration/)
+ }
+ for(const data of [
+  null,[],[null],[{}],Array.from({length:11},(_,i)=>withTime(i/10)),
+  [withTime(-1)],[withTime(4.51)],[withTime(NaN)],[withTime(Infinity)],[withTime('1')],
+  [single,single],[withTime(2),withTime(1)],
+  [{time:1,url:png.data}],[{time:1,url:'https://example.invalid/1.jpg'}],
+  [{time:1,url:'data:image/jpeg;base64,AAAA'}],[{time:1,url:frameUrl(2)+'!'}],
+ ]){
+  await assert.rejects(send({attachments:[{...clip,data}]}))
+ }
+ await assert.rejects(send({attachments:[clip,clip]}),/one video/)
+ await assert.rejects(send({attachments:[png,png,txt,txt,clip]}),/four files/)
+ const bytes=Buffer.alloc(6*1024*1024)
+ bytes.write('ffd8ff',0,'hex')
+ const image={name:'large.jpg',type:'image/jpeg',data:'data:image/jpeg;base64,'+bytes.toString('base64')}
+ await assert.rejects(send({attachments:[image,clip]}),/6 MB/)
+ assert.equal(starts.length,0)
+ const data=Array.from({length:10},(_,i)=>withTime(i*6))
+ await send({text:'Inspect this',attachments:[txt,{...clip,duration:60,data},txt,png]})
+ assert.equal(starts[0].filter(part=>part.type==='image').length,11)
+})
+
+function wav(pcmBytes=3200){
+ const b=Buffer.alloc(44+pcmBytes)
+ b.write('RIFF');b.writeUInt32LE(b.length-8,4);b.write('WAVEfmt ',8)
+ b.writeUInt32LE(16,16);b.writeUInt16LE(1,20);b.writeUInt16LE(1,22)
+ b.writeUInt32LE(16000,24);b.writeUInt32LE(32000,28)
+ b.writeUInt16LE(2,32);b.writeUInt16LE(16,34)
+ b.write('data',36);b.writeUInt32LE(pcmBytes,40)
+ return b
+}
+const wavUrl=b=>'data:audio/wav;base64,'+b.toString('base64')
+const narrated={...clip,audio:wavUrl(wav())}
+const voiceModel=()=>({model:'voice',inputModalities:['text','image','audio']})
+
+test('narration goes only to an audio-capable model, including queued sends and model list refresh',async t=>{
+ const models=[{model:'silent',isDefault:true},voiceModel()]
+ const {send,starts,action,state,finish,history}=await fixture(t,models)
+ assert.deepEqual((await action('state')).models.map(m=>m.audio),[false,true])
+ await assert.rejects(send({attachments:[narrated]}),/does not accept audio/)
+ assert.equal(starts.length,0)
+ const {id}=await send({model:'voice',attachments:[narrated]})
+ assert.match(starts[0][0].text,/narration/)
+ assert.deepEqual(starts[0].at(-1),{type:'audio',url:narrated.audio})
+ await assert.rejects(action('queue',{id,model:'silent',attachments:[narrated]}),/does not accept audio/)
+ await action('queue',{id,model:'voice',attachments:[narrated]})
+ const pending=await state(id)
+ assert.equal(pending.queuedAttachments[0].audio,true)
+ assert(!JSON.stringify(pending).includes(narrated.audio))
+ finish()
+ assert.deepEqual(starts[1],starts[0])
+ await action('queue',{id,model:'voice',attachments:[narrated]})
+ models[1].inputModalities=['text','image']
+ await action('connect')
+ finish()
+ assert.equal(starts.length,2)
+ const s=await state(id)
+ assert.match(s.messages.at(-1).text,/does not accept audio/)
+ assert.deepEqual(s.messages[0].attachments,[{name:'take.webm',type:'video/frames',duration:4.5,count:2,audio:true}])
+ assert(!JSON.stringify(s).includes(narrated.audio))
+ assert(!history().includes(narrated.audio))
+})
+
+test('audio must be a canonical short PCM16 mono WAV and share the media limit',async t=>{
+ const {send,starts}=await fixture(t,[voiceModel()])
+ const tryAudio=audio=>send({attachments:[{...clip,audio}]})
+ for(const audio of [null,42,'https://example.invalid/a.wav',wavUrl(wav(0)),wavUrl(wav(1)),wavUrl(wav(1920002)),narrated.audio+'!']){
+  await assert.rejects(tryAudio(audio))
+ }
+ for(const offset of [0,4,8,12,16,20,22,24,28,32,34,36,40]){
+  const b=wav()
+  b[offset]^=1
+  await assert.rejects(tryAudio(wavUrl(b)),/WAV/)
+ }
+ const bytes=Buffer.alloc(6*1024*1024-128)
+ bytes.write('ffd8ff',0,'hex')
+ const large={name:'large.jpg',type:'image/jpeg',data:'data:image/jpeg;base64,'+bytes.toString('base64')}
+ await assert.rejects(send({attachments:[large,narrated]}),/6 MB/)
+ await assert.rejects(send({attachments:[{...txt,audio:narrated.audio}]}))
+ assert.equal(starts.length,0)
+ await send({attachments:[{...clip,duration:60,audio:wavUrl(wav(1920000))}]})
+ assert.equal(starts[0].at(-1).type,'audio')
+})

@@ -1,0 +1,50 @@
+.user,.notice{white-space:pre-wrap;overflow-wrap:anywhere}
+.assistant{
+  --md-fg:var(--fg,CanvasText);
+  --md-muted:var(--dim,color-mix(in srgb,var(--md-fg) 63%,transparent));
+  --md-tint:color-mix(in srgb,var(--md-fg) 5%,transparent);
+  --md-line:var(--line,color-mix(in srgb,var(--md-fg) 14%,transparent));
+  --md-link:color-mix(in srgb,var(--accent,#498de4) 74%,var(--md-fg));
+  max-width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.62;
+}
+.assistant :where(p,ul,ol,blockquote,hr,.md-snippet,.md-table){margin:.82em 0}
+.assistant :where(h1,h2,h3,h4,h5,h6){font:inherit;line-height:1.32;letter-spacing:-.015em;font-weight:660;margin:1.32em 0 .52em}
+.assistant h1{font-size:1.37em}
+.assistant h2{font-size:1.2em}
+.assistant h3{font-size:1.07em}
+.assistant :where(ul,ol){padding-left:1.48em}
+.assistant :where(ol li)::marker{color:var(--md-muted);font-variant-numeric:tabular-nums}
+.assistant :where(ul li)::marker{color:var(--md-muted)}
+.assistant li+li{margin-top:.28em}
+.assistant li :where(ol,ul){margin-top:.32em}
+.assistant .md-task{list-style:none;position:relative}
+.assistant .md-task>input{position:absolute;left:-1.45em;top:.35em;margin:0;accent-color:var(--accent);height:.98em;width:.98em}
+.assistant :is(.md-task,li)>div>:first-child,.assistant blockquote>:first-child,.assistant>:first-child{margin-top:0}
+.assistant :is(.md-task,li)>div>:last-child,.assistant blockquote>:last-child,.assistant>:last-child{margin-bottom:0}
+.assistant strong{font-weight:660}
+.assistant a{color:var(--md-link);text-decoration:underline;text-decoration-color:color-mix(in srgb,currentColor 44%,transparent);text-underline-offset:.2em}
+.assistant a:hover{text-decoration-color:currentColor}
+.assistant blockquote{padding-left:.92em;margin-inline:0;border-left:3px solid color-mix(in srgb,var(--md-muted) 56%,transparent);color:color-mix(in srgb,var(--md-fg) 62%,var(--md-muted))}
+.assistant hr{border:0;border-top:1px solid var(--md-line);margin-block:1.3em}
+.assistant code{font:450 .88em/1.5 var(--mono,monospace);letter-spacing:-.02em;background:var(--md-tint);color:inherit;border-radius:.34em;padding:.09em .32em;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.assistant .md-snippet,.assistant .md-table{max-width:100%;overflow:hidden;border:1px solid var(--md-line);border-radius:10px}
+.assistant .md-snippet{background:var(--code,var(--md-tint))}
+.md-caption{display:flex;align-items:center;justify-content:space-between;background:var(--md-tint);color:var(--md-muted);padding:.45em 1.04em;border-bottom:1px solid var(--md-line);font-size:.83em;font-weight:550;line-height:1.75}
+.md-copy{font:inherit;line-height:inherit;display:inline-flex;align-items:center;gap:.48em;background:none;color:inherit;border:0;cursor:pointer;border-radius:5px;padding:0 .42em;margin-right:-.42em}
+.md-copy:hover{color:var(--md-fg);background:var(--md-tint)}
+.md-copy:disabled{opacity:1;cursor:default}
+.md-copy::before{content:'';display:inline-block;box-sizing:border-box;width:.68em;height:.79em;border:1.25px solid currentColor;border-radius:.15em;box-shadow:-.22em .22em 0 -.07em var(--code,Canvas),-.22em .22em 0 currentColor;transform:translateY(-.08em)}
+.assistant .md-snippet pre{overflow-x:auto;min-width:0;max-width:100%;padding:1em 1.12em;margin:0;white-space:pre;border:0;border-radius:0;tab-size:2;background:none;color:var(--md-fg);font:400 .87em/1.65 var(--mono,monospace);letter-spacing:-.01em}
+.assistant .md-snippet code{font:inherit;line-height:inherit;letter-spacing:inherit;background:none;color:inherit;border:0;padding:0}
+.md-keyword{color:color-mix(in srgb,#ad59e1 59%,var(--md-fg))}
+.md-string{color:color-mix(in srgb,#23a171 61%,var(--md-fg))}
+.md-call{color:color-mix(in srgb,#278ae9 59%,var(--md-fg))}
+.md-value{color:color-mix(in srgb,#d4821f 65%,var(--md-fg))}
+.md-delete{color:color-mix(in srgb,#df465d 66%,var(--md-fg))}
+.md-comment{color:var(--md-muted);font-style:italic}
+.assistant .md-table{overflow-x:auto}
+.md-table table{width:100%;font-size:.93em;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.md-table :is(th,td){padding:.54em .92em;vertical-align:top;min-width:5em;overflow-wrap:break-word}
+.md-table th{background:var(--md-tint);font-weight:630}
+.md-table td{border-top:1px solid var(--md-line)}
+.md-table :is(th,td)+:is(th,td){border-left:1px solid var(--md-line)}

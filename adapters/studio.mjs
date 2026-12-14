@@ -1,0 +1,432 @@
+import {randomUUID} from 'node:crypto'
+import {existsSync,mkdirSync,readFileSync,renameSync,writeFileSync,statSync,realpathSync} from 'node:fs'
+import {join,basename,isAbsolute,parse,relative} from 'node:path'
+import {codexRPC} from './studio-rpc.mjs'
+import {studioEvents} from './studio-events.mjs'
+import {redact} from '../shared/safe.js'
+
+const requireThat=(condition,reason)=>{if(!condition)throw Error(reason)}
+const running=s=>['running','stopping'].includes(s.status)
+const msg=error=>redact(error?.message||'Could not complete the request.').slice(0,800)
+const limited=limits=>limits?{primary:limits.primary,secondary:limits.secondary}:null
+const field=(s,n=200)=>typeof s==='string'?s.trim().slice(0,n):''
+const summary=({id,project,title,status,updatedAt,model,mode,effort})=>({id,project,title,status,updatedAt,model,mode,effort})
+const access=mode=>({approvalPolicy:'on-request',approvalsReviewer:'user',sandbox:mode==='read'?'read-only':'workspace-write'})
+const policy=mode=>mode==='read'?{type:'readOnly',networkAccess:false}:{type:'workspaceWrite',writableRoots:[],networkAccess:false,excludeTmpdirEnvVar:true,excludeSlashTmp:true}
+
+const maxMediaBytes=6*1024*1024
+const maxWavBytes=44+60*16000*2
+function isClipAudio(b){
+ // Canonical RIFF/WAVE, 16 kHz mono, signed 16-bit little-endian PCM.
+ return b.length>44&&b.length<=maxWavBytes&&b.length%2===0&&
+  b.toString('latin1',0,4)==='RIFF'&&b.readUInt32LE(4)===b.length-8&&
+  b.toString('latin1',8,16)==='WAVEfmt '&&b.readUInt32LE(16)===16&&
+  b.readUInt16LE(20)===1&&b.readUInt16LE(22)===1&&
+  b.readUInt32LE(24)===16000&&b.readUInt32LE(28)===32000&&
+  b.readUInt16LE(32)===2&&b.readUInt16LE(34)===16&&
+  b.toString('latin1',36,40)==='data'&&b.readUInt32LE(40)===b.length-44
+}
+const imageTypes=new Map([
+ ['image/png',b=>b.subarray(0,8).toString('hex')==='89504e470d0a1a0a'],
+ ['image/jpeg',b=>b.subarray(0,3).toString('hex')==='ffd8ff'],
+ ['image/webp',b=>b.toString('latin1',0,4)==='RIFF'&&b.toString('latin1',8,12)==='WEBP']
+])
+const textInput=text=>({type:'text',text,text_elements:[]})
+function attachmentName(value){
+ const leaf=typeof value==='string'?value.split(/[\\/]/).at(-1):''
+ const label=leaf.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}<>:"|?*]/gu,' ').replace(/\s+/g,' ').trim()
+ return label&&!/^\.+$/.test(label)?redact(label.slice(0,128)):'Attachment'
+}
+// Keep the provider payload separate from saved messages, including while queued.
+function preparePrompt({text='',attachments=[]}){
+ requireThat(Array.isArray(attachments)&&attachments.length<=4,'Attach up to four files.')
+ requireThat(typeof text==='string'&&text.length<=48000,'Enter a prompt of up to 48,000 characters.')
+ text=text.trim()
+ requireThat(text||attachments.length,'Enter a prompt or attach a file.')
+ const input=text?[textInput(text)]:[],labels=[]
+ let bytes=0,chars=0,hasClip=false
+ function decode(type,url){
+  const prefix='data:'+type+';base64,'
+  requireThat(typeof url==='string'&&url.startsWith(prefix),type==='audio/wav'?'Use inline WAV audio.':'Use an inline image of the selected type.')
+  const encoded=url.slice(prefix.length)
+  const sizeError='Images, video frames and audio can total up to 6 MB.'
+  requireThat(encoded.length<=4*Math.ceil((maxMediaBytes-bytes)/3),sizeError)
+  if(type==='audio/wav')requireThat(encoded.length<=4*Math.ceil(maxWavBytes/3),'Video audio can last up to 60 seconds.')
+  const binary=Buffer.from(encoded,'base64')
+  bytes+=binary.length
+  requireThat(bytes<=maxMediaBytes,sizeError)
+  requireThat(binary.toString('base64')===encoded,'Invalid base64 attachment.')
+  return binary
+ }
+ function addImage(type,url){
+  const matches=imageTypes.get(type)
+  requireThat(matches,'Use PNG, JPEG, WebP, plain text or sampled video.')
+  requireThat(matches(decode(type,url)),'Invalid image attachment.')
+  input.push({type:'image',url})
+ }
+ for(const file of attachments){
+  requireThat(file&&typeof file==='object','Invalid attachment.')
+  const name=attachmentName(file.name),{type,data}=file
+  if(type==='video/frames'){
+   const {duration}=file
+   requireThat(!hasClip,'Attach only one video per message.')
+   hasClip=true
+   requireThat(Number.isFinite(duration)&&duration>0&&duration<=60,'Video duration must be greater than zero and at most 60 seconds.')
+   requireThat(Array.isArray(data)&&data.length>=1&&data.length<=10,'Attach 1 to 10 sampled JPEG frames.')
+   const label={name,type,duration,count:data.length}
+   if(file.audio!==undefined){
+    requireThat(isClipAudio(decode('audio/wav',file.audio)),'Use up to 60 seconds of mono 16 kHz PCM16 WAV audio.')
+    label.audio=true
+   }
+   const context=label.audio?'. The accompanying audio contains the clip’s narration on the same timeline.':', without audio.'
+   input.push(textInput('Video attachment: '+name+' ('+duration+' seconds). The following images are sampled frames in chronological order'+context))
+   let previous=-1
+   for(const frame of data){
+    const time=frame?.time
+    requireThat(Number.isFinite(time)&&time>=0&&time<=duration&&time>previous,'Frame timestamps must increase within the video duration.')
+    previous=time
+    input.push(textInput('Frame at '+time+' seconds'))
+    addImage('image/jpeg',frame.url)
+   }
+   if(label.audio)input.push({type:'audio',url:file.audio})
+   labels.push(label)
+   continue
+  }
+  requireThat(typeof data==='string'&&file.audio===undefined,'Invalid attachment.')
+  if(type==='text/plain'){
+   chars+=data.length
+   requireThat(chars<=80000,'Text attachments can total up to 80,000 characters.')
+   requireThat(!data.includes('\0'),'The text attachment contains binary data.')
+   input.push(textInput('Attached file: '+name+'\n\n'+data))
+  }else addImage(type,data)
+  labels.push({name,type})
+ }
+ return {text,labels,input}
+}
+// A closed transport cannot report any more activity for its open spans.
+// Clamp restored sessions to their last observation, excluding time spent offline.
+function endTracking(s,at){
+ const open=new Map()
+ for(const event of s.events){
+  if(event.kind==='spawn')open.set(event.id,event)
+  if(event.kind==='finish'||event.kind==='crash')open.delete(event.id)
+ }
+ const t=Math.max(0,s.events.at(-1)?.t||0,((at||s.createdAt)-s.createdAt)/1000)
+ for(const spawn of open.values())s.events.push({...spawn,kind:'crash',reason:'Session disconnected',t})
+ return open.size
+}
+function finishTurn(s){
+ const message=s.messages.findLast(m=>m.role==='user')
+ if(message&&message.finishedAt==null){
+  message.finishedAt=Date.now()
+  message.eventEnd=s.events.length
+ }
+}
+
+// Some clients emit only the completed fileChange item. Preserve those exact
+// hunks until a cumulative turn diff is available.
+export function patchText(cwd,changes){
+ return changes.map(({path,kind,diff})=>{
+  const local=name=>(isAbsolute(name)?relative(cwd,name):name).replaceAll('\\','/')
+  const from=local(path),to=local(kind.move_path||path)
+  const add=kind.type==='add',del=kind.type==='delete'
+  const header=['diff --git a/'+from+' b/'+to,'--- '+(add?'/dev/null':'a/'+from),'+++ '+(del?'/dev/null':'b/'+to)]
+  if(add||del){
+   const lines=diff.replace(/\r/g,'').split('\n')
+   if(!lines.at(-1))lines.pop()
+   header.push(add?'@@ -0,0 +1,'+lines.length+' @@':'@@ -1,'+lines.length+' +0,0 @@')
+   for(const line of lines)header.push((add?'+':'-')+line)
+  }else header.push(diff.replace(/\n$/,''))
+  return header.join('\n')+'\n'
+ }).join('')
+}
+
+export function createStudio({home,projectsDir,transport=codexRPC}){
+ mkdirSync(home,{recursive:true})
+ const db=join(home,'chats.json')
+ let disk=existsSync(db)?JSON.parse(readFileSync(db,'utf8')):{projects:[],sessions:[]}
+ const projects=disk.projects,sessions=new Map(disk.sessions.map(s=>[s.id,s]))
+ const runtime=new Map(),owners=new Map(),requests=new Map(),queues=new Map()
+ let version=1,account={state:'connecting'},models=[],limits=null,rpc,connecting,saveTimer,storageError=''
+ function save(){
+  clearTimeout(saveTimer);saveTimer=null
+  try{
+   writeFileSync(db+'.next',JSON.stringify({projects,sessions:[...sessions.values()]}),{mode:0o600})
+   renameSync(db+'.next',db)
+   storageError=''
+  }catch{storageError='Unable to save history. Check local storage.';version++}
+ }
+ function changed(s){
+  version++
+  if(s)s.updatedAt=Date.now()
+  if(!saveTimer)saveTimer=setTimeout(save,480)
+ }
+ function project({path,name}){
+  let dir=field(path,2000).replace(/^"|"$/g,'')
+  if(!dir){
+   const label=field(name,70)
+   requireThat(/^[\p{L}\p{N}][\p{L}\p{N} _.-]*$/u.test(label)&&!label.endsWith('.'),'Choose a simple project name.')
+   dir=join(projectsDir,label)
+   mkdirSync(dir,{recursive:true})
+  }
+  requireThat(isAbsolute(dir)&&!/^[/\\]{2}/.test(dir)&&statSync(dir,{throwIfNoEntry:false})?.isDirectory(),'Choose an existing local project folder using its full path.')
+  dir=realpathSync(dir)
+  requireThat(dir!==parse(dir).root,'Choose a project folder inside the drive.')
+  let p=projects.find(x=>x.path===dir)
+  if(!p){p={id:randomUUID(),path:dir,name:basename(dir)};projects.push(p);changed()}
+  return p
+ }
+ if(!projects.length)project({name:'Playground'})
+ for(const s of sessions.values()){
+  if((running(s)||s.status==='error')&&endTracking(s,s.updatedAt))changed(s)
+  if(running(s)){finishTurn(s);s.status='error';s.messages.push({role:'notice',text:'Studio stopped during this task. Check the project before continuing.'});changed(s)}
+ }
+ function closeRequests(s){
+  for(const [id,r] of requests)if(r.s===s){
+   rpc?.reply(r.id,r.request.kind==='questions'?{answers:{}}:{decision:'decline'})
+   requests.delete(id)
+  }
+ }
+ function forget(s){
+  closeRequests(s)
+  for(const [thread,owner] of owners)if(owner===s)owners.delete(thread)
+  runtime.delete(s.id)
+ }
+ function holdQueue(s,item=queues.get(s.id)){
+  if(item){
+   s.draft=item.prompt.text||item.prompt.labels[0].name
+   s.draftAttachments=item.prompt.labels
+   queues.delete(s.id)
+  }
+ }
+ function failed(s,reason){
+  if(!running(s))return
+  endTracking(s,Date.now())
+  finishTurn(s);forget(s);s.status='error';holdQueue(s)
+  s.messages.push({role:'notice',text:reason})
+  changed(s)
+ }
+ function disconnected(error){
+  rpc=null;models=[];limits=null;account={state:'offline',error:msg(error)}
+  for(const s of sessions.values())failed(s,account.error)
+  owners.clear();runtime.clear();requests.clear();version++
+ }
+ async function readAccount(client){
+  const result=await client.call('account/read',{refreshToken:false})
+  if(client!==rpc)return
+  if(result.account?.type!=='chatgpt'){
+   account={state:result.account?'other':'signedOut'};models=[];limits=null;version++;return
+  }
+  const list=await client.call('model/list',{includeHidden:false,limit:100})
+  if(client!==rpc)return
+  models=list.data.filter(m=>!m.hidden&&m.model).map(m=>({id:m.model,name:m.displayName||m.model,default:!!m.isDefault,audio:!!m.inputModalities?.includes('audio'),effort:m.defaultReasoningEffort,efforts:(m.supportedReasoningEfforts||[]).map(x=>x.reasoningEffort)}))
+  account={state:'ready',plan:result.account.planType||'ChatGPT'}
+  version++
+  client.call('account/rateLimits/read',{},10000).then(r=>{if(rpc===client){limits=limited(r.rateLimits);version++}}).catch(()=>{})
+ }
+ function connect(){
+  if(connecting)return connecting
+  connecting=(async()=>{
+   account={state:'connecting'};version++
+   try{
+    if(!rpc){
+     const c=transport({cwd:projects[0].path&&existsSync(projects[0].path)?projects[0].path:projectsDir,
+       onNotification:notify,onRequest:ask,onDisconnect:e=>{if(rpc===c)disconnected(e)}})
+     rpc=c;await c.start()
+    }
+    await readAccount(rpc)
+   }catch(e){rpc?.close();disconnected(e)}
+  })().finally(()=>{connecting=null})
+  return connecting
+ }
+ function ask(id,method,p={}){
+  const s=owners.get(p.threadId)
+  if(method==='mcpServer/elicitation/request')return rpc.reply(id,{action:'decline',content:null,_meta:null})
+  if(method==='item/permissions/requestApproval')return rpc.reply(id,{permissions:{},scope:'turn'})
+  if(!s||s.status!=='running')return rpc.reject(id,'No active Studio task')
+  const key=randomUUID()
+  let request={key}
+  if(['item/commandExecution/requestApproval','item/fileChange/requestApproval'].includes(method)){
+   request={key,kind:method.includes('commandExecution')?'command':'file',reason:p.reason||'',command:p.command||'',path:p.grantRoot||p.cwd||'',host:p.networkApprovalContext?.host}
+   if(request.kind==='file')request.changes=runtime.get(s.id)?.patches?.get(p.itemId)||[]
+  }else if(method==='item/tool/requestUserInput'){
+   if(p.questions.some(q=>q.isSecret))return rpc.reply(id,{answers:{}})
+   request={key,kind:'questions',questions:p.questions}
+  }else return rpc.reject(id,'Unsupported tool in Studio')
+  requests.set(key,{id,s,request});version++
+ }
+ function resolveRequest({id,key,allow,answers}){
+  const r=requests.get(key)
+  requireThat(r&&r.s.id===id&&rpc,'This request is no longer active.')
+  const response={}
+  if(r.request.kind==='questions'){
+   response.answers=Object.create(null)
+   for(const q of r.request.questions)if(field(answers?.[q.id],4000))response.answers[q.id]={answers:[field(answers[q.id],4000)]}
+  }else response.decision=allow===true?'accept':'decline'
+  rpc.reply(r.id,response);requests.delete(key);version++
+ }
+ function notify(method,p={}){
+  if(method==='account/rateLimits/updated'){limits=limited(p.rateLimits);version++;return}
+  if(method==='account/login/completed'||method==='account/updated'){
+   if(rpc&&!connecting)void connect()
+   return
+  }
+  if(method==='serverRequest/resolved'){for(const [k,r] of requests)if(r.id===p.requestId){requests.delete(k);version++}return}
+  if(method==='thread/started'){
+   const source=p.thread.source
+   const parent=p.thread.parentThreadId||(source?.subAgent||source?.subagent)?.thread_spawn?.parent_thread_id
+   if(parent&&owners.has(parent))owners.set(p.thread.id,owners.get(parent))
+  }
+  const thread=p.threadId||p.thread?.id,s=owners.get(thread)
+  if(!s)return
+  const rt=runtime.get(s.id)
+  if(!rt)return
+  if(thread===s.threadId){
+   if(method==='thread/closed'||(method==='thread/status/changed'&&p.status?.type==='systemError')){
+    if(running(s))failed(s,'Codex closed this session. Send a new message to resume it.')
+    else forget(s)
+    return
+   }
+   const turnId=p.turnId||p.turn?.id
+   if(turnId&&rt.completed.has(turnId))return
+   if(turnId&&rt.turnId&&turnId!==rt.turnId)return
+   if(!running(s)&&method!=='thread/tokenUsage/updated')return
+  }
+  if(p.item?.type==='collabAgentToolCall')for(const id of [...(p.item.receiverThreadIds||[]),...Object.keys(p.item.agentsStates||{})])owners.set(id,s)
+  if(p.item?.agentThreadId)owners.set(p.item.agentThreadId,s)
+  if(p.item?.type==='fileChange'){
+   if(method==='item/started')rt.patches.set(p.item.id,p.item.changes)
+   if(method==='item/completed'){
+    rt.patches.delete(p.item.id)
+    if(p.item.status==='completed'&&!rt.hasDiff&&!rt.applied.has(p.item.id)){
+     rt.applied.add(p.item.id)
+     s.diff=(s.diff+patchText(rt.cwd,p.item.changes||[])).slice(0,350000)
+     changed(s)
+    }
+   }
+  }
+  if(method==='item/fileChange/patchUpdated')rt.patches.set(p.itemId,p.changes)
+  rt.tracker.accept(method,p)
+  if(thread!==s.threadId)return
+  if(method==='turn/started'){
+   rt.turnId=p.turn.id
+   if(s.status==='stopping')void interrupt(s).catch(e=>failed(s,msg(e)))
+  }
+  if(method==='item/agentMessage/delta'||(method==='item/completed'&&p.item.type==='agentMessage')){
+   const id=p.itemId||p.item.id
+   let m=rt.replies.get(id)
+   if(!m){m={role:'assistant',text:''};s.messages.push(m);rt.replies.set(id,m)}
+   m.text=method==='item/completed'?p.item.text:m.text+p.delta
+   changed(s)
+  }
+  if(method==='turn/diff/updated'&&p.diff){rt.hasDiff=true;s.diff=p.diff.slice(0,350000);changed(s)}
+  if(method==='model/rerouted'&&p.toModel){s.model=p.toModel;changed(s)}
+  if(method==='turn/completed'){
+   if(rt.turnId&&p.turn.id!==rt.turnId)return
+   rt.turnId=null
+   rt.completed.add(p.turn.id)
+   closeRequests(s)
+   if(p.turn.status==='failed'){failed(s,msg(p.turn.error));return}
+   finishTurn(s)
+   if(p.turn.status==='interrupted'||s.status==='stopping'){
+    holdQueue(s);s.messages.push({role:'notice',text:'Stopped.'})
+   }
+   s.status='idle';changed(s);save()
+   const next=queues.get(s.id)
+   if(next){
+    queues.delete(s.id)
+    try{startSession(next)}catch(e){holdQueue(s,next);s.messages.push({role:'notice',text:msg(e)});changed(s)}
+   }
+  }
+ }
+ function chooseModel(model,prompt){
+  const choice=models.find(m=>m.id===model)||(!model&&(models.find(m=>m.default)||models[0]))
+  requireThat(choice,'Select an available model.')
+  requireThat(choice.audio||!prompt.labels.some(file=>file.audio),'This model does not accept audio. Choose an audio-capable model or send a silent clip.')
+  return choice
+ }
+ function startSession({project:pid,id,prompt,model,effort,mode}){
+  requireThat(account.state==='ready'&&rpc,'Connect your ChatGPT subscription to continue.')
+  const previous=sessions.get(id)
+  requireThat(!id||previous,'Chat not found.')
+  const p=projects.find(x=>x.id===(previous?.project||pid))
+  requireThat(p&&statSync(p.path,{throwIfNoEntry:false})?.isDirectory(),'The project folder is unavailable.')
+  requireThat(!previous||!running(previous),'This chat is already running.')
+  const choice=chooseModel(model,prompt)
+  const {text,labels,input}=prompt
+  const s=previous||{id:randomUUID(),project:p.id,title:(text||labels[0].name).replace(/\s+/g,' ').slice(0,64),createdAt:Date.now(),messages:[],events:[],threadId:null}
+  s.model=choice.id;s.effort=choice.efforts.includes(effort)?effort:choice.effort;s.mode=mode==='read'?'read':'edit'
+  s.status='running';s.diff=''
+  s.messages.push({role:'user',text,attachments:labels,startedAt:Date.now(),eventStart:s.events.length})
+  sessions.set(s.id,s);changed(s);save()
+  run(s,p,input,rpc).catch(e=>failed(s,msg(e)))
+  return {id:s.id}
+ }
+ async function run(s,p,input,client){
+  let rt=runtime.get(s.id)
+  if(!rt){
+   const common={cwd:p.path,model:s.model,modelProvider:'openai',...access(s.mode)}
+   const response=s.threadId?await client.call('thread/resume',{...common,threadId:s.threadId}):await client.call('thread/start',common)
+   requireThat(response.modelProvider==='openai'&&['readOnly','workspaceWrite'].includes(response.sandbox.type),'Codex returned unexpected provider or project permissions.')
+   s.threadId=response.thread.id
+   owners.set(s.threadId,s)
+   const tracker=studioEvents({rootId:s.threadId,restore:s.events.slice(),clock:()=>Math.max(0,(Date.now()-s.createdAt)/1000),emit:event=>{s.events.push(event);changed(s)}})
+   rt={tracker,completed:new Set(),patches:new Map()};runtime.set(s.id,rt);changed(s)
+  }
+  if(s.status==='stopping'){finishTurn(s);holdQueue(s);s.status='idle';s.messages.push({role:'notice',text:'Stopped before sending.'});changed(s);return}
+  rt.replies=new Map();rt.cwd=p.path;rt.applied=new Set();rt.hasDiff=false;rt.tracker.resetTurn()
+  const {sandbox,...review}=access(s.mode)
+  const params={threadId:s.threadId,input,cwd:p.path,model:s.model,effort:s.effort,...review,sandboxPolicy:policy(s.mode)}
+  const result=await client.call('turn/start',params,60000)
+  if(running(s)&&!rt.turnId&&!rt.completed.has(result.turn.id)){rt.turnId=result.turn.id;if(s.status==='stopping')await interrupt(s)}
+ }
+ async function interrupt(s){
+  const rt=runtime.get(s.id)
+  if(!rt?.turnId||rt.stopping===rt.turnId)return
+  rt.stopping=rt.turnId
+  try{await rpc.call('turn/interrupt',{threadId:s.threadId,turnId:rt.turnId})}
+  catch(e){rt.stopping=null;if(running(s)){s.status='running';changed(s);throw e}}
+ }
+ function state({id,since}){
+  if(since===version)return {version}
+  const s=sessions.get(id)
+  const pending=queues.get(id)?.prompt
+  const session=s?{...summary(s),createdAt:s.createdAt,messages:s.messages,events:s.events,diff:s.diff,draft:s.draft,draftAttachments:s.draftAttachments,queued:pending?.text||pending?.labels[0].name,queuedAttachments:pending?.labels,request:[...requests.values()].find(r=>r.s===s)?.request}:null
+  const waiting=new Set([...requests.values()].map(r=>r.s))
+  return {version,account,models,limits,projects,session,storageError,chats:[...sessions.values()].map(s=>({...summary(s),pendingApproval:waiting.has(s)})).sort((a,b)=>b.updatedAt-a.updatedAt)}
+ }
+ async function action(method,body={}){
+  if(method==='state')return state(body)
+  if(method==='project')return project(body)
+  if(method==='send')return startSession({...body,prompt:preparePrompt(body)})
+  if(method==='queue'){
+   const s=sessions.get(body.id)
+   requireThat(s&&s.status==='running'&&!queues.has(s.id),'Only one follow-up can be queued during a task.')
+   const {id,model,effort,mode}=body
+   const prompt=preparePrompt(body),choice=chooseModel(model,prompt)
+   queues.set(id,{id,model:choice.id,effort,mode,prompt});version++;return {id:s.id}
+  }
+  if(method==='unqueue'){
+   const s=sessions.get(body.id)
+   if(body.draft&&s){delete s.draft;delete s.draftAttachments}
+   else queues.delete(body.id)
+   changed(s);return {}
+  }
+  if(method==='answer'){resolveRequest(body);return {}}
+  if(method==='stop'){
+   const s=sessions.get(body.id)
+   if(s&&running(s)){s.status='stopping';changed(s);await interrupt(s)}
+   return {}
+  }
+  if(method==='connect'){await connect();return {}}
+  if(method==='login'){
+   requireThat(account.state==='signedOut'&&rpc,'Refresh the account connection first.')
+   const result=await rpc.call('account/login/start',{type:'chatgpt'})
+   const url=new URL(result.authUrl)
+   requireThat(url.protocol==='https:'&&['auth.openai.com','auth0.openai.com','chatgpt.com'].includes(url.hostname),'Unexpected sign-in provider.')
+   return {url:url.href}
+  }
+  throw Error('Unknown action.')
+ }
+ return {connect,action,close(){save();rpc?.close()}}
+}

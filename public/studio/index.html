@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en" data-design="carbon">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="studio" content="__STUDIO_NONCE__">
+<title>Larp Code</title>
+<link rel="icon" href="/studio/larp.svg">
+<link rel="stylesheet" href="/studio/board.css">
+<link rel="stylesheet" href="/studio/style.css">
+<link rel="stylesheet" href="/studio/markdown.css">
+<link rel="stylesheet" href="/studio/cast.css">
+</head>
+<body>
+<div id="lab" hidden></div>
+<header id="lc-bar" hidden></header>
+<main id="studio">
+ <button id="scrim" aria-label="Close sidebar"></button>
+ <aside id="rail">
+  <div class="brand"><button id="closeRail" data-icon="left" aria-label="Hide sidebar"></button><span><b>Larp</b> Code</span></div>
+  <div class="tools">
+   <label id="searchBar"><i data-icon="search"></i><input id="search" type="search" placeholder="Search" aria-label="Search threads"></label>
+   <button id="filter" data-icon="filter" aria-label="Filter threads"></button>
+   <button id="add" data-icon="folderPlus" aria-label="Add project"></button>
+   <button id="new" data-icon="write" aria-label="New thread"></button>
+  </div>
+  <nav id="projects" aria-label="Projects and threads"></nav>
+  <footer><button id="account" data-icon="settings" aria-label="Account and settings"></button><button id="themes" data-icon="palette" aria-label="Appearance"></button><button id="usage" data-icon="usage" aria-label="Session activity"></button><span id="accountName"></span></footer>
+ </aside>
+ <section id="room">
+  <header class="top">
+   <button id="menu" aria-label="Show sidebar" data-icon="left"></button>
+   <button id="folder" aria-label="Project folder"></button><span class="slash">/</span>
+   <strong id="title">New thread</strong>
+   <div class="top-actions">
+    <button id="connection" aria-label="Account" hidden></button>
+    <button id="quickNew" data-icon="write" aria-label="New thread"></button>
+    <button id="streamMode" data-icon="pulse" aria-label="Open Stack">Stack</button>
+    <button id="obs" data-icon="radio" aria-label="Stream this chat"></button>
+    <button id="monitor" aria-label="Toggle activity" data-icon="right"></button>
+   </div>
+  </header>
+  <div id="chat" tabindex="-1"><div id="conversation"></div></div>
+  <div id="dock">
+   <div id="intro"><h1>What do you want to build?</h1><button id="pick" title="Switch project"></button></div>
+   <div id="composer">
+    <button id="latest" data-icon="down" aria-label="Jump to latest" hidden></button>
+    <div id="warning" hidden></div><div id="decision" hidden></div>
+    <div id="pending" hidden></div><div id="progress" hidden></div>
+    <form id="compose">
+     <div id="files" hidden></div>
+     <textarea id="prompt" rows="2" maxlength="48000" aria-label="Prompt" placeholder="Ask anything…" spellcheck="false"></textarea>
+     <div id="controls">
+      <button type="button" id="attach" aria-label="Attach images or text files" data-icon="clip"></button>
+      <button type="button" id="videoPrompt" aria-label="Record or attach video" data-icon="video"></button>
+      <input id="file" type="file" hidden multiple accept="video/*,image/png,image/jpeg,image/webp,text/*,.md,.json,.ts,.tsx,.jsx,.js,.py,.log,.csv,.yml,.yaml,.rs,.go,.lua,.luau,.sql">
+      <label class="select permission"><i data-icon="shield"></i><select id="mode" aria-label="File permissions" title="File permissions"><option value="edit">Edit project files</option><option value="read">Read only</option></select></label>
+      <div class="spacer"></div>
+      <label class="select model"><i data-icon="codex"></i><select id="model" aria-label="Model" title="Model"></select></label>
+      <label class="select effort"><select id="effort" aria-label="Reasoning" title="Reasoning"></select><i data-icon="chevron"></i></label>
+      <button type="button" id="stop" aria-label="Stop" data-icon="stop" hidden></button>
+      <button type="submit" id="send" aria-label="Send" data-icon="up"></button>
+     </div>
+    </form>
+   </div>
+  </div>
+ </section>
+ <section id="board" aria-label="Live workspace"></section>
+ <section id="lc-stage" aria-label="Stream stats and agents" hidden></section>
+ <button id="back" hidden>← Chat</button>
+</main>
+<dialog id="sheet"><header><strong></strong><button id="close" aria-label="Close" data-icon="x"></button></header><div id="sheetBody"></div></dialog>
+<div id="toast" role="status" hidden></div>
+<script type="module" src="/studio/app.js"></script>
+</body></html>
