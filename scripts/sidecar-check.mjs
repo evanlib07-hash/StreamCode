@@ -230,9 +230,9 @@ try{
  assert.equal(await q('.sc-badge b').textContent(),'Agent preview')
  await click('.sc-source')
  await q('.sc-sources [data-act=agent]').waitFor({state:'visible'})
- await p.screenshot({path:'docs/refinement/round2/agent-preview-1600x1000.png'})
+ await p.screenshot({path:resolve(root,'agent-preview-1600x1000.png')})
  await p.setViewportSize({width:900,height:900})
- await p.screenshot({path:'docs/refinement/round2/agent-preview-900x900.png'})
+ await p.screenshot({path:resolve(root,'agent-preview-900x900.png')})
  console.log('Passed Sidecar default, divider persistence, floating controls, docking, preview channel, URL checks, sandboxed game, simulated window capture, Stack toggle and agent preview fixture.')
 }finally{
  await b?.close()
