@@ -39,7 +39,7 @@ export function cast({header,stage,wrapper,preview=false,display=false,exit}){
    <button class="lc-focus" title="Agents only">${symbol('grid')}Agents only</button>
   </nav>
   <div class="lc-right">
-   ${display?'':preview?'<button class="lc-use">'+(offline?'Full screen '+symbol('focus'):'Open app '+symbol('send'))+'</button>':'<a href="/styles" target="_blank" rel="noopener" class="lc-compare" title="Play a sample session">'+symbol('play')+'Replay</a><button class="lc-obs" title="Stream this chat in OBS">'+symbol('signal')+'OBS</button>'}
+   ${display?'':preview?'<button class="lc-use">'+(offline?'Full screen '+symbol('focus'):'Open app '+symbol('send'))+'</button>':'<button class="lc-obs" title="Stream this chat in OBS">'+symbol('signal')+'OBS</button>'}
   </div>`
  if(display)header.hidden=true
  stage.classList.add('lc-stage')
@@ -114,8 +114,7 @@ export function cast({header,stage,wrapper,preview=false,display=false,exit}){
   }
   if(!stats.agents.length){
    if(!view.querySelector('.lc-wait')){
-    view.innerHTML='<div class="lc-wait"><div aria-hidden="true"><i>[•_•]</i><i>[^_^]</i><i>[&gt;_&lt;]</i></div><b>Stack is ready</b><span>Send a prompt to see each agent work in its own terminal.</span><a href="/styles" target="_blank" rel="noopener">Watch a sample run ↗</a></div>'
-    if(display)view.querySelector('a').remove()
+    view.innerHTML='<div class="lc-wait"><div aria-hidden="true"><i>[•_•]</i><i>[^_^]</i><i>[&gt;_&lt;]</i></div><b>Stack is ready</b><span>Send a prompt to see each agent work in its own terminal.</span></div>'
    }
   }else{
    if(view.querySelector('.lc-wait'))view.replaceChildren()

@@ -121,7 +121,6 @@ function appearance(){
   const info=node('span',label);info.append(node('small',description))
   b.append(swatch,info,icon('check'))
  }
- if(!lab){const link=node('a','Watch a sample session ↗','compare');link.href='/styles?view='+streamer.view;link.target='_blank';link.rel='noopener';content.append(link)}
 }
 $('#themes').onclick=appearance
 function accountDialog(){
