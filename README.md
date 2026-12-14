@@ -24,11 +24,13 @@ See [SETUP.md](SETUP.md) for the browser version on other systems, project setup
 
 ## Try Sidecar
 
+- Watch the [Star Run build](docs/refinement/video-preview/star-run.mp4) to see three agents place live edits and ship preview clips. This branch's new features run from the source checkout. The bundled Windows installer is from the previous release.
+- In an agent preview, click the game to play and use **Watch demo** to return to automatic playback. Hover a version to watch its clip, click it for a larger view, or select **Play build** to watch the whole sequence.
 - Open **Replay** or download [Sidecar.html](Sidecar.html?raw=1) and open it locally. This sample is simulated and uses no account or model tokens.
 - Click **Connect** for a local game URL or choose a game window in the system picker. Window sharing is video only. The preview stays separate from prompts.
 - Drag the game badge to float the preview over the workspace. Resize from the bottom right or double-click the badge to dock. Use the diagonal arrow for a separate window with **Always on top** on Windows.
 - Drag the dividers to resize chat, game and agents. Double-click a divider to reset it. Press **F11** for full screen.
-- Send a prompt to see real agent cards. Select one for details. The lead appears alone until it delegates work.
+- Select an agent card for details. During a live build, hover it to highlight that agent’s work and versions.
 - Use the microphone or **Ctrl+Shift+M** to dictate up to a minute of editable text. On Windows, recognition runs on your PC.
 - The shield under the prompt offers **Read only**, **Default permissions**, **Approve for me** and **Full access**. Full access permits changes outside the project without prompting and requires explicit confirmation.
 - Watch each agent's latest code changes in its terminal. Stream them with **Show code diffs in terminals** only when sharing the code is appropriate.
@@ -37,14 +39,15 @@ See [SETUP.md](SETUP.md) for the browser version on other systems, project setup
 
 ## Build and test
 
-The [desktop build guide](packaging/README.md) covers WebView2, NSIS, dependency checksums and the isolated installer test. Node 22 or newer can run the workspace and unit tests without installing npm dependencies.
+The [desktop build guide](packaging/README.md) covers WebView2, NSIS, dependency checksums and the isolated installer test. Node 22 or newer runs the workspace without runtime packages. Install the development dependencies for the browser tests.
 
 ```sh
-node --test tests/*.test.mjs
+npm ci
+npm test
 node scripts/stream-lab.mjs
 node setup.mjs --check
 ```
 
-For optional UI checks, run `npm install` and `npm run test:ui` with Chrome or Edge installed. Video checks need FFmpeg. Set `FFMPEG` to its executable if you are outside Windows x64.
+Run `npm run test:ui` with Chrome or Edge installed. The video check and `node scripts/sidecar-check.mjs --record` need FFmpeg. Set `FFMPEG` to its executable if it is unavailable on your path. The [handoff](HANDOFF.md) explains the replay and known platform limits.
 
 The chat layout adapts [T3 Code](https://github.com/pingdotgg/t3code) under its [MIT license](public/studio/T3-Code.LICENSE). Bundled fonts include [Inter](public/studio/Inter.LICENSE), [Barlow Condensed](public/studio/Race.LICENSE) and [JetBrains Mono](public/stream/fonts/jetbrains-mono.LICENSE).

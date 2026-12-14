@@ -29,12 +29,12 @@ Every event has {kind,id,t}, where id is the agent id and t is seconds since ses
 | focus | {note,...target} |
 | ship | {note,file,clip,errors,url?,focus?}, media basenames only |
 | shot | {file,note} for agent thumbnails |
-| errors | {errors} for preview_errors, errors are limited arrays of {message,source?,line?} |
+| errors | {errors,url?} for preview_errors, errors are limited arrays of {message,source?,line?} |
 | file | Existing {path,fileId,added,removed} plus previewPath (slash-separated relative path inside active preview or null outside). Resolve relative edits from project cwd. |
 | reload | Explicit preview_reload only. File events already imply fallback reload. |
 | tool | Existing {tool,task} is the activity source. Use the most recent safe task to show a line after 10 seconds of silence during work. |
 
-Each new preview starts covered by “Starting preview…” until a matching ship or in-folder edit after that start. Resolve history on open. A manual source takes precedence.
+Each new preview starts covered by “Starting preview…” until a matching ship or in-folder edit after that start. Resolve history on open. A manual source takes precedence. Starts for the same directory during one turn retain the first server as the active URL. Studio registers each listener for cleanup and uses that active URL for the workers’ ships and error reports. A different folder or a new turn starts a new preview.
 
 ## Live transport
 
