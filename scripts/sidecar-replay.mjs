@@ -231,6 +231,11 @@ async function run(options){
  await screenshot('crew')
  for(const n of [2,3]){
   const {agent,path}=ships[n-1],css=join(folder,path)
+  // Capture can outlast the other agent's 20-second idle lease. Follow
+  // the live guide and refocus when starting each edit, even on a slow host.
+  const target=n===2?{rect}:{selector:ships[n-1].selector}
+  tool(agent,'preview_focus',{...target,note:ships[n-1].focus})
+  await by('.sc-focus',agent).waitFor()
   const previous=readFileSync(css,'utf8').trim()
   const change='/* '+ships[n-1].note+' */\n:root { --build: '+n+'; }'
   writeFileSync(css,change)
