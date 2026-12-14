@@ -16,13 +16,17 @@ body.sc-player{background:#0d1015;margin:0;height:100dvh;display:grid;place-item
 .sc-overlay button:not(.sc-source){width:32px;padding:0}
 .sc-overlay svg{width:16px;height:16px;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round}
 .sc-overlay button:hover,.sc-badge:hover,.sc-dock:hover{background:#272a40;border-color:#ffffff70;color:white}
+.sc-layout[data-source="demo"] .sc-source{color:#152109;background:#baff53;border-color:#d8ff9c;box-shadow:0 0 0 1px #baff5366,0 4px 18px #baff5326;font-weight:700}
+.sc-layout[data-source="demo"] .sc-source:hover{background:#d8ff9c;border-color:#edffd0;color:#101700}
+.sc-layout[data-source="demo"] .sc-source:focus-visible{outline:2px solid #baff53;outline-offset:2px}
 .sc-badge{padding-inline:11px;cursor:grab;user-select:none;touch-action:none;gap:8px;flex:0 1 auto;max-width:58%;white-space:nowrap}
 .sc-badge i{flex:none;width:7px;height:7px;border-radius:50%;background:#baff53;box-shadow:0 0 12px #baff53aa}
 .sc-badge span{padding-left:10px;border-left:1px solid #ffffff47;color:#c8c9da;font:500 11px JetLC,monospace;overflow:hidden;text-overflow:ellipsis}
 .sc-badge b{font-weight:660}
 .sc-divider{position:absolute;z-index:4;top:calc(var(--sc-height,70%) - 5px);height:11px;width:100%;display:grid;place-items:center;cursor:row-resize;touch-action:none;outline:none}
-.sc-divider:before{content:"";width:44px;height:3px;background:#626875;border-radius:3px;box-shadow:0 0 0 1px #121419;transition:width .15s}
-.sc-divider:is(:hover,:focus-visible):before,.sc-adjust .sc-divider:before{background:var(--acid);width:70px}
+.sc-divider:before{content:"";width:44px;height:3px;background:#737b89;border-radius:3px;box-shadow:0 0 0 1px #121419;transition:width .15s,background .15s,box-shadow .15s}
+.sc-divider:is(:hover,:focus-visible):before,.sc-adjust .sc-divider:before{background:var(--acid);width:70px;box-shadow:0 0 0 1px #121419,0 0 14px #baff5380}
+.sc-divider:focus-visible{outline:2px solid var(--acid);outline-offset:-1px}
 .sc-adjust,.sc-dragging{user-select:none}
 .sc-adjust iframe,.sc-dragging iframe,.resizing iframe{pointer-events:none}
 .sc-crew{grid-row:2;min-height:0}
