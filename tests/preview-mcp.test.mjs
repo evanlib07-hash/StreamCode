@@ -13,17 +13,49 @@ import {studioEvents} from '../adapters/studio-events.mjs'
 const executablePath=browserPath()
 const entry=fileURLToPath(new URL('../adapters/preview-mcp.mjs',import.meta.url))
 
+// Budget the operation, not the child's lifetime. Under load the old 40s
+// spawn timer could kill a working MCP halfway through rendering a clip.
+async function within(task,ms,operation){
+ let timer
+ const expired=new Promise((_,reject)=>{
+  timer=setTimeout(()=>reject(Error(operation+' timed out after '+ms+'ms')),ms)
+ })
+ try{return await Promise.race([task,expired])}finally{clearTimeout(timer)}
+}
+
+async function closeMcp(child,closed,grace=10000){
+ if(!child.stdin.writableEnded)child.stdin.end()
+ try{return await within(closed,grace,'MCP shutdown')}
+ catch(error){
+  // A failed request can leave the server blocked in capture instead of
+  // reading EOF. Terminate only this fixture and release its private pipes.
+  if(child.exitCode===null&&child.signalCode===null)child.kill('SIGKILL')
+  for(const pipe of child.stdio)pipe?.destroy()
+  await within(closed,5000,'MCP forced shutdown')
+  throw error
+ }
+}
+
+test('MCP teardown bounds a stalled capture and still reports the timeout',async()=>{
+ const closed=Promise.withResolvers(),steps=[]
+ const child={stdin:{end:()=>steps.push('EOF')},exitCode:null,signalCode:null,
+  kill(signal){steps.push(signal);closed.resolve([null,signal])},
+  stdio:[{destroy:()=>steps.push('destroy')}]}
+ await assert.rejects(closeMcp(child,closed.promise,1),/MCP shutdown timed out/)
+ assert.deepEqual(steps,['EOF','SIGKILL','destroy'])
+})
+
 // Use the actual newline-delimited MCP boundary, including shutdown on EOF.
 function fixture(t){
  const root=mkdtempSync(join(tmpdir(),'larp-mcp-')),dir=join(root,'game','orbit')
  mkdirSync(dir,{recursive:true})
- const child=spawn(process.execPath,[entry],{windowsHide:true,timeout:40000,
+ const child=spawn(process.execPath,[entry],{windowsHide:true,
   env:{...process.env,LOCALAPPDATA:root,LARP_PREVIEW_BROWSER:executablePath||''}})
  const closed=once(child,'close')
+ let stopping
+ const stop=()=>stopping??=closeMcp(child,closed)
  t.after(async()=>{
-  if(!child.stdin.writableEnded)child.stdin.end()
-  await closed
-  rmSync(root,{recursive:true,force:true,maxRetries:3})
+  try{await stop()}finally{rmSync(root,{recursive:true,force:true,maxRetries:3})}
  })
  const lines=createInterface({input:child.stdout})[Symbol.asyncIterator]()
  let seq=0,stderr=''
@@ -31,7 +63,7 @@ function fixture(t){
  async function rpc(method,params={}){
   const id=++seq
   child.stdin.write(JSON.stringify({jsonrpc:'2.0',id,method,params})+'\n')
-  const line=await lines.next()
+  const line=await within(lines.next(),120000,'MCP '+(params.name||method))
   assert(!line.done,stderr||'Unexpected end of MCP output')
   const reply=JSON.parse(line.value)
   assert.equal(reply.id,id)
@@ -47,8 +79,7 @@ function fixture(t){
   return result
  }
  async function end(){
-  child.stdin.end()
-  assert.deepEqual(await closed,[0,null],stderr)
+  assert.deepEqual(await stop(),[0,null],stderr)
  }
  return {root,dir,rpc,call,events,end}
 }
