@@ -44,6 +44,7 @@ function filmstrip(game){
  }
  function close(){
   stopPlayer();limit=0;active=null;view.hidden=true;play.textContent='Play build'
+  play.classList.remove('sc-stop-build')
   game.classList.remove('sc-viewing')
   if(document.activeElement===back)opener?.focus({preventScroll:true})
  }
@@ -79,7 +80,7 @@ function filmstrip(game){
  })
  play.onclick=()=>{
   if(limit)return close()
-  opener=play;limit=versions.length;play.textContent='Stop build';open(0)
+  opener=play;limit=versions.length;play.classList.add('sc-stop-build');play.textContent='Stop build';open(0)
  }
 
  function append(e,agent){
@@ -114,7 +115,12 @@ function filmstrip(game){
   get previous(){return versions.at(-1)},
   get playing(){return !!active},
   scroll(){bar.scrollLeft=bar.scrollWidth},
-  hide(hidden){rail.hidden=hidden||!versions.length},
+  hide(hidden){
+   if(hidden)stopHover()
+   const reveal=rail.hidden&&!hidden&&versions.length
+   rail.hidden=hidden||!versions.length
+   if(reveal)bar.scrollLeft=bar.scrollWidth
+  },
   clear(){
    close();stopHover();bar.replaceChildren();versions.length=0;rail.hidden=true
    poster.removeAttribute('src')
@@ -163,7 +169,7 @@ function describe(task=''){
 export function timeline(game){
  const strip=filmstrip(game),feed=element('div','sc-feed'),effects=element('div','sc-effects')
  effects.setAttribute('aria-live','polite')
- game.append(feed,effects)
+ game.append(effects,feed)
  const reduced=matchMedia('(prefers-reduced-motion:reduce)')
  let session,seen=null,source,working,activityTimer,latestShip
  function flash(node,ms){
@@ -244,6 +250,8 @@ export function timeline(game){
      continue
     }
     if(!['file','ship','focus'].includes(e.kind))continue
+    // Unrelated edits must not suppress an idle update on a quiet preview.
+    if(e.kind==='file'&&e.previewPath===null)continue
     if(e.url&&source&&e.url!==source)continue
     const live=i>=fresh&&enabled&&!starting&&!strip.playing&&(!source||!url||url===source)
     const agent=agents.find(a=>a.id===e.id)||{id:e.id,name:'Agent'}
@@ -252,7 +260,7 @@ export function timeline(game){
      const version=strip.append(e,agent)
      if(live)cut(previous,version)
      appended=true
-    }else if(live&&e.kind==='file'&&e.previewPath!==null)edit(e,agent,files)
+    }else if(live&&e.kind==='file')edit(e,agent,files)
     if(live)visible=true
    }
    seen=events.length

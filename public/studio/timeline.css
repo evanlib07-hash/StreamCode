@@ -6,6 +6,7 @@
 .sc-builds button{flex:none;border-radius:8px;background:#0b0e15ed;color:#e6ebf1;border:1px solid #ffffff2b;backdrop-filter:blur(10px);font:530 12px/1.35 InterLC,system-ui,sans-serif}
 .sc-builds .sc-play-build{pointer-events:auto;padding:0 12px;color:#ceff8b;font-weight:650}
 .sc-play-build::before{content:"";border:5px solid transparent;border-right:0;border-left:8px solid currentColor}
+.sc-play-build.sc-stop-build::before{border:4px solid currentColor;border-radius:1px}
 .sc-builds .sc-play-build:hover{background:#243021;border-color:#baff53}
 .sc-builds .sc-version{position:relative;justify-content:flex-start;gap:9px;max-width:clamp(146px,24cqw,225px);height:40px;padding:4px 11px 4px 4px}
 .sc-builds .sc-version.sc-latest{border-color:color-mix(in srgb,var(--author) 58%,transparent)}
