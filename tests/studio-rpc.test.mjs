@@ -83,5 +83,10 @@ test('Codex runs without Orca session variables or Orca skills',async t=>{
   assert.ok(args[1].includes(JSON.stringify(join(home,'.agents','skills','orca-cli','SKILL.md'))))
   assert.ok(args[1].includes('orchestration'))
   assert.ok(!args[1].includes('imagegen'))
-  assert.deepEqual(codexIsolation({},join(home,'missing')).args,[])
+  const preview=codexIsolation({},join(home,'missing')).args
+  assert.equal(preview.at(-4),'-c')
+  assert.match(preview.at(-3),/^mcp_servers\.larp_preview\.command=/)
+  assert.equal(preview.at(-2),'-c')
+  assert.match(preview.at(-1),/^mcp_servers\.larp_preview\.args=/)
+  assert.ok(preview.at(-1).includes('preview-mcp.mjs'))
 })
