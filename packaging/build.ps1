@@ -66,7 +66,7 @@ $required = @('Start Larp Code.cmd','setup.mjs','studio.mjs','SETUP.md','Sidecar
 # Keep experimental layouts and the comparison gallery in the development tree.
 $studio = @('app.js','audio.js','board.css','board.js','cast.css','composer.js','crew.css','crew.js',
     'float.js','frames.js','index.html','Geist.LICENSE','geist.woff2','Inter.LICENSE','inter.woff2','lab.js','larp.ico','larp.svg',
-    'mark.svg','markdown.css','markdown.js','player.html','player.js','preview.js',
+    'mark.svg','markdown.css','markdown.js','model-picker.js','player.html','player.js','preview.js',
     'presence.js','presence.css','timeline.css',
     'race.js','Race.LICENSE','race.woff2','replay.css','resize.js','sidecar.css','sidecar.js',
     'stack.css','stack.js','stream-demo.js','stream-ui.js',

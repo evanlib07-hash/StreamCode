@@ -39,7 +39,7 @@ button[data-icon]{height:var(--workspace-titlebar-control-size);width:var(--work
 #studio.collapsed #rail,#studio.solo #board,#scrim,#menu,#quickNew,#connection,.display #dock,.display .top button,.display .slash,.display #rail{display:none}
 #studio.collapsed:not(.display) #menu{display:flex}
 #rail{display:flex;flex-direction:column;padding:0 var(--sidebar-content-inset);border-right:1px solid var(--line);background:var(--surface);overflow:hidden}
-.brand,.top,.tools,#searchBar,.project-head,.top-actions,#rail footer,#controls,.message-actions,.patch-heading,.counts,.work>div,.work summary,.file-tag,.file-labels,.file-labels span,.select,.top-actions,#progress,#pending,dialog header{display:flex;align-items:center}
+.brand,.top,.tools,#searchBar,.project-head,.top-actions,#rail footer,#controls,.message-actions,.patch-heading,.counts,.work>div,.work summary,.file-tag,.file-labels,.file-labels span,.top-actions,#progress,#pending,dialog header{display:flex;align-items:center}
 .brand,.top{height:var(--workspace-topbar-height);flex:none;gap:10px}
 .brand{color:var(--dim);font-size:15px;letter-spacing:-.25px;padding:0 3px}
 .brand b{color:var(--fg);font-weight:765}
@@ -151,19 +151,38 @@ summary::-webkit-details-marker{display:none}
 #controls #send:enabled:hover{filter:brightness(1.1)}
 #controls #stop{color:var(--fg);background:var(--active)}
 #stop svg{fill:currentColor}
-.select{color:var(--dim);gap:5px;cursor:pointer;padding:5px;border-radius:var(--ctl-radius);border:1px solid transparent;position:relative;font-size:13px;flex:none}
-.select:hover,.select:focus-within{background:var(--hover);color:var(--fg)}
-.select:has(select:focus-visible){border-color:var(--edge)}
-.select i{display:flex;pointer-events:none}
-.select svg{width:16px;height:16px}
-.select select{width:auto;max-width:100%;field-sizing:content;text-overflow:ellipsis;appearance:none}
-.select select:focus-visible{outline:0}
-.select option{background:var(--raised);color:var(--fg)}
-.select.model{color:var(--fg);max-width:38%;min-width:0}
-.select.model select{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.select.effort{gap:7px;flex:none}
-.model svg{color:var(--dim);width:17px;height:17px}
-.effort svg{width:13px}
+.model-trigger,.mp-label,.model-trigger i,.mp-search,.mp-row,.mp-foot{display:flex;align-items:center}
+#controls .model-trigger{width:auto;min-width:0;padding:6px 8px;gap:6px;border-radius:var(--ctl-radius);font-size:13px}
+.model-trigger:hover,.model-trigger[aria-expanded=true]{background:#ffffff0d}
+#compose .model-trigger:focus-visible,.mp-slider:focus-visible{outline:1px solid var(--hair-strong)}
+.mp-label{min-width:0;gap:9px}
+.mp-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mp-level,.mp-chevron,.mp-icon{color:var(--dim)}
+.mp-icon svg{width:17px;height:17px}
+.mp-chevron svg{width:13px;height:13px}
+.model-pop{position:fixed;z-index:1000;display:flex;flex-direction:column;overflow:hidden;background:#141518;color:#eee;border:1px solid var(--hair);border-radius:12px;box-shadow:0 16px 56px #0009,0 3px 10px #0004;font:14px/1.45 var(--sans)}
+.mp-search{gap:12px;padding:15px 18px;color:#aaa;border-bottom:1px solid var(--hair)}
+.mp-search input{flex:1;min-width:0;color:#eee;outline:none}
+.mp-search input::placeholder{color:#999}
+.mp-body{display:flex;min-height:0}
+.mp-rail{padding:10px;border-right:1px solid var(--hair)}
+.mp-provider{display:grid;place-items:center;width:36px;height:36px;border-radius:8px;background:#ffffff10}
+.mp-provider svg{width:21px;height:21px}
+.mp-list{flex:1;min-width:0;overflow:auto;padding:6px;max-height:340px}
+.mp-row{justify-content:space-between;gap:10px;cursor:pointer;overflow-wrap:anywhere}
+.mp-row,.mp-empty{padding:14px 16px;border-radius:7px}
+.mp-row.active{background:#ffffff0d}
+.mp-empty{margin:0;color:#aaa}
+.mp-foot{border-top:1px solid var(--hair);padding:14px 28px 14px 18px;gap:16px}
+.mp-current{width:52px}
+.mp-slider{flex:1;position:relative;display:grid;align-items:center;height:28px;cursor:pointer;touch-action:none}
+.mp-track,.mp-fill{height:6px;background:#393b40;border-radius:9px}
+.mp-track{position:relative}
+.mp-fill{display:block;background:#aaaeb5}
+.mp-dot,.mp-knob{position:absolute;top:50%;transform:translate(-50%,-50%);border-radius:50%;background:#777a80;width:8px;height:8px}
+.mp-dot.on{background:#d0d2d5}
+.mp-knob{width:17px;height:17px;background:#f1f1f2;box-shadow:0 1px 5px #0008;pointer-events:none}
+@container room (max-width:410px){#controls .model-trigger{margin-left:auto;font-size:12px;gap:4px;padding-inline:2px}.model-trigger .mp-icon{display:none}}
 .permission{font-size:12px}
 #latest{position:absolute;left:50%;transform:translateX(-50%);top:-48px;border-radius:50%;background:var(--raised);border:1px solid var(--edge);color:var(--fg);box-shadow:0 2px 12px #0002}
 #intro{text-align:center;margin-bottom:23px}
@@ -238,7 +257,7 @@ button.popup:enabled:hover,#decision button:hover{border-color:var(--dim)}
 [data-design=orchid] .project-head{margin-top:20px}
 [data-design=orchid] .user{border-bottom-right-radius:6px}
 [data-design=orchid] #intro h1{font-weight:600}
-[data-design=signal] :is(#title,#folder,.project-name,.topic,.work,.select,#prompt,#rail footer,.top,.counts){font-family:var(--mono);font-size:12px}
+[data-design=signal] :is(#title,#folder,.project-name,.topic,.work,#prompt,#rail footer,.top,.counts){font-family:var(--mono);font-size:12px}
 [data-design=signal] .topic{padding-block:5px}
 [data-design=signal] .user{align-self:stretch;max-width:none;border-left:2px solid var(--green);border-radius:0 7px 7px 0}
 [data-design=signal] .topic[aria-current=true]{color:var(--accent);border-radius:4px}
@@ -293,7 +312,6 @@ button.popup:enabled:hover,#decision button:hover{border-color:var(--dim)}
  .permission{overflow:hidden;width:28px;height:30px}
  .permission select{position:absolute;inset:0;opacity:0;width:100%;height:100%}
  .permission:has(option[value=read]:checked){color:var(--green)}
- .select{font-size:12px}
  #folder{max-width:28%}
  .message-actions{opacity:1}
  .user{max-width:90%}
@@ -306,12 +324,9 @@ button.popup:enabled:hover,#decision button:hover{border-color:var(--dim)}
  #connection{font-size:11px}
  .user{padding:10px 13px}
  #prompt{font-size:16px}
- .select.model{max-width:42%}
- .effort{max-width:25%}
- .effort i,.model i{display:none}
 }
 @media(max-width:490px){#lab small{display:none}#lab .styles i{display:none}#lab .styles button{font-size:11px}#lab .styles{padding:2px 0}#lab select{max-width:90px}}
-@media(max-width:379px){#lab>div:first-child{display:none}#lab select{margin-left:0}#controls .select{font-size:11px}#connection{display:none}}
+@media(max-width:379px){#lab>div:first-child{display:none}#lab select{margin-left:0}#connection{display:none}}
 #studio:not(.display) .sb-tiles{display:flex;flex-direction:column;gap:6px;min-height:0;max-height:47%;flex:0 1 auto}
 .member{font-size:12px;line-height:1.6;padding:9px 10px;text-align:left;justify-content:flex-start;display:grid;grid-template-columns:1fr auto;background:var(--raised);gap:2px 8px}
 .member b{font-size:13px;font-weight:540;display:flex;gap:8px;align-items:center}
@@ -328,12 +343,8 @@ button.popup:enabled:hover,#decision button:hover{border-color:var(--dim)}
 [data-design=orchid] .assistant{border-left:1px solid var(--edge);padding-left:17px}
 [data-design=orchid] .patches{border:1px solid var(--edge)}
 [data-design=orchid] #controls,.permission{gap:7px}
-[data-design=orchid] #controls .model{border-radius:20px;background:var(--raised);padding-inline:10px}
 /* Video stays a single action in the regular composer. */
 #controls #videoPrompt{margin-left:0}
-#controls .model{flex-shrink:1;min-width:48px}
-#controls .model select{min-width:0}
-#controls .effort{flex-shrink:1;min-width:46px}
 #sheet.video-dialog{max-width:min(540px,94vw);width:540px;max-height:92dvh;overflow:auto}
 .clip-stage{width:100%;border-radius:var(--pane-radius);background:#070707;overflow:hidden}
 .clip-stage video{width:100%;height:auto;aspect-ratio:16/9;max-height:42dvh;object-fit:contain;display:block}
@@ -365,8 +376,6 @@ button.popup:enabled:hover,#decision button:hover{border-color:var(--dim)}
  #controls{gap:2px}
  #controls button[data-icon]{width:28px}
  #controls #send,#controls #stop{margin-left:0}
- #controls .select{padding-inline:3px}
- #controls .model{padding-inline:4px}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
@@ -406,20 +415,13 @@ body.lc-on #studio.solo:not(.display){--split-col:clamp(300px,var(--chat-split,c
 #compose.listening{border-color:var(--green)}
 #controls #dictate{margin-left:2px;color:var(--fg)}
 @container room (max-width:375px){
- #controls .select{font-size:11.5px}
  #controls #dictate{margin-left:0}
  #controls{margin-right:-5px}
  #controls .spacer{display:none}
- #controls .select.model{margin-left:auto}
- #controls .select{padding-inline:0}
- #controls :is(.effort,.model) select{width:100%}
- #controls .select:is(.model,.effort){max-width:none}
  #controls button[data-icon],#controls #send,#controls #stop{width:24px;height:24px}
 }
 @media(min-width:376px) and (max-width:1050px){
  #controls{gap:8px}
- #controls .select.model{max-width:30%}
- #controls .select.effort{max-width:82px}
 }
 @media(max-height:390px){#room.empty #dock,.empty #room #dock{max-height:calc(100dvh - 96px)}}
 @media(max-height:525px){#dock{padding-block:5px}#intro{margin-bottom:8px}#room #controls{margin-top:4px}#room #dock{max-height:calc(100dvh - 116px);overflow:auto}}

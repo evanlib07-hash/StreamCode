@@ -59,8 +59,8 @@
       <button type="button" id="videoPrompt" aria-label="Record or attach video" data-icon="video"></button>
       <input id="file" type="file" hidden multiple accept="video/*,image/png,image/jpeg,image/webp,text/*,.md,.json,.ts,.tsx,.jsx,.js,.py,.log,.csv,.yml,.yaml,.rs,.go,.lua,.luau,.sql">
       <div class="spacer"></div>
-      <label class="select model"><i data-icon="codex"></i><select id="model" aria-label="Model" title="Model"></select></label>
-      <label class="select effort"><select id="effort" aria-label="Reasoning" title="Reasoning"></select><i data-icon="chevron"></i></label>
+      <button type="button" id="modelPick" class="model-trigger" aria-label="Model and reasoning"><i data-icon="codex" class="mp-icon"></i><span class="mp-label"></span><i data-icon="chevron" class="mp-chevron"></i></button>
+      <select id="model" aria-label="Model" hidden tabindex="-1"></select><select id="effort" aria-label="Reasoning" hidden tabindex="-1"></select>
       <button type="button" id="dictate" aria-label="Dictate" aria-pressed="false" aria-keyshortcuts="Control+Shift+M" data-icon="mic"></button>
       <button type="button" id="stop" aria-label="Stop" data-icon="stop" hidden></button>
       <button type="submit" id="send" aria-label="Send" data-icon="up"></button>

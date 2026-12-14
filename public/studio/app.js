@@ -5,6 +5,7 @@ import {cast} from './stream-ui.js'
 import {renderMessage} from './markdown.js'
 import {clipType,clipTitle,videoDialog} from './video.js'
 import {mountIcons,badge,designs,icon,since,filesChanged,workLog} from './ui.js'
+import {modelPicker} from './model-picker.js'
 const $=selector=>document.querySelector(selector)
 const attr=(el,key,value)=>el.setAttribute(key,String(value))
 const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n}
@@ -352,9 +353,9 @@ function selectOptions(el,list,want){
 function efforts(effort){
  const m=data.models?.find(m=>m.id===$('#model').value)
  selectOptions($('#effort'),(m?.efforts||[]).map(value=>({value,label:value[0].toUpperCase()+value.slice(1)})),effort||m?.effort)
- $('#effort').hidden=!m?.efforts?.length
 }
 const selectedModel=()=>data.models?.find(m=>m.id===$('#model').value)
+modelPicker({trigger:$('#modelPick'),model:$('#model'),effort:$('#effort')})
 $('#model').onchange=()=>{storage.setItem(preference('model'),$('#model').value);efforts();renderInputs()}
 function controls(){
  const current=id||project
