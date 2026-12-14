@@ -13,7 +13,7 @@ import {redact} from './shared/safe.js'
 
 const root=fileURLToPath(new URL('.',import.meta.url))
 const content={'.js':'text/javascript; charset=utf-8','.css':'text/css','.html':'text/html; charset=utf-8','.woff2':'font/woff2','.svg':'image/svg+xml'}
-const assets=/^\/(?:studio\/(?:(?:inter|race)\.woff2|(?:app|composer|resize|board|markdown|ui|lab|style|mark|index|video|frames|audio|larp|cast|stream|stream-ui|stream-demo|preview|stack|crew|sidecar|player|float|race|replay)\.(?:html|js|css|svg))|stream\/(?:agents\.(?:js|css)|model\.js|fonts\/(?:figtree|jetbrains-mono)-[4-9]00\.woff2)|shared\/(?:state|chat|stream-stats)\.js)$/
+const assets=/^\/(?:studio\/(?:(?:inter|race)\.woff2|(?:app|composer|resize|board|markdown|ui|lab|style|mark|index|video|frames|audio|larp|cast|stream|stream-ui|stream-demo|preview|stack|crew|sidecar|timeline|player|float|race|replay)\.(?:html|js|css|svg))|stream\/(?:agents\.(?:js|css)|model\.js|fonts\/(?:figtree|jetbrains-mono)-[4-9]00\.woff2)|shared\/(?:state|chat|stream-stats)\.js)$/
 const key=()=>randomBytes(24).toString('hex')
 // Only invoked by the user's Browse button. The command contains no user input.
 async function chooseFolder(){

@@ -30,6 +30,7 @@ const root=mkdtempSync(resolve('.tmp/sidecar-check-'))
 const home=join(root,'home')
 mkdirSync(join(root,'previews'),{recursive:true})
 writeFileSync(join(root,'previews','1-a1b2c3.png'),Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64'))
+writeFileSync(join(root,'previews','2-b4c5d6.png'),Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64'))
 const game=createServer((req,res)=>{
  res.writeHead(200,{'content-type':'text/html','cache-control':'no-store'})
  res.end('<!doctype html><title>Test game</title><button style="margin:90px;width:120px;height:60px" onclick="this.textContent=1">0</button>')
@@ -90,12 +91,14 @@ try{
   await frame.waitFor()
   assert.equal(await frame.getAttribute('src'),gameURL+'/game')
   assert.equal(await frame.getAttribute('referrerpolicy'),'no-referrer')
-  assert.deepEqual((await frame.getAttribute('sandbox')).split(/\s+/).sort(),['allow-pointer-lock','allow-scripts'])
+  assert.deepEqual((await frame.getAttribute('sandbox')).split(/\s+/).sort(),['allow-pointer-lock','allow-same-origin','allow-scripts'])
   const score=page.frameLocator('.sc-media iframe').getByRole('button',{name:'0'})
   // Wait for a painted frame after the modal closes and pointer events move to the game.
   await score.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
-  await score.click()
-  await page.frameLocator('.sc-media iframe').getByRole('button',{name:'1'}).waitFor()
+  // The embedded page can still be wiring its handler, so retry the click briefly.
+  const done=page.frameLocator('.sc-media iframe').getByRole('button',{name:'1'})
+  for(let i=0;i<10&&!await done.isVisible();i++){await score.click().catch(()=>{});await page.waitForTimeout(250)}
+  await done.waitFor()
  }
  // Replace the picker before any app code runs. Only synthetic canvas pixels are shared.
  await p.addInitScript(()=>{
@@ -119,7 +122,11 @@ try{
  await p.goto(studio.url)
  await q('#account.ready').waitFor({state:'attached'})
  await q('.lc-side[aria-pressed=true]').waitFor()
- await q('.sc-game canvas').waitFor()
+ // Live Sidecar waits for an agent preview instead of showing a sample game.
+ await q('.sc-game[data-source=waiting] .sc-wait').waitFor({state:'visible'})
+ assert.equal(await q('.sc-badge span').textContent(),'Waiting for agents')
+ const useDemo=async()=>{await click('.sc-source');await click('.sc-sources [data-act=demo]');await q('.sc-game canvas').waitFor()}
+ await useDemo()
  await p.waitForFunction(()=>document.querySelector('.sc-game canvas').width>300)
  assert.equal(await q('body').getAttribute('data-scene'),'sidecar')
  const original=await box('.sc-game')
@@ -154,6 +161,7 @@ try{
  await click('.sc-mini')
  await q('.sc-layout>.sc-game:not(.sc-floating)').waitFor()
  await p.setViewportSize({width:1440,height:900})
+ await useDemo()
  const demo=await pop()
  await demo.waitForFunction(()=>document.querySelector('#preview canvas').width>300)
  await demo.reload()
@@ -192,7 +200,7 @@ try{
  await dock(shared)
  await click('.sc-source')
  await click('.sc-sources [data-act=demo]')
- await q('.sc-game canvas').waitFor()
+ await q('.sc-game[data-source=waiting] .sc-wait').waitFor({state:'visible'})
  assert.equal(await p.evaluate(()=>window.testCapture.track.readyState),'ended')
 
  for(const next of ['.lc-focus','.lc-split','.lc-close']){
@@ -221,19 +229,34 @@ try{
  const {id}=await api('send',{project,text:'Preview fixture'})
  notify('thread/started',{thread:{id:'worker',parentThreadId:'thread',agentNickname:'Scout',agentRole:'UI'}})
  notify('item/completed',{threadId:'thread',item:{id:'preview',type:'dynamicToolCall',server:'larp_preview',tool:'preview_start',status:'completed',result:{structuredContent:{url:gameURL}}}})
- notify('item/completed',{threadId:'worker',item:{id:'shot',type:'dynamicToolCall',server:'larp_preview',tool:'preview_screenshot',status:'completed',result:{structuredContent:{file:'1-a1b2c3.png'}}}})
+ notify('item/completed',{threadId:'worker',item:{id:'shot',type:'dynamicToolCall',server:'larp_preview',tool:'preview_screenshot',status:'completed',result:{structuredContent:{file:'1-a1b2c3.png',note:'Title screen'}}}})
+ notify('item/completed',{threadId:'thread',item:{id:'shot2',type:'dynamicToolCall',server:'larp_preview',tool:'preview_screenshot',status:'completed',result:{structuredContent:{file:'2-b4c5d6.png',note:'Start button starts the game'}}}})
  notify('turn/completed',{threadId:'thread',turn:{id:'fixture-turn',status:'completed'}})
  await p.goto(studio.url+'/?stream=1&view=sidecar#'+encodeURIComponent(id))
  await q('.crew-shot:not([hidden])').waitFor({state:'visible'})
  assert.equal(await q('.crew-shot:not([hidden])').count(),1)
  assert.equal(await q('.crew-shot:not([hidden])').getAttribute('src'),'/preview-shots/1-a1b2c3.png')
  assert.equal(await q('.sc-badge b').textContent(),'Agent preview')
+ // Each labelled screenshot is a version chip; clicking one shows that snapshot.
+ await q('.sc-version[data-version="2"].sc-latest').waitFor({state:'visible'})
+ assert.match(await q('.sc-version[data-version="1"]').innerText(),/v1\s*Title screen/)
+ await click('.sc-version[data-version="1"]')
+ await q('.sc-snapshot:not([hidden]) img[src="/preview-shots/1-a1b2c3.png"]').waitFor({state:'attached'})
+ assert.match(await q('.sc-snapshot figcaption span').textContent(),/v1 · Title screen · Scout/)
+ await click('.sc-snapshot button')
+ await q('.sc-snapshot').waitFor({state:'hidden'})
+ // Edits that arrive while watching appear in the live feed.
+ await api('send',{id,project,text:'Another step'})
+ notify('item/completed',{threadId:'worker',item:{id:'edit',type:'fileChange',status:'completed',changes:[{kind:{type:'update'},path:'enemies.js',diff:'@@\n+a\n+b\n-c'}]}})
+ await q('.sc-edit').filter({hasText:'enemies.js'}).waitFor({state:'visible'})
+ assert.match(await q('.sc-edit').first().innerText(),/Scout\s*enemies\.js\s*\+2\s*−1/)
+ await p.screenshot({path:resolve(root,'timeline-1600x1000.png')})
  await click('.sc-source')
  await q('.sc-sources [data-act=agent]').waitFor({state:'visible'})
  await p.screenshot({path:resolve(root,'agent-preview-1600x1000.png')})
  await p.setViewportSize({width:900,height:900})
  await p.screenshot({path:resolve(root,'agent-preview-900x900.png')})
- console.log('Passed Sidecar default, divider persistence, floating controls, docking, preview channel, URL checks, sandboxed game, simulated window capture, Stack toggle and agent preview fixture.')
+ console.log('Passed Sidecar default, divider persistence, floating controls, docking, preview channel, URL checks, sandboxed game, simulated window capture, Stack toggle, agent preview, version timeline and edit feed.')
 }finally{
  await b?.close()
  studio?.close()

@@ -159,7 +159,12 @@ export function patchText(cwd,changes){
 }
 
 // Standing guidance for the larp_preview tools that Larp Code gives its Codex.
-const PREVIEW_GUIDE='When you build or change something visual (a game, page or UI), use the larp_preview tools. Call preview_start early with the absolute project folder so the user can watch it in Sidecar. Run preview_screenshot after meaningful visual changes and look at the image. If the page is blank or looks wrong, call preview_errors. Check a screenshot before saying visual work is done. Subagents doing visual work should do the same. Skip these tools for work with nothing to look at.'
+const PREVIEW_GUIDE=['When you build or change something visual (a game, page or UI), use the larp_preview tools so the user can watch the work in Sidecar.',
+ 'Call preview_start early with the absolute project folder, before the first real feature, so the preview is live while you work.',
+ 'Build in small playable steps instead of one big drop: get something on screen first, then make each feature work in turn (for a game: title screen, then the start button actually starts play, then movement, then enemies, then scoring and game over). Keep the preview loading without errors after every step.',
+ 'After each step, call preview_screenshot with a short note naming what now works (for example "Start button starts the game"). Each screenshot becomes a numbered version in the Sidecar timeline, so the user sees the build progress. Look at the image and fix what looks wrong.',
+ 'If the page is blank or a step does not work, call preview_errors and fix the cause before moving on. Do not say visual work is done until a screenshot shows it working.',
+ 'Subagents doing visual work should follow the same steps on their part and take their own labelled screenshots. Skip these tools for work with nothing to look at.'].join(' ')
 
 export function createStudio({home,projectsDir,transport=codexRPC}){
  mkdirSync(home,{recursive:true})

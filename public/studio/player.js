@@ -15,7 +15,9 @@ export function gamePlayer(holder){
  const video=document.createElement('video')
  video.muted=true;video.autoplay=true;video.playsInline=true
  const frame=document.createElement('iframe')
- frame.setAttribute('sandbox','allow-scripts allow-pointer-lock')
+ // Games often load ES modules, which need a real origin. localURL only accepts
+ // another port, so the game is still a separate origin from Larp Code.
+ frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-pointer-lock')
  frame.setAttribute('allow','gamepad')
  frame.title='Local game preview';frame.referrerPolicy='no-referrer'
  holder.append(canvas,video,frame)

@@ -212,7 +212,7 @@ $('#monitor').onclick=$('#back').onclick=()=>showBoard($('#monitor').getAttribut
 $('#usage').onclick=()=>lab?showBoard(true,'activity'):setStreaming(true)
 $('#new').onclick=$('#quickNew').onclick=()=>switchTo('',project)
 function switchTo(chat,pid){
- voice.clear();access.restore('edit')
+ voice.clear();access.restore('auto')
  drafts.set(id||project,{text:box.value,files:paper})
  id=chat;project=pid;revision=0;s=null;lastChoice=null;lastDecision=null;lastNav=null;loading=true;modeOwner=null
  updateStream()

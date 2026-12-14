@@ -114,7 +114,7 @@ try{
  await p.goto(server.url+'/?stream=1')
  await el('#account.ready').waitFor({state:'attached'})
  await el('.lc-split').click()
- await isMode('edit')
+ await isMode('auto')
 
  // Moving the split changes both panes while both remain visible.
  const splitter=el('#splitter')
@@ -212,18 +212,18 @@ try{
  assert.deepEqual(turns.map(p=>p.approvalPolicy),['on-request','on-request','on-request','never','never'])
  assert.deepEqual(sent,[['read',undefined],['edit',undefined],['auto',undefined],['full',true],['full',true]])
  await p.keyboard.press('Control+Shift+n')
- await isMode('edit')
+ await isMode('auto')
  assert(!new URL(p.url()).hash)
  await submit('Second thread')
  await complete()
  assert.equal(threads[1].sandbox,'workspace-write')
- assert.equal(threads[1].approvalsReviewer,'user')
+ assert.equal(threads[1].approvalsReviewer,'auto_review')
  assert.equal(sent.at(-1)[1],undefined)
  // Changing only the fragment would leave the previous chat in memory.
  await p.goto(server.url+'/?stream=1&view=stack'+first)
  await el('#account.ready').waitFor({state:'attached'})
  await el('article').filter({hasText:'Full follow-up'}).first().waitFor({state:'attached'})
- await isMode('edit')
+ await isMode('auto')
  assert.deepEqual(errors,[])
  console.log('Composer passed. Checked splitter, voice input, discard, denied media, manual and automatic permissions, opt-in, queue scope and reset.')
 }catch(error){

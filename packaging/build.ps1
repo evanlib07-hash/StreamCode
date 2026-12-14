@@ -67,7 +67,7 @@ $studio = @('app.js','audio.js','board.css','board.js','cast.css','composer.js',
     'mark.svg','markdown.css','markdown.js','player.html','player.js','preview.js',
     'race.js','Race.LICENSE','race.woff2','replay.css','resize.js','sidecar.css','sidecar.js',
     'stack.css','stack.js','stream-demo.js','stream-ui.js',
-    'stream.html','style.css','T3-Code.LICENSE','ui.js','video.js')
+    'stream.html','style.css','T3-Code.LICENSE','timeline.js','ui.js','video.js')
 foreach ($name in $studio) { $required += "public\studio\$name" }
 foreach ($file in $required) { Copy-LarpRuntimeFile (Join-Path $root $file) $file }
 # Check both server imports and client assets before assembling the installer.

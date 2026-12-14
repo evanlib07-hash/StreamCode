@@ -122,8 +122,8 @@ summary::-webkit-details-marker{display:none}
 #composer{position:relative}
 #compose{background:var(--panel);padding:15px 14px 11px;border:1px solid var(--line);border-radius:var(--round);box-shadow:inset 0 1px 0 #ffffff08;transition:border-color .14s}
 #compose:focus-within{border-color:var(--edge)}
-#compose:focus-within{box-shadow:inset 0 1px 0 #ffffff08,0 0 0 1px color-mix(in srgb,var(--accent) 28%,transparent)}
-#compose button:focus-visible,#compose select:focus-visible,#compose textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#compose button:focus-visible,#compose select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#compose textarea:focus,#compose textarea:focus-visible{outline:none;box-shadow:none}
 #compose.drag{outline:2px dashed var(--accent)}
 #prompt{display:block;width:100%;min-height:48px;max-height:min(30dvh,320px);padding:0 2px;line-height:1.5;resize:none;font-size:15px;color:var(--fg)}
 #controls{gap:6px;margin-top:12px}
@@ -156,7 +156,9 @@ summary::-webkit-details-marker{display:none}
 #pick{color:var(--dim);font-size:14px;padding:4px 8px;margin:auto}
 #pick .line-icon{width:14px;height:14px}
 .empty #chat{display:none}
-.empty #dock{margin:auto;padding-top:0;padding-bottom:10vh;overflow:auto;flex-shrink:1}
+.empty #dock{flex:1 1 auto;display:flex;flex-direction:column;min-height:0;padding-top:0;overflow:auto}
+.empty #intro{margin:auto 0}
+.empty #composer{flex:none}
 #files,.file-labels{gap:6px;flex-wrap:wrap;display:flex;margin-bottom:10px}
 .file-tag,.file-labels span{padding:4px 6px;border:1px solid var(--edge);background:var(--raised);border-radius:7px;font-size:12px;gap:5px;max-width:100%}
 .file-tag>span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}

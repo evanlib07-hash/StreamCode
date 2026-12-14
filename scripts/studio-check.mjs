@@ -35,7 +35,7 @@ p.setDefaultTimeout(4500)
 const show=async(selector)=>p.locator(selector).first().waitFor({state:'visible'})
 async function checkSidecar(page){
  await page.locator('.lc-side[aria-pressed=true]').waitFor({timeout:5000})
- await page.locator('.sc-game canvas').waitFor({timeout:5000})
+ await page.locator('.sc-game canvas:not([hidden]), .sc-game[data-source=waiting] .sc-wait').first().waitFor({timeout:5000})
  assert.equal(await page.locator('body').getAttribute('data-scene'),'sidecar')
 }
 async function selectStack(){

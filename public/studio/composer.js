@@ -10,7 +10,7 @@ const modes=[
 ]
 export function permissions({openSheet,sheet,content,button,box}){
  const mode=$('#mode')
- let selected='edit'
+ let selected='auto'
  function set(id){
   const [value,title,glyph,description]=modes.find(m=>m[0]===id)||modes[1]
   selected=value
@@ -42,9 +42,9 @@ export function permissions({openSheet,sheet,content,button,box}){
   }
   content.querySelector('[aria-pressed=true]').focus()
  }
- set('edit')
+ set('auto')
  return {
-  restore(mode){set(mode==='full'?'edit':mode)},
+  restore(mode){set(mode==='full'||!mode?'auto':mode)},
   label(mode){return modes.find(m=>m[0]===mode)?.[1]||''},
   params(){return selected==='full'?{mode:'full',confirmFullAccess:true}:{mode:selected}}
  }

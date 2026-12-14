@@ -144,7 +144,7 @@ export function studioEvents({emit,leadId='lead',clock,rootId,restore=[],onPrevi
      onPreview?.({id,item,result})
      if(item.tool==='preview_screenshot'&&typeof result?.file==='string'){
       const leaf=result.file.split(/[\\/]/).at(-1)
-      if(/^\d+-[0-9a-f]{6}\.png$/.test(leaf))post(id,'shot',{file:leaf})
+      if(/^\d+-[0-9a-f]{6}\.png$/.test(leaf))post(id,'shot',{file:leaf,note:typeof result.note==='string'?result.note.replace(/[\u0000-\u001f\u007f]+/g,' ').trim().slice(0,80):''})
      }else if(item.tool==='preview_reload')post(id,'reload')
     }
     break

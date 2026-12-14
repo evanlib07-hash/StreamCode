@@ -1,3 +1,4 @@
+import {timeline} from './timeline.js'
 import {gamePlayer,localURL} from './player.js'
 import {divider,movable,popout} from './float.js'
 import {crew} from './crew.js'
@@ -11,6 +12,7 @@ export function sidecar(stage,choose,preview,redraw){
  layout.setAttribute('aria-label','Sidecar')
  layout.innerHTML=`<section class="sc-game" aria-label="Game preview">
    <div class="sc-media"></div>
+   <div class="sc-wait" aria-hidden="true"><i></i><span>Waiting for agents</span><small>The preview appears here when an agent starts building something visual.</small></div>
    <div class="sc-overlay">
     <div class="sc-badge" title="Drag to float · Double-click to dock" tabindex="0" aria-label="Move game preview"><i></i><b>Preview</b><span></span></div>
     <div class="sc-actions">
@@ -27,18 +29,20 @@ export function sidecar(stage,choose,preview,redraw){
   <div class="sc-crew"></div>`
  stage.append(layout)
  const $=name=>layout.querySelector('.sc-'+name)
- layout.dataset.source='demo'
+ const rest=()=>({kind:preview?'demo':'waiting'})
+ layout.dataset.source=rest().kind
  const game=$('game'),media=$('media'),badge=$('badge'),sub=badge.querySelector('span')
  const btn=name=>game.querySelector('.sc-'+name)
  const mini=btn('mini'),pop=btn('pop'),max=btn('max'),sourceButton=btn('source')
  const note=btn('message'),surface=gamePlayer(media)
  const agents=crew($('crew'),choose)
- let spec={kind:'demo'},stream,scope,noticeTimer,agentPreview=null,agentSession=null,manualSource=false,reloadTimer,handledReload=null,clock={time:576,rate:1,playing:!matchMedia('(prefers-reduced-motion:reduce)').matches,stage:4},since=performance.now()
+ const builds=timeline(game)
+ let spec=rest(),stream,scope,noticeTimer,agentPreview=null,agentSession=null,manualSource=false,reloadTimer,handledReload=null,clock={time:576,rate:1,playing:!matchMedia('(prefers-reduced-motion:reduce)').matches,stage:4},since=performance.now()
  const say=text=>{clearTimeout(noticeTimer);note.hidden=false;note.textContent=text;noticeTimer=setTimeout(()=>note.hidden=true,4500)}
  function updateBadge(){
-  badge.querySelector('b').textContent=spec.agent?'Agent preview':spec.kind==='demo'?(preview?'Preview':'Demo'):'Live'
-  sub.textContent=spec.kind==='demo'?(preview?'Build 0'+(1+[140,278,415,554].filter(n=>clock.time>=n).length):'Harbor City'):spec.kind==='capture'?'Window':new URL(spec.url).host
-  if(sourceButton)sourceButton.querySelector('span').textContent=spec.kind==='demo'?'Connect':'Source'
+  badge.querySelector('b').textContent=spec.agent?'Agent preview':spec.kind==='waiting'?'Preview':spec.kind==='demo'?(preview?'Preview':'Demo'):'Live'
+  sub.textContent=spec.kind==='waiting'?'Waiting for agents':spec.kind==='demo'?(preview?'Build 0'+(1+[140,278,415,554].filter(n=>clock.time>=n).length):'Harbor City'):spec.kind==='capture'?'Window':new URL(spec.url).host
+  if(sourceButton)sourceButton.querySelector('span').textContent=spec.kind==='demo'||spec.kind==='waiting'?'Connect':'Source'
  }
  const move=floating=>{
   const parent=floating?document.body:layout
@@ -88,11 +92,11 @@ export function sidecar(stage,choose,preview,redraw){
  function show(next,capture){
   endCapture()
   spec=next;stream=capture
-  layout.dataset.source=spec.kind
+  layout.dataset.source=game.dataset.source=spec.kind
   if(spec.kind==='url'&&spec.agent)layout.dataset.agentPreview='true';else delete layout.dataset.agentPreview
   if(stream){
    const live=stream
-   stream.getVideoTracks()[0].onended=()=>{if(stream===live){show({kind:'demo'});say('Window sharing stopped.')}}
+   stream.getVideoTracks()[0].onended=()=>{if(stream===live){show(agentPreview?{kind:'url',url:agentPreview.url,agent:true}:rest());say('Window sharing stopped.')}}
   }
   surface.show(popup.ready&&spec.kind==='url'?{kind:'idle'}:spec,stream)
   surface.sync(now());popup.share();updateBadge()
@@ -115,7 +119,7 @@ export function sidecar(stage,choose,preview,redraw){
   sourceButton.onclick=()=>{
    error.hidden=true;input.value=spec.url||''
    action('refresh').hidden=spec.kind!=='url'
-   action('demo').textContent=stream?'Stop sharing and return to demo':'Show Harbor City demo'
+   action('demo').textContent=stream?'Stop sharing':'Show Harbor City demo'
    action('demo').hidden=spec.kind==='demo'
    action('agent').hidden=!agentPreview
    dialog.showModal();input.focus()
@@ -126,7 +130,7 @@ export function sidecar(stage,choose,preview,redraw){
    catch{showError('Use http://localhost or http://127.0.0.1 with your game’s port, such as 5173.')}
   }
   action('close').onclick=()=>dialog.close()
-  action('demo').onclick=()=>{manualSource=true;show({kind:'demo'});dialog.close()}
+  action('demo').onclick=()=>{manualSource=!stream;show(stream?rest():{kind:'demo'});dialog.close()}
   action('agent').onclick=()=>{if(agentPreview){manualSource=false;show({kind:'url',url:agentPreview.url,agent:true});dialog.close()}}
   action('refresh').onclick=()=>{show(spec);dialog.close()}
   action('window').onclick=async()=>{
@@ -142,10 +146,13 @@ export function sidecar(stage,choose,preview,redraw){
   }
  }
  function setAgentPreview(value,sessionId){
-  if(sessionId!==agentSession){agentSession=sessionId;manualSource=false;handledReload=null}
+  const switched=sessionId!==agentSession
+  if(switched){agentSession=sessionId;manualSource=false;handledReload=null}
   const changed=agentPreview?.url!==value?.url
   agentPreview=value?.url?value:null
-  if(changed&&!manualSource&&agentPreview)show({kind:'url',url:agentPreview.url,agent:true})
+  if(manualSource||!(changed||switched))return
+  if(agentPreview)show({kind:'url',url:agentPreview.url,agent:true})
+  else if(spec.agent)show(rest())
  }
  window.addEventListener('pagehide',endCapture)
  show(spec)
@@ -153,6 +160,7 @@ export function sidecar(stage,choose,preview,redraw){
   update(stats,picked,events,snippets,previewData,previewSessionId){
    setAgentPreview(previewData,previewSessionId)
    agents(stats,picked,events,snippets)
+   builds.update(events,stats.agents||[],previewSessionId)
    // Reload for file changes that arrived since the last update, even when
    // later events landed in the same tick. History from before this view is skipped.
    if(handledReload===null)handledReload=events.length-1
@@ -167,11 +175,11 @@ export function sidecar(stage,choose,preview,redraw){
   dock(){float(false);popup.stop()},
   leave(){
    float(false);popup.stop()
-   if(stream)show({kind:'demo'})
+   if(stream)show(rest())
   },
   project(id){
    if(scope&&scope!==id){
-    popup.stop();float(false);show({kind:'demo'})
+    popup.stop();float(false);manualSource=false;show(rest())
    }
    scope=id
   }
