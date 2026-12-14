@@ -358,6 +358,8 @@ button.popup:enabled:hover,#decision button:hover{border-color:var(--dim)}
 /* Video stays a single action in the regular composer. */
 #controls #videoPrompt{margin-left:0}
 #sheet.video-dialog{max-width:min(540px,94vw);width:540px;max-height:92dvh;overflow:auto}
+#sheet.video-dialog .clip-transcript-editor{display:block;box-sizing:border-box;width:100%;min-height:5em;max-height:30dvh;margin:8px 0;padding:10px 12px;resize:vertical;border:1px solid var(--edge);border-radius:8px;color:var(--fg);background:var(--raised);font:inherit;line-height:1.45}
+#sheet.video-dialog .clip-transcript-editor:focus{outline:2px solid var(--accent);outline-offset:1px}
 .clip-stage{width:100%;border-radius:var(--pane-radius);background:#070707;overflow:hidden}
 .clip-stage video{width:100%;height:auto;aspect-ratio:16/9;max-height:42dvh;object-fit:contain;display:block}
 .clip-strip{display:flex;gap:3px;margin:8px 0 0}

@@ -438,20 +438,18 @@ $('#compose').onsubmit=async e=>{
  const text=box.value,initial=id,initialProject=project
  const queueing=isActive(),sending=paper
  const model=$('#model').value,allowAudio=selectedModel()?.audio
+ // Switching models can change how a clip is delivered. Let the author
+ // review the local transcript before committing a prompt or queue entry.
+ const pending=sending.find(item=>item.audio&&!allowAudio&&!item.transcript)
+ if(pending)return openClip(undefined,pending)
  const args={id,project,text,attachments:[],model,effort:$('#effort').value,...access.params()}
  busy=true;renderInputs()
  try{
   for(const item of sending){
    const {name,type,data,duration}=item,attachment={name,type,data,duration}
    if(item.audio&&allowAudio)attachment.audio=item.audio
-   else if(item.audio||item.transcript){
-    // The user may have changed models after reviewing the clip.
-    attachment.transcript=item.transcript||await voice.transcribe(item.audio)
-   }
+   else if(item.transcript)attachment.transcript=item.transcript
    args.attachments.push(attachment)
-  }
-  if(id!==initial||project!==initialProject||paper!==sending||box.value!==text||$('#model').value!==model||queueing!==isActive()){
-   return toast('The conversation changed while preparing audio. Review the draft before sending.')
   }
   const reply=await api(queueing?'queue':'send',args)
   if(queueing)queuedDrafts.set(initial,{text,files:sending})
