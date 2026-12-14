@@ -212,6 +212,35 @@ const wavUrl=b=>'data:audio/wav;base64,'+b.toString('base64')
 const narrated={...clip,audio:wavUrl(wav())}
 const voiceModel=()=>({model:'voice',inputModalities:['text','image','audio']})
 
+test('local video narration reaches a text-only model without persisting speech or raw audio',async t=>{
+ const {send,starts,action,state,finish,history}=await fixture(t)
+ const words='The score jumps twice on the second coin.'
+ const spoken={...clip,transcript:words}
+ for(const transcript of [null,'','  ',42,'a\0b','a'.repeat(80001)]){
+  await assert.rejects(send({attachments:[{...clip,transcript}]}))
+ }
+ await assert.rejects(send({attachments:[{...narrated,transcript:words}]}))
+ await assert.rejects(send({attachments:[{...txt,transcript:words}]}))
+ await assert.rejects(send({attachments:[spoken,{...txt,data:'a'.repeat(80000)}]}))
+ assert.equal(starts.length,0)
+ const {id}=await send({attachments:[spoken]})
+ await action('queue',{id,attachments:[spoken]})
+ const queued=await state(id)
+ assert.equal(queued.queuedAttachments[0].transcript,true)
+ assert(!JSON.stringify(queued).includes(words))
+ finish();finish()
+ assert.equal(starts.length,2)
+ for(const parts of starts){
+  assert(parts[0].text.endsWith(words))
+  assert.equal(parts.filter(x=>x.type==='image').length,2)
+  assert(!parts.some(x=>x.type==='audio'))
+ }
+ const session=await state(id)
+ for(const message of session.messages)assert.equal(message.attachments[0].transcript,true)
+ assert(!JSON.stringify(session).includes(words))
+ assert(!history().includes(words))
+})
+
 test('narration goes only to an audio-capable model, including queued sends and model list refresh',async t=>{
  const models=[{model:'silent',isDefault:true},voiceModel()]
  const {send,starts,action,state,finish,history}=await fixture(t,models)
