@@ -4,6 +4,7 @@
 @import url("./presence.css");
 @import url("./replay.css");
 @import url("./visualizations.css");
+@import url("./full-talk.css");
 @font-face{font-family:GeistLC;src:url('./geist.woff2') format('woff2');font-weight:100 900;font-display:swap}
 @font-face{font-family:JetLC;src:url('../stream/fonts/jetbrains-mono-400.woff2') format('woff2');font-display:swap}
 #lc-lab,.lc-on{--acid:#baff53;--lc-fg:#f5f7f7;--lc-sub:#9298a0;--lc-line:#25282b;--lc-base:#0b0c0d;--pane:#0b0c0d;--hair:#25282b;--hair-strong:#3a3e43;--pane-radius:6px;--ctl-radius:5px;--focus-ring:1px solid var(--hair-strong);--sans:GeistLC,"Inter Variable",system-ui,sans-serif;--mono:JetLC,monospace;--lc-head:clamp(58px,7.9dvh,74px);background:#080a0c;color:var(--lc-fg);font-family:var(--sans);color-scheme:dark}

@@ -11,7 +11,7 @@
     "start": "node setup.mjs",
     "test": "node --test tests/*.test.mjs",
     "replay": "node scripts/stream-lab.mjs",
-    "test:ui": "node scripts/stream-lab.mjs && node scripts/stream-lab-check.mjs && node scripts/sidecar-check.mjs && node scripts/studio-check.mjs && node scripts/markdown-check.mjs && node scripts/video-check.mjs && node scripts/composer-check.mjs && node scripts/effort-check.mjs && node scripts/styles-check.mjs && node scripts/stream-safe-check.mjs && node scripts/three-check.mjs",
+    "test:ui": "node scripts/stream-lab.mjs && node scripts/stream-lab-check.mjs && node scripts/sidecar-check.mjs && node scripts/studio-check.mjs && node scripts/markdown-check.mjs && node scripts/video-check.mjs && node scripts/composer-check.mjs && node scripts/effort-check.mjs && node scripts/styles-check.mjs && node scripts/stream-safe-check.mjs && node scripts/three-check.mjs && node scripts/ideas-check.mjs && node scripts/talk-check.mjs && node scripts/full-talk-check.mjs",
     "release": "node scripts/stream-lab.mjs && powershell.exe -NoProfile -File packaging/build.ps1 -SmokeTest"
   },
   "devDependencies": {

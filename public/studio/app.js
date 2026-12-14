@@ -7,6 +7,8 @@ import {clipType,clipTitle,videoDialog} from './video.js'
 import {mountIcons,badge,designs,icon,since,filesChanged,workLog} from './ui.js'
 import {modelPicker} from './model-picker.js'
 import {ideas} from './ideas.js'
+import {fullTalk} from './full-talk.js'
+import {talk} from './talk.js'
 import {streamSafety,studioNode as $} from './stream-safe.js'
 const attr=(el,key,value)=>el.setAttribute(key,String(value))
 const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n}
@@ -37,6 +39,7 @@ if(!lab)splitter(studio,$('#splitter'),storage)
 const streamer=cast({header:streamHeader,stage:streamStage,wrapper:document.body,exit:()=>setStreaming(false)})
 ideas({header:streamHeader,box,lab})
 const privacy=streamSafety({header:streamHeader,lab,showMain:()=>setStreaming(true),onChange:()=>{updateStream();resize()}})
+const full=fullTalk({header:streamHeader,stage:streamStage,voice,lab,showMain:()=>setStreaming(true),privacy,talk})
 if(!lab){
  const review=appendButton(streamHeader.querySelector('.lc-right'),'Review request',()=>{
   if(innerWidth<735)setStreaming(false)
@@ -45,7 +48,7 @@ if(!lab){
  review.title='Open chat to review a pending request'
 }
 function setStreaming(enable){
- if(!enable&&privacy.enabled)return
+ if(!enable&&(privacy.enabled||full.enabled))return
  streamEnabled=enable;compactSplit=false
  if(!lab)history.replaceState(null,'',location.pathname+(enable?'?stream=1':'?stream=0')+location.hash)
  document.body.classList.toggle('lc-on',enable)
@@ -67,7 +70,8 @@ function updateStream(){
  if(!streamEnabled)return
  const seconds=s?.createdAt?(Date.now()-s.createdAt)/1000:0
  const session=privacy.session(s,data.projects)
- streamer.update(session?.events||[],seconds,session?.status||'idle',session?.id||'empty',session?.snippets,session?.preview)
+ const stats=streamer.update(session?.events||[],seconds,session?.status||'idle',session?.id||'empty',session?.snippets,session?.preview)
+ full.update({session:s,stats,err})
 }
 setInterval(()=>{if(streamEnabled&&isActive()&&!document.hidden)updateStream()},1000)
 $('#streamMode').onclick=()=>setStreaming(true)
@@ -652,7 +656,7 @@ async function refresh(force=false){
  finally{if(t===epoch)pollTimer=setTimeout(()=>refresh(),isActive()?185:1100)}
 }
 if(!lab)matchMedia('(max-width:734px)').addEventListener('change',e=>{
- if(e.matches&&streamEnabled){
+ if(e.matches&&streamEnabled&&!privacy.enabled&&!full.enabled){
   setStreaming(false);compactSplit=true
  }else if(!e.matches&&compactSplit)setStreaming(true)
 })
@@ -671,4 +675,5 @@ document.onkeydown=e=>{
  if(e.key==='Escape'&&small.matches){showBoard(false);studio.classList.add('collapsed')}
 }
 privacy.restore()
+full.restore()
 renderInputs();refresh(true)
