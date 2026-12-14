@@ -1,10 +1,11 @@
 // Exercise the live Sidecar UI with local fixtures only. No Codex, mic or desktop capture.
 import assert from 'node:assert/strict'
 import {createServer} from 'node:http'
-import {mkdirSync,mkdtempSync,writeFileSync} from 'node:fs'
+import {mkdirSync,mkdtempSync} from 'node:fs'
 import {join,resolve} from 'node:path'
 import {serveStudio} from '../studio.mjs'
 import {browser} from './browser.mjs'
+import {replayBuild} from './sidecar-replay.mjs'
 
 let notify=()=>{}
 function transport({onNotification}){
@@ -27,10 +28,7 @@ function transport({onNotification}){
 
 mkdirSync('.tmp',{recursive:true})
 const root=mkdtempSync(resolve('.tmp/sidecar-check-'))
-const home=join(root,'home')
-mkdirSync(join(root,'previews'),{recursive:true})
-writeFileSync(join(root,'previews','1-a1b2c3.png'),Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64'))
-writeFileSync(join(root,'previews','2-b4c5d6.png'),Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64'))
+const home=join(root,'Larp Code','Studio')
 const game=createServer((req,res)=>{
  res.writeHead(200,{'content-type':'text/html','cache-control':'no-store'})
  res.end('<!doctype html><title>Test game</title><button style="margin:90px;width:120px;height:60px" onclick="this.textContent=1">0</button>')
@@ -47,9 +45,10 @@ try{
  context.setDefaultTimeout(7500)
  context.on('page',page=>page.on('pageerror',err=>errors.push(err.message)))
  context.on('response',r=>{if(!r.ok())errors.push(r.status()+' '+r.url())})
+ const origins=new Set([studio.url,gameURL])
  await context.route('**/*',route=>{
   const url=new URL(route.request().url())
-  if([studio.url,gameURL].includes(url.origin))return route.continue()
+  if(origins.has(url.origin))return route.continue()
   errors.push('Unexpected destination '+url.origin)
   return route.abort()
  })
@@ -220,43 +219,8 @@ try{
  await q('.sc-game').waitFor()
  assert.deepEqual(errors,[])
 
- // Fixture: feed one real-looking preview_start and one worker screenshot through
- // the adapter so the agent preview affordances are exercised by this UI check.
- const html=await (await fetch(studio.url+'/')).text()
- const nonce=html.match(/name="studio" content="([^"]+)"/)?.[1]
- const api=async(method,body={})=>await (await fetch(studio.url+'/api/'+method,{method:'POST',headers:{'content-type':'application/json','origin':studio.url,'x-studio':nonce},body:JSON.stringify(body)})).json()
- const project=(await api('state')).projects[0].id
- const {id}=await api('send',{project,text:'Preview fixture'})
- notify('thread/started',{thread:{id:'worker',parentThreadId:'thread',agentNickname:'Scout',agentRole:'UI'}})
- notify('item/completed',{threadId:'thread',item:{id:'preview',type:'dynamicToolCall',server:'larp_preview',tool:'preview_start',status:'completed',result:{structuredContent:{url:gameURL}}}})
- notify('item/completed',{threadId:'worker',item:{id:'shot',type:'dynamicToolCall',server:'larp_preview',tool:'preview_screenshot',status:'completed',result:{structuredContent:{file:'1-a1b2c3.png',note:'Title screen'}}}})
- notify('item/completed',{threadId:'thread',item:{id:'shot2',type:'dynamicToolCall',server:'larp_preview',tool:'preview_screenshot',status:'completed',result:{structuredContent:{file:'2-b4c5d6.png',note:'Start button starts the game'}}}})
- notify('turn/completed',{threadId:'thread',turn:{id:'fixture-turn',status:'completed'}})
- await p.goto(studio.url+'/?stream=1&view=sidecar#'+encodeURIComponent(id))
- await q('.crew-shot:not([hidden])').waitFor({state:'visible'})
- assert.equal(await q('.crew-shot:not([hidden])').count(),1)
- assert.equal(await q('.crew-shot:not([hidden])').getAttribute('src'),'/preview-shots/1-a1b2c3.png')
- assert.equal(await q('.sc-badge b').textContent(),'Agent preview')
- // Each labelled screenshot is a version chip; clicking one shows that snapshot.
- await q('.sc-version[data-version="2"].sc-latest').waitFor({state:'visible'})
- assert.match(await q('.sc-version[data-version="1"]').innerText(),/v1\s*Title screen/)
- await click('.sc-version[data-version="1"]')
- await q('.sc-snapshot:not([hidden]) img[src="/preview-shots/1-a1b2c3.png"]').waitFor({state:'attached'})
- assert.match(await q('.sc-snapshot figcaption span').textContent(),/v1 · Title screen · Scout/)
- await click('.sc-snapshot button')
- await q('.sc-snapshot').waitFor({state:'hidden'})
- // Edits that arrive while watching appear in the live feed.
- await api('send',{id,project,text:'Another step'})
- notify('item/completed',{threadId:'worker',item:{id:'edit',type:'fileChange',status:'completed',changes:[{kind:{type:'update'},path:'enemies.js',diff:'@@\n+a\n+b\n-c'}]}})
- await q('.sc-edit').filter({hasText:'enemies.js'}).waitFor({state:'visible'})
- assert.match(await q('.sc-edit').first().innerText(),/Scout\s*enemies\.js\s*\+2\s*−1/)
- await p.screenshot({path:resolve(root,'timeline-1600x1000.png')})
- await click('.sc-source')
- await q('.sc-sources [data-act=agent]').waitFor({state:'visible'})
- await p.screenshot({path:resolve(root,'agent-preview-1600x1000.png')})
- await p.setViewportSize({width:900,height:900})
- await p.screenshot({path:resolve(root,'agent-preview-900x900.png')})
- console.log('Passed Sidecar default, divider persistence, floating controls, docking, preview channel, URL checks, sandboxed game, simulated window capture, Stack toggle, agent preview, version timeline and edit feed.')
+ console.log('Passed Sidecar layout, divider, floating controls, docking, local URL validation, sandbox, simulated window capture and Stack.')
+ await replayBuild({p,root,origins,studio,notify,errors,record:process.argv.includes('--record')})
 }finally{
  await b?.close()
  studio?.close()
