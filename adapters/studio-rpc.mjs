@@ -3,6 +3,7 @@ import {existsSync,readdirSync} from 'node:fs'
 import {homedir} from 'node:os'
 import {delimiter,isAbsolute,join,resolve} from 'node:path'
 import {createInterface} from 'node:readline'
+import {fileURLToPath} from 'node:url'
 import {redact} from '../shared/safe.js'
 
 function executable(){
@@ -31,6 +32,8 @@ export function codexIsolation(env=process.env,home=homedir()){
     }
   }
   const args=skills.length?['-c','skills.config=['+skills.map(p=>'{path='+JSON.stringify(p)+',enabled=false}').join(',')+']']:[]
+  const preview=fileURLToPath(new URL('./preview-mcp.mjs',import.meta.url))
+  args.push('-c','mcp_servers.larp_preview.command='+JSON.stringify(process.execPath),'-c','mcp_servers.larp_preview.args='+JSON.stringify([preview]))
   return {args,env:Object.fromEntries(Object.entries(env).filter(([key])=>!/^ORCA_/i.test(key)))}
 }
 
