@@ -47,7 +47,8 @@ export function sidecar(stage,choose,preview,redraw){
  let liveErrors=[],toolErrors=[]
  let spec=rest(),stream,scope,noticeTimer,agentPreview=null,agentSession=null,manualSource=false,reloadTimer,seen=0
  let clock={time:576,rate:1,playing:!matchMedia('(prefers-reduced-motion:reduce)').matches,stage:4},since=performance.now()
- const say=text=>{clearTimeout(noticeTimer);note.hidden=false;note.textContent=text;noticeTimer=setTimeout(()=>note.hidden=true,4500)}
+ const privateView=()=>document.body.classList.contains('stream-safe')
+ const say=text=>{clearTimeout(noticeTimer);note.hidden=false;note.textContent=privateView()?'Preview updated':text;noticeTimer=setTimeout(()=>note.hidden=true,4500)}
  function expandErrors(open){
   details.hidden=!open
   errors.setAttribute('aria-expanded',String(open))
@@ -67,8 +68,8 @@ export function sidecar(stage,choose,preview,redraw){
   for(const e of rows){
    if(typeof e?.message!=='string'||!e.message)continue
    const li=document.createElement('li')
-   li.textContent=e.message.slice(0,500)
-   if(typeof e.source==='string'&&e.source){
+   li.textContent=privateView()?'Preview error · details hidden':e.message.slice(0,500)
+   if(!privateView()&&typeof e.source==='string'&&e.source){
     const where=document.createElement('small')
     where.textContent=e.source.slice(0,200)+(Number.isInteger(e.line)&&e.line>0?' · line '+e.line:'')
     li.append(where)
@@ -99,7 +100,7 @@ export function sidecar(stage,choose,preview,redraw){
  }
  function updateBadge(){
   badge.querySelector('b').textContent=spec.agent?'Agent preview':spec.kind==='waiting'?'Preview':spec.kind==='demo'?(preview?'Preview':'Demo'):'Live'
-  sub.textContent=spec.kind==='waiting'?'Waiting for agents':spec.kind==='demo'?(preview?'Build 0'+(1+[140,278,415,554].filter(n=>clock.time>=n).length):'Harbor City'):spec.kind==='capture'?'Window':spec.folder||new URL(spec.url).host
+  sub.textContent=spec.kind==='waiting'?'Waiting for agents':spec.kind==='demo'?(preview?'Build 0'+(1+[140,278,415,554].filter(n=>clock.time>=n).length):'Harbor City'):spec.kind==='capture'?'Window':privateView()?'Game':spec.folder||new URL(spec.url).host
   sub.title=sub.textContent
   btn('wait').querySelector('span').textContent=spec.kind==='starting'?'Starting preview…':'Waiting for agents'
   btn('wait').querySelector('small').hidden=spec.kind==='starting'
@@ -262,10 +263,16 @@ export function sidecar(stage,choose,preview,redraw){
   }
  }
  window.addEventListener('pagehide',endCapture)
+ window.addEventListener('larp:stream-safe',()=>{
+  note.hidden=true;note.textContent=''
+  updateBadge();renderErrors()
+ })
  show(spec)
  return {
   update(stats,picked,events,snippets,previewData,previewSessionId){
    setAgentPreview(previewData,previewSessionId,events)
+   // Reset cached labels and version history, not the live game or its input.
+   if(privateView())previewSessionId+='/safe'
    agents(stats,picked,events,snippets)
    const enabled=!!spec.agent&&!popup.ready,working=!preview&&stats.agents.some(a=>a.status==='active')
    builds.update(events,stats.agents,previewSessionId,{enabled,snippets,starting:spec.kind==='starting',url:spec.url,working})

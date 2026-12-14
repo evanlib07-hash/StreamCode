@@ -40,7 +40,7 @@ function separate(x,y,w,h,occupied,size,top){
 }
 
 // "nova: canvas 468,182 264×264" or "atlas: #hud". Text only, never markup.
-const title=(name,event)=>name.toLowerCase()+': '+(event.selector?String(event.selector).slice(0,120)
+const title=(name,event)=>name.toLowerCase()+': '+(event.selector?String(event.displaySelector??event.selector).slice(0,120)
  :'canvas '+round(event.rect.x)+','+round(event.rect.y)+' '+round(event.rect.w)+'×'+round(event.rect.h))
 
 export function presence(layout){
@@ -348,6 +348,7 @@ export function presence(layout){
  }
  const resize=new ResizeObserver(schedule)
  resize.observe(media)
+ new MutationObserver(schedule).observe(document.body,{attributes:true,attributeFilter:['data-visualization']})
  new MutationObserver(schedule).observe(frame,{attributes:true,attributeFilter:['style']})
  if(feed)resize.observe(feed)
  new MutationObserver(mount).observe(game,{attributes:true,attributeFilter:['class']})
@@ -382,6 +383,7 @@ export function presence(layout){
  function reset(){
   for(const a of team.values())dispose(a)
   touches.clear();lastFile.clear()
+  statusCrew.replaceChildren();delete statusCrew.dataset.key
   overflow.hidden=true
   if(highlighted)highlight(null)
  }
