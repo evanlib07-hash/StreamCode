@@ -150,7 +150,9 @@ async function run(options){
  }
  message('Scout is testing the orbit. Nova and Atlas are working on the moons and the score counter.')
  await p.setViewportSize({width:1600,height:1000})
- await p.goto(studio.url+'/?stream=1#'+id)
+ // Drop the existing query so this loads the fixture thread on a fresh page.
+ // A change to the fragment alone would leave the old chat mounted.
+ await p.goto(studio.url+'/#'+id)
  const card=agent=>q('.crew-card').filter({hasText:agents.find(a=>a.id===agent).name})
  await card('sky').waitFor()
  const identities={}
