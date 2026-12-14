@@ -383,7 +383,7 @@ function openClip(file,existing){
  if(!existing&&paper.some(x=>x.type===clipType))return toast('Remove the attached clip before adding another.')
  const source=id||project
  openSheet('Video prompt')
- videoDialog({sheet,content,node,appendButton,icon,voice,model:selectedModel(),withAudio:data.models?.find(m=>m.audio),lab,file,existing,save:item=>{
+ videoDialog({sheet,content,node,appendButton,icon,voice,model:selectedModel(),lab,file,existing,save:item=>{
   if(source!==(id||project))throw Error('The active conversation changed. Reopen this clip in your new chat.')
   const other=paper.filter(x=>x!==existing)
   if(other.reduce((n,x)=>n+x.size,item.size)>6*1024*1024)throw Error('Files must total 6 MB or less. Try a shorter clip.')
