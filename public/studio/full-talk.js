@@ -12,16 +12,32 @@ export function fullTalk({header,stage,voice,lab,showMain,privacy,talk,replay=fa
  modes.innerHTML='<button type="button" class="ft-main" aria-pressed="true">Main</button><button type="button" class="ft-full" aria-pressed="false">Full talk</button>'
  header.querySelector('.lc-logo').after(modes)
  const [main,full]=modes.children
+ // Keep the game's HUD clear. Small windows can temporarily use the full
+ // header for the numbers without moving the running game underneath.
+ const meter=document.createElement('div')
+ meter.className='ft-meter'
+ meter.innerHTML=`<button type="button" title="Build stats" aria-label="Build stats" aria-expanded="false" aria-controls="ft-totals"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V12M10 20V4M16 20V8M22 20V14"/></svg></button><div class="ft-stats" id="ft-totals"></div>`
+ modes.after(meter)
+ const [toggle,stats]=meter.children
+ const compact=matchMedia('(max-width:1080px)')
+ function expand(value){
+  meter.classList.toggle('ft-expanded',value)
+  toggle.setAttribute('aria-expanded',String(value))
+  toggle.title=value?'Close build stats':'Build stats'
+ }
+ toggle.onclick=()=>expand(!meter.classList.contains('ft-expanded'))
+ compact.onchange=()=>expand(false)
+ toggle.onkeydown=e=>{if(e.key==='Escape')expand(false)}
  const panel=document.createElement('section')
  panel.className='ft-panel'
  panel.innerHTML=`<div class="ft-plan" role="status"><div><small><i></i> Codex</small>
   <p></p><div class="ft-team"></div></div></div>
-  <div class="ft-stats"></div><div class="ft-ship" role="status" hidden></div>
+  <div class="ft-ship" role="status" hidden></div>
   <button class="ft-return" type="button" hidden></button>
   ${replay?'<div class="ft-sample"><p></p></div>':''}`
  stage.append(panel)
  const q=s=>panel.querySelector(s)
- const team=q('.ft-team'),plan=q('.ft-plan p'),stats=q('.ft-stats'),ship=q('.ft-ship'),back=q('.ft-return')
+ const team=q('.ft-team'),plan=q('.ft-plan p'),ship=q('.ft-ship'),back=q('.ft-return')
  const failure=document.createElement('div')
  failure.className='ft-error';failure.hidden=true;failure.setAttribute('role','alert')
  failure.innerHTML='<strong>Task stopped</strong><p></p><button type="button">Dismiss</button>'
@@ -45,6 +61,7 @@ export function fullTalk({header,stage,voice,lab,showMain,privacy,talk,replay=fa
   const {session,stats:usage,sample}=latest
   const safe=!!privacy?.enabled
   const segment=override||live
+  if(!enabled||segment!=='build')expand(false)
   if(enabled)body.dataset.segment=segment
   else delete body.dataset.segment
   back.hidden=!override
