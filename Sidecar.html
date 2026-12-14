@@ -102,6 +102,9 @@ body.sc-player{background:#0d1015;margin:0;height:100dvh;display:grid;place-item
 #waiting{z-index:2;padding:10px 16px;background:#0b0d11;border-radius:8px}
 .sc-media,.sc-media>*{position:absolute;inset:0;width:100%;height:100%;border:0}
 .sc-game>.sc-media{inset:var(--sc-head) 0 0;height:auto}
+/* Manual play gets a footer as tall as the current style's header. Fit the
+   game into the remaining space so its last row stays visible and clickable. */
+.sc-game.sc-manual>.sc-media{bottom:var(--sc-head)}
 .sc-media>canvas{object-fit:fill}
 .sc-media>.sc-mouse-lock{inset:14px auto auto 50%;transform:translateX(-50%);width:max-content;height:auto;z-index:3;pointer-events:none;background:#0b0c0bea;color:#fff;border:1px solid #ffffff40;border-radius:4px;padding:5px 9px;font:500 12px system-ui}
 .sc-media>*:not([hidden]){display:block;object-fit:contain}
@@ -249,7 +252,7 @@ body.sc-player{background:#0d1015;margin:0;height:100dvh;display:grid;place-item
 .sc-feed,.sc-effects{position:absolute;z-index:2;pointer-events:none}
 .sc-feed{left:10px;bottom:10px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;max-width:min(380px,100% - 20px)}
 .sc-manual:not(.sc-overlay-shown) :is(.sc-feed,.sc-effects){display:none}
-.sc-manual .sc-feed{bottom:36px}
+.sc-manual .sc-feed{bottom:calc(var(--sc-head) + 10px)}
 .sc-edit{display:flex;align-items:baseline;gap:1ch;padding:1px 8px;max-width:100%;border-left:2px solid var(--author);background:#0b0c0bd9;color:var(--tm-ink);font:400 11px/18px var(--tm-font)}
 .sc-edit b{font-weight:400;color:var(--author);text-transform:lowercase}
 .sc-edit :is(b,span){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -336,7 +339,7 @@ body.sc-player{background:#0d1015;margin:0;height:100dvh;display:grid;place-item
 
 /* Play mode: one status line, and o brings the boxes back. */
 .sc-status{
- position:absolute;left:0;right:0;bottom:0;z-index:6;display:flex;align-items:center;gap:14px;
+ position:absolute;left:0;right:0;bottom:0;height:var(--sc-head);z-index:6;display:flex;align-items:center;gap:14px;
  padding:3px 10px;background:#0b0c0bd9;border-top:1px solid var(--tm-line);
  font:400 11px/18px var(--tm-font);color:var(--tm-dim);white-space:nowrap;overflow:hidden
 }
