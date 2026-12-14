@@ -30,7 +30,11 @@ function transport({onNotification:notice,onRequest:request}){
 let server=await serveStudio({home,projectsDir,transport})
 const b=await browser(),p=await b.newPage({viewport:{width:1440,height:900}}),errors=[]
 p.on('pageerror',e=>{errors.push(e.message);console.log(e.message)})
-p.on('response',r=>{if(!r.ok())errors.push([r.status(),r.url()])})
+let testingRestart=false
+p.on('response',r=>{
+ if(testingRestart&&r.status()===403&&['/api/workspace','/api/state'].includes(new URL(r.url()).pathname))return
+ if(!r.ok())errors.push([r.status(),r.url()])
+})
 p.setDefaultTimeout(4500)
 const show=async(selector)=>p.locator(selector).first().waitFor({state:'visible'})
 async function checkSidecar(page){
@@ -137,10 +141,33 @@ try{
  await p.locator('.lc-close').click()
  await p.locator('#monitor').click();await show('#board');await p.locator('#back').click()
  await p.setViewportSize({width:1440,height:900})
- await p.goto('about:blank')
- server.close()
- server=await serveStudio({home,projectsDir,transport});await server.ready
  await p.goto(server.url+first);await show('.assistant')
+ const port=Number(new URL(server.url).port),draft='Review before sending'
+ await p.locator('#prompt').fill(draft)
+ await p.locator('#file').setInputFiles({name:'pending.txt',mimeType:'text/plain',buffer:Buffer.from('unsent')})
+ await show('#files .file-tag')
+ testingRestart=true
+ await server.close()
+ server=await serveStudio({port,home:join(root,'other'),projectsDir:join(root,'other-projects'),transport});await server.ready
+ await show('#warning button')
+ await p.locator('.lc-safe').click()
+ assert.equal(await p.locator('#prompt,#warning').count(),0)
+ await p.locator('.lc-safe').click()
+ await p.locator('#warning button').click()
+ await p.getByText(/Workspace or thread changed/).waitFor()
+ assert(await p.locator('#send').isDisabled())
+ assert.equal(await p.locator('#prompt').inputValue(),draft)
+ await server.close()
+ server=await serveStudio({port,home,projectsDir,transport});await server.ready
+ await p.locator('#warning button').click()
+ await p.locator('#warning').waitFor({state:'hidden'})
+ testingRestart=false
+ assert.equal(new URL(p.url()).hash,first)
+ assert.equal(await p.locator('#prompt').inputValue(),draft)
+ assert.match(await p.locator('#files').innerText(),/pending.txt/)
+ assert.equal(turn,3,'Reconnect must not replay any prompts')
+ await p.screenshot({path:'.tmp/reconnected-draft.png'})
+ await p.locator('#files .file-tag button').last().click()
  await send('Resume');await show('#stop')
  assert(resumed)
  await p.locator('.lc-close').click()

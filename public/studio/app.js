@@ -22,7 +22,8 @@ const mock=lab?(await import('./lab.js')).preview():null
 const storage=(()=>{try{return window.localStorage}catch{return {getItem(){},setItem(){}}}})()
 const initialStyle=params.get('style')||storage.getItem(lab?'labStyle':'design')
 let design=designs.find(d=>d[0]===initialStyle)?.[0]||'carbon'
-const header=document.querySelector('[name=studio]').content
+let header=document.querySelector('[name=studio]').content
+let stale=false,reconnecting=false,reopenWorkspace
 const board=studioBoard($('#board')),studio=$('#studio'),box=$('#prompt'),sheet=$('#sheet'),content=$('#sheetBody')
 let id=lab?mock.initial:location.hash.slice(1),project=lab?'harbor':storage.getItem('project'),data={},s=null,revision=0,epoch=0,busy=false,toastTimer,pollTimer,err='',lastPrompt='',lastDecision,lastNav,lastChoice
 const isActive=()=>['running','stopping'].includes(s?.status)
@@ -92,17 +93,52 @@ if(!lab){
   }catch{}
   if(!current.signal.aborted)retry=setTimeout(register,1200)
  }
+ reopenWorkspace=()=>{controller?.abort();clearTimeout(retry);register()}
  window.addEventListener('pagehide',()=>{controller?.abort();clearTimeout(retry)})
  window.addEventListener('pageshow',e=>{if(e.persisted)register()})
  register()
 }
 async function api(method,body={}){
  if(lab)return mock.action(method,body)
- const r=await fetch('/api/'+method,{method:'POST',headers:{'content-type':'application/json','x-studio':header},body:JSON.stringify(body)})
- if(r.status===403){if(!box.value.trim()&&!paper.length&&!sheet.open)location.reload();throw Error('Server restarted. Copy your draft before refreshing.')}
+ if(stale)throw Error(err)
+ const token=header
+ const r=await fetch('/api/'+method,{method:'POST',redirect:'error',headers:{'content-type':'application/json','x-studio':token},body:JSON.stringify(body)})
+ if(token!==header)throw Error('Connection changed. Review your draft.')
+ if(r.status===403){
+  const hasDraft=box.value.trim()||paper.length||[...drafts.values()].some(d=>d.text.trim()||d.files.length)
+  if(!hasDraft&&!sheet.open&&!voice.active&&!reading)location.reload()
+  stale=true;clearTimeout(pollTimer)
+  if($('#mode').value==='full')access.restore('edit')
+  err='Server restarted. Reconnect to review your draft.'
+  warning();renderInputs();throw Error(err)
+ }
  const d=await r.json()
  if(!r.ok)throw Error(d.error)
  return d
+}
+// Reconnect only after a click. Check the workspace before adopting its nonce.
+// The text, selection and attachments stay in the existing composer.
+async function reconnect(){
+ if(!stale||reconnecting||privacy.enabled)return
+ const thread=id,pid=project,path=name()?.path
+ reconnecting=true;warning()
+ try{
+  const page=await fetch('/',{cache:'no-store',redirect:'error'})
+  const token=(await page.text()).match(/<meta name="studio" content="([a-f0-9]{48})">/)?.[1]
+  if(!page.ok||!token)throw Error()
+  const response=await fetch('/api/state',{method:'POST',redirect:'error',headers:{'content-type':'application/json','x-studio':token},body:JSON.stringify({id:thread})})
+  if(!response.ok)throw Error()
+  const next=await response.json()
+  if(id!==thread||project!==pid||!path||!next.projects?.some(p=>p.id===pid&&p.path===path)||
+     (thread&&(next.session?.id!==thread||next.session?.project!==pid))){
+   err='Workspace or thread changed. Copy your draft before refreshing.'
+   return
+  }
+  header=token;document.querySelector('[name=studio]').content=token
+  stale=false;err='';revision=0;lastDecision=null;loading=true
+  reopenWorkspace();await refresh(true)
+ }catch{err='Could not reconnect. Your draft is still here.'}
+ finally{reconnecting=false;warning()}
 }
 function toast(message){clearTimeout(toastTimer);$('#toast').hidden=false;$('#toast').textContent=message;toastTimer=setTimeout(()=>$('#toast').hidden=true,3000)}
 async function copy(value){try{await navigator.clipboard.writeText(value);toast('Copied')}catch{window.prompt('Copy this text',value)}}
@@ -354,9 +390,9 @@ function controls(){
 function renderInputs(){
  suggestProject()
  const active=isActive()
- $('#send').disabled=loading||voice.active||busy||reading||!ready()||(!box.value.trim()&&!paper.length)||!!s?.queued||s?.status==='stopping'
+ $('#send').disabled=stale||loading||voice.active||busy||reading||!ready()||(!box.value.trim()&&!paper.length)||!!s?.queued||s?.status==='stopping'
  $('#videoPrompt').disabled=$('#attach').disabled=$('#dictate').disabled=busy||loading||reading||voice.active
- $('#mode').disabled=loading||busy||voice.active
+ $('#mode').disabled=stale||loading||busy||voice.active
  $('#accessNote').classList.toggle('full',active&&s?.mode==='full')
  $('#accessNote').textContent=active?(s.mode==='full'?'Full access running':'For next prompt'):''
  $('#stop').hidden=!active;$('#stop').disabled=s?.status==='stopping'
@@ -594,7 +630,8 @@ function warning(){
  target.hidden=!message
  if(message){
   target.append(message)
-  if(!err&&!ready()&&data.account?.state!=='connecting')appendButton(target,'Account',accountDialog,'')
+  if(stale)appendButton(target,reconnecting?'Reconnecting…':'Reconnect',reconnect,'').disabled=reconnecting
+  else if(!err&&!ready()&&data.account?.state!=='connecting')appendButton(target,'Account',accountDialog,'')
  }
 }
 function render(){
@@ -651,7 +688,7 @@ async function refresh(force=false){
    render();revision=data.version
   }
  }catch(e){if(t===epoch){err=alertText(e);warning()}}
- finally{if(t===epoch)pollTimer=setTimeout(()=>refresh(),isActive()?185:1100)}
+ finally{if(t===epoch&&!stale)pollTimer=setTimeout(()=>refresh(),isActive()?185:1100)}
 }
 if(!lab)matchMedia('(max-width:734px)').addEventListener('change',e=>{
  if(e.matches&&streamEnabled&&!privacy.enabled&&!full.enabled){
