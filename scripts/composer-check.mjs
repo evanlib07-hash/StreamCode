@@ -116,7 +116,6 @@ try{
  const width=async()=>(await el('#room').boundingBox()).width
  await p.goto(server.url+'/?stream=1')
  await el('#account.ready').waitFor({state:'attached'})
- await el('.lc-split').click()
  await isMode('auto')
 
  // A new build in an occupied folder gets an optional suggestion. Switching
@@ -182,9 +181,9 @@ try{
  assert(Math.abs(await width()-(after-60))<5,'Keyboard resizing should work in the split view')
  await splitter.press('Enter')
  assert(Math.abs(await width()-before)<5,'Reset should restore the default panel widths')
- await el('.lc-focus').click()
- await hidden('#splitter')
- await el('.lc-split').click()
+ await el('.lc-close').click()
+ await hidden('#lc-stage')
+ await el('#streamMode').click()
  await visible('#splitter')
 
  // Discard and denial preserve the draft. Accepted dictation inserts text at
@@ -265,7 +264,7 @@ try{
  assert.equal(threads[1].approvalsReviewer,'auto_review')
  assert.equal(sent.at(-1)[1],undefined)
  // Changing only the fragment would leave the previous chat in memory.
- await p.goto(server.url+'/?stream=1&view=stack'+first)
+ await p.goto(server.url+'/?stream=1&check=reload'+first)
  await el('#account.ready').waitFor({state:'attached'})
  await el('article').filter({hasText:'Full follow-up'}).first().waitFor({state:'attached'})
  await isMode('auto')
