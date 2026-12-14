@@ -11,7 +11,7 @@ function css(path){
  .replace(/@import\s+(?:url\(\s*)?['"]([^'"]+\.css)['"]\s*\)?\s*;/g,(_,file)=>css(resolve(dirname(path),file)))
  .replace(/url\(\s*['"]?(?!data:)([^'")\s]+\.(woff2|svg))['"]?\s*\)/g,(_,file,kind)=>'url("'+url(kind==='svg'?'image/svg+xml':'font/woff2',readFileSync(resolve(dirname(path),file)))+'")')
 }
-const legal=['studio/Inter.LICENSE','stream/fonts/jetbrains-mono.LICENSE','studio/Race.LICENSE'].map(f=>read('public/'+f)).join('\n')
+const legal=['studio/Geist.LICENSE','studio/Inter.LICENSE','stream/fonts/jetbrains-mono.LICENSE','studio/Race.LICENSE'].map(f=>read('public/'+f)).join('\n')
 const page=read('public/studio/stream.html')
  .replace('href="/studio/larp.svg"',()=> 'href="'+url('image/svg+xml',read('public/studio/larp.svg'))+'"')
  .replace('</head>',()=>'<style>/*'+legal+'*/</style>\n</head>')
