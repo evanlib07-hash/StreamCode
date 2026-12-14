@@ -3,7 +3,22 @@ import {strict as assert} from 'node:assert'
 import {existsSync,mkdirSync,mkdtempSync,writeFileSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {browserPath,previewStart,previewErrors,previewScreenshot,previewReload,localUrl} from '../adapters/preview.mjs'
+import {browserPath,previewStart,previewErrors,previewScreenshot,previewReload,localUrl,prune} from '../adapters/preview.mjs'
+
+test('pruning a version removes its clip and leaves other files untouched',t=>{
+  const dir=mkdtempSync(join(tmpdir(),'larp-prune-'))
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  const file=(i,ext)=>join(dir,(1700000000000+i)+'-abc123.'+ext)
+  for(let i=0;i<=200;i++)writeFileSync(file(i,'png'),'image')
+  for(const i of [0,1])writeFileSync(file(i,'webm'),'clip')
+  writeFileSync(join(dir,'custom.webm'),'unrelated')
+  prune(dir)
+  for(const ext of ['png','webm']){
+    assert(!existsSync(file(0,ext)))
+    assert(existsSync(file(1,ext)))
+  }
+  assert(existsSync(join(dir,'custom.webm')))
+})
 
 test('preview serves static files and refuses traversal',async t=>{
   const dir=mkdtempSync(join(tmpdir(),'larp-preview-'));t.after(()=>rmSync(dir,{recursive:true,force:true}))

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
-import {mkdirSync,mkdtempSync,writeFileSync,rmSync} from 'node:fs'
+import {mkdirSync,mkdtempSync,readFileSync,writeFileSync,rmSync} from 'node:fs'
 import {serveStudio} from '../studio.mjs'
 
 async function workspace(t,chat){
@@ -44,8 +44,22 @@ test('operator can replay a build while the display feed excludes local preview 
  const {api}=await workspace(t,{id:'fixture',status:'idle',messages:[],events:[...privateItems,edit],preview:{url:'http://127.0.0.1:5173/'}})
  const state=(await api('state')).session
  assert.equal(state.events.length,7)
+ assert.equal(state.preview,undefined,'never connect to a port from a previous Studio process')
  const display=(await api('display')).session
  assert.deepEqual(display.events,[{kind:'file',path:'index.html'}])
  assert.equal(display.preview,undefined)
  assert.doesNotMatch(JSON.stringify(display),/private/)
+})
+
+test('the desktop package includes the preview process and all operator assets',async t=>{
+ const {url}=await workspace(t)
+ const manifest=readFileSync(new URL('../packaging/build.ps1',import.meta.url),'utf8').replaceAll('\\','/')
+ for(const file of ['preview-mcp.mjs','preview.mjs','preview-shapes.mjs','preview-capture.mjs','live.js']){
+  assert(manifest.includes("'adapters/"+file+"'"),file+' missing in package')
+  assert.equal((await fetch(url+'/adapters/'+file)).status,404)
+ }
+ for(const file of ['sidecar.js','player.js','presence.js','presence.css','timeline.js','timeline.css']){
+  assert(manifest.includes("'"+file+"'"),file+' missing in package')
+  assert.equal((await fetch(url+'/studio/'+file)).status,200)
+ }
 })

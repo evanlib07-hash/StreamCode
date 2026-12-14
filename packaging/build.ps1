@@ -57,6 +57,8 @@ function Copy-LarpRuntimeFile([string]$SourcePath,[string]$RelativeName) {
 }
 $required = @('Start Larp Code.cmd','setup.mjs','studio.mjs','SETUP.md','Sidecar.html',
     'adapters\studio.mjs','adapters\studio-rpc.mjs','adapters\studio-events.mjs',
+    'adapters\preview.mjs','adapters\preview-mcp.mjs','adapters\preview-capture.mjs',
+    'adapters\preview-shapes.mjs','adapters\live.js',
     'adapters\dictation.mjs','adapters\snippets.mjs',
     'shared\state.js','shared\chat.js','shared\safe.js','shared\stream-stats.js',
     'public\stream\agents.js','public\stream\agents.css','public\stream\model.js',
@@ -65,6 +67,7 @@ $required = @('Start Larp Code.cmd','setup.mjs','studio.mjs','SETUP.md','Sidecar
 $studio = @('app.js','audio.js','board.css','board.js','cast.css','composer.js','crew.css','crew.js',
     'float.js','frames.js','index.html','Inter.LICENSE','inter.woff2','lab.js','larp.ico','larp.svg',
     'mark.svg','markdown.css','markdown.js','player.html','player.js','preview.js',
+    'presence.js','presence.css','timeline.css',
     'race.js','Race.LICENSE','race.woff2','replay.css','resize.js','sidecar.css','sidecar.js',
     'stack.css','stack.js','stream-demo.js','stream-ui.js',
     'stream.html','style.css','T3-Code.LICENSE','timeline.js','ui.js','video.js')
