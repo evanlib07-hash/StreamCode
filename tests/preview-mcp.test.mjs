@@ -67,6 +67,9 @@ test('MCP advertises the preview loop, validates targets and switches folders',a
  for(const args of [{},{selector:' '},{selector:'#hud',rect},{rect:{...rect,w:0}},{rect,note:'\n'}]){
   assert((await call('preview_focus',{note:'Target',...args})).isError)
  }
+ for(const selector of ['canvas','canvas#game','3d:','3d:bad mark','3d:node/1','3d:'+'a'.repeat(65)]){
+  assert((await call('preview_focus',{note:'Track',selector})).isError,selector)
+ }
  assert((await call('preview_ship',{note:'Edit',focus:{}})).isError)
  const outer=await call('preview_start',{dir:dirname(dir)})
  writeFileSync(join(dir,'index.html'),'<title>Nested game</title>')
@@ -82,6 +85,9 @@ test('MCP advertises the preview loop, validates targets and switches folders',a
  assert.equal(focus.length,1)
  assert.equal(focus[0].note,'Update score')
  assert.deepEqual(focus[0].rect,rect)
+ const selector='3d:car-1.wheel'
+ assert.equal((await call('preview_focus',{selector,note:'Turn wheel'})).structuredContent.selector,selector)
+ assert.equal(events.findLast(e=>e.kind==='focus').selector,selector)
  assert.equal((await call('preview_reload',{})).structuredContent.url,preview.url)
  await end()
 })

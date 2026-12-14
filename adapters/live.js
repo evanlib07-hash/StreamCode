@@ -89,6 +89,39 @@
   function later(){
     if(!pending&&(host||targets.size))pending=requestAnimationFrame(()=>{pending=0;measure()})
   }
+  // Game code reports backing-store pixels. No DOM, engine objects or game
+  // strings cross into Studio. Keep early marks so late focus requests work.
+  const marks=new Map()
+  function mark(name,area,canvas){
+    if(typeof name!=='string'||!/^[\w-][\w.-]{0,63}$/.test(name))return false
+    if(area===null)marks.delete(name)
+    else{
+      if(!marks.has(name)&&marks.size>=256)return false
+      if(canvas!=null&&!(canvas instanceof HTMLCanvasElement))return false
+      const {x,y,w,h}=area||{}
+      if(![x,y,w,h].every(Number.isFinite)||w<=0||h<=0)return false
+      marks.set(name,{x,y,w,h,canvas})
+    }
+    // Coalesce multiple marks and skip layout entirely for untracked objects.
+    for(const target of targets.values())if(target.mark===name){later();break}
+    return true
+  }
+  window.larp={mark}
+  function markRect(name,elements){
+    const area=marks.get(name)
+    if(!area)return
+    const {x,y,w,h}=area,canvas=area.canvas||document.querySelector('canvas')
+    if(!canvas?.isConnected)return
+    elements.add(canvas)
+    const left=Math.max(0,x),top=Math.max(0,y)
+    const right=Math.min(canvas.width,x+w),bottom=Math.min(canvas.height,y+h)
+    if(right<=left||bottom<=top)return
+    if(!left&&!top&&right===canvas.width&&bottom===canvas.height)return
+    const box=canvas.getBoundingClientRect()
+    if(!box.width||!box.height)return
+    const sx=box.width/canvas.width,sy=box.height/canvas.height
+    return {x:box.left+left*sx,y:box.top+top*sy,w:(right-left)*sx,h:(bottom-top)*sy}
+  }
   if(window.MutationObserver)new MutationObserver(later).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style','hidden'],characterData:true})
   // Only embedded Studio previews opt into fitting. Standalone games and
   // capture sessions retain their own viewport and scrolling behavior.
@@ -121,7 +154,13 @@
     const elements=new Set()
     for(const [id,target] of targets){
       let rect
-      if(target.selector){
+      if(target.mark){
+        rect=markRect(target.mark,elements)
+        if(!rect&&target.sent!=='hidden'){
+          target.sent='hidden'
+          send('rect',{id,mark:target.mark,hidden:true})
+        }
+      }else if(target.selector){
         let el
         try{el=document.querySelector(target.selector)}catch{continue}
         if(!el)continue
@@ -137,7 +176,7 @@
       const key=[rect.x,rect.y,rect.w,rect.h,innerWidth,innerHeight].join()
       if(target.sent===key)continue
       target.sent=key
-      send('rect',{id,rect,width:innerWidth,height:innerHeight})
+      send('rect',{id,rect,width:innerWidth,height:innerHeight,mark:target.mark})
     }
     watch(elements)
   }
@@ -234,7 +273,12 @@
       if(data.larp==='hello'){ready();send('errors',{errors})}
     }else if(data.larp==='focus'&&typeof data.id==='string'){
       if(data.clear)targets.delete(data.id)
-      else{targets.set(data.id,{selector:data.selector,rect:data.rect});measure()}
+      else{
+        const {selector,rect}=data
+        const mark=typeof selector==='string'&&selector.startsWith('3d:')?selector.slice(3):undefined
+        targets.set(data.id,{selector,rect,mark})
+        measure()
+      }
       if(!targets.size)watch(new Set())
     }
   })

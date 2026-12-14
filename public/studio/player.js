@@ -76,7 +76,9 @@ export function gamePlayer(holder,onLive=()=>{}){
     demo=data.demo
     break
    case 'rect':
-    if(typeof data.id!=='string'||![data.width,data.height,data.rect?.x,data.rect?.y,data.rect?.w,data.rect?.h].every(Number.isFinite)
+    if(typeof data.id!=='string')return
+    if(data.hidden===true&&typeof data.mark==='string')break
+    if(![data.width,data.height,data.rect?.x,data.rect?.y,data.rect?.w,data.rect?.h].every(Number.isFinite)
       ||Math.min(data.width,data.height,data.rect.w,data.rect.h)<=0)return
     break
    case 'errors':

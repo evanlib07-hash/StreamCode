@@ -7,14 +7,14 @@ const number={type:'number'},size={type:'number',exclusiveMinimum:0}
 const url={type:'string',description:'Local HTTP URL. Defaults to the running preview.'}
 const note={type:'string',minLength:1,maxLength:80,description:'A short visible change, such as “Twin moons rise”.'}
 const target={
-  selector:{type:'string',minLength:1,maxLength:500,description:'CSS selector for the element to highlight.'},
+  selector:{type:'string',minLength:1,maxLength:500,description:'CSS selector or 3d:player for a named canvas mark. Mark names use 1–64 letters, digits, underscores, hyphens or dots (no leading dot).'},
   rect:{...object({x:number,y:number,w:size,h:size},['x','y','w','h']),description:'Canvas area in page CSS pixels.'}
 }
 const focus={...object(target),oneOf:[{required:['selector']},{required:['rect']}]}
 const tools=[
   {name:'preview_start',description:'Call before writing features. Serve the exact absolute project folder on 127.0.0.1 and show it in Main. Use a fresh named subfolder for a new project. Ship the first visible part within two minutes.',
    inputSchema:object({dir:{type:'string'},port:{type:'integer',minimum:1024,maximum:65535}},['dir'])},
-  {name:'preview_focus',description:'Before each small edit, point your avatar at the area you are changing. Supply a selector or rect for just that area and a short note. Never target the whole canvas, body or html: for a canvas game pass a rect around the specific object. Focus again whenever you move to a different area. Keep visible activity about 15 seconds apart.',
+  {name:'preview_focus',description:'Before each small edit, point your avatar at the area you are changing. Supply a selector or rect for just that area and a short note. Never target the whole canvas, body or html. For a moving object use selector "3d:player" with window.larp?.mark("player",{x,y,w,h}) in canvas pixels every frame. Focus again whenever you move to a different area. Keep visible activity about 15 seconds apart.',
    inputSchema:{...object({note,...target},['note']),oneOf:focus.oneOf}},
   {name:'preview_ship',description:'Publish one small visible change to the Main timeline with a note, screenshot, 3–5 second demo clip and errors. Extend the demo for each change. Each worker ships its own parts every 1–2 minutes. Fix reported errors before continuing.',
    inputSchema:object({note,focus},['note'])},
@@ -48,7 +48,7 @@ async function call(name,args={}){
     if(!note)throw Error('A short note is required.')
     const target=focusTarget(name==='preview_focus'?args:args.focus)
     if(!target&&(name==='preview_focus'||args.focus!==undefined))throw Error('Supply exactly one selector or rect with positive width and height.')
-    if(name==='preview_focus'&&wholePage(target))throw Error('That selector outlines the whole page. Point at the specific part you are changing: for a canvas game pass rect {x,y,w,h} in page CSS pixels around that object (for example the player, an enemy wave or the HUD), or a selector for that specific element.')
+    if(wholePage(target))throw Error('That selector outlines the whole page. Point at the specific part you are changing with a selector, a named mark such as "3d:player", or a rect {x,y,w,h} in page CSS pixels around that object.')
     if(name==='preview_focus')return result({note,...target})
     const {data,...version}=await previewShip(runningURL())
     const info={...version,note,...(target&&{focus:target})}

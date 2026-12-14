@@ -73,7 +73,14 @@ export function presence(layout){
    for(const a of team.values())if(a.target)send(a.id,a.target)
   }else if(data.larp==='rect'){
    const a=team.get(data.id),{rect:r,width:w,height:h}=data
-   if(!a?.target||!r||![r.x,r.y,r.w,r.h,w,h].every(Number.isFinite)||Math.min(w,h,r.w,r.h)<=0)return
+   if(!a?.target||a.mark!==data.mark)return
+   if(a.mark&&data.hidden===true){
+    a.spot={}
+    a.focus.hidden=true
+    schedule()
+    return
+   }
+   if(!r||![r.x,r.y,r.w,r.h,w,h].every(Number.isFinite)||Math.min(w,h,r.w,r.h)<=0)return
    // Keep a normalized area so an edit to this file can reuse its last
    // location after the outline expires, even if the preview has resized.
    const spot={x:r.x/w,y:r.y/h,w:r.w/w,h:r.h/h}
@@ -152,6 +159,7 @@ export function presence(layout){
   clearTimeout(a.fade)
   if(a.target)send(a.id,{clear:true})
   a.target=null
+  a.mark=undefined
   a.focus?.remove()
   a.focus=null
  }
@@ -162,6 +170,7 @@ export function presence(layout){
   a.file=null
   a.spot={}
   a.target=event.selector?{selector:event.selector}:{rect:event.rect}
+  if(event.selector?.startsWith('3d:'))a.mark=event.selector.slice(3)
   const focus=document.createElement('div'),tag=document.createElement('span')
   focus.className='sc-focus'
   focus.dataset.agent=id
@@ -230,7 +239,8 @@ export function presence(layout){
  function go(a,point){
   const {avatar}=a,next=offset(point.x,point.y)
   if(a.dest&&Math.abs(point.x-a.dest.x)<1&&Math.abs(point.y-a.dest.y)<1)return
-  const from=a.dest&&!reduced.matches?getComputedStyle(avatar).transform:null
+  // A new flight on every rendered frame would trail a moving 3D target.
+  const from=a.dest&&!a.mark&&!reduced.matches?getComputedStyle(avatar).transform:null
   a.flight?.cancel()
   a.dest=point
   avatar.style.transform=next
@@ -253,6 +263,8 @@ export function presence(layout){
   for(const a of team.values()){
    if(a.returning||!a.avatar)continue
    const r=a.spot
+   a.avatar.hidden=!!a.mark&&!r.w
+   if(a.avatar.hidden)continue
    let x=w-12,y=h*.5
    if(r?.w){
     const left=clamp(r.x*w,0,w),top=clamp(r.y*h,0,h)
