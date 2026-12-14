@@ -2,7 +2,7 @@
 // A browser-generated tone is never played. No Codex process or Windows speech
 // recognizer is started. All dictation API requests terminate at the test route.
 import assert from 'node:assert/strict'
-import {mkdirSync,mkdtempSync} from 'node:fs'
+import {mkdirSync,mkdtempSync,readFileSync,writeFileSync} from 'node:fs'
 import {join,resolve} from 'node:path'
 import {serveStudio} from '../studio.mjs'
 import {browser} from './browser.mjs'
@@ -10,6 +10,9 @@ import {isClipAudio} from '../adapters/dictation.mjs'
 
 mkdirSync('.tmp',{recursive:true})
 const root=mkdtempSync(resolve('.tmp/composer-check-'))
+const original=join(root,'projects','Playground','index.html')
+mkdirSync(join(root,'projects','Playground'),{recursive:true})
+writeFileSync(original,'<title>Original game</title>')
 const turns=[],threads=[],sent=[],audio=[],errors=[]
 let notify
 function transport({onNotification}){
@@ -116,6 +119,48 @@ try{
  await el('.lc-split').click()
  await isMode('auto')
 
+ // A new build in an occupied folder gets an optional suggestion. Switching
+ // through Create transfers this draft, without sending it or touching the game.
+ const nudge=el('.project-nudge')
+ await el('#pick').click()
+ const firstChoice=el('#sheetBody button').first()
+ assert.equal(await firstChoice.innerText(),'New project…')
+ await firstChoice.click()
+ assert(await el('#sheetBody [name=name]:focus').isVisible())
+ await p.keyboard.press('Escape')
+ await prompt.fill('Renew the title')
+ assert(await nudge.isHidden())
+ await prompt.fill('Build a NEW game')
+ assert.equal(await nudge.locator('span').innerText(),'Playground already has a game. Start this in a new project?')
+ assert(await el('#send').isEnabled())
+ await nudge.getByText('Keep').click()
+ await prompt.press('End')
+ await prompt.pressSequentially('!')
+ assert(await nudge.isHidden())
+ await prompt.fill('')
+ const draft='Build a game from scratch'
+ await prompt.fill(draft)
+ await el('#file').setInputFiles({name:'sketch.txt',mimeType:'text/plain',buffer:Buffer.from('orbits')})
+ await visible('#files .file-tag')
+ await nudge.getByText('Create').click()
+ await el('#sheetBody [name=name]').fill('Playground')
+ await el('#sheetBody .primary').click()
+ await visible('#sheetBody .notice')
+ assert.deepEqual(errors.splice(0),['400 '+server.url+'/api/project'])
+ await el('#sheetBody [name=name]').fill('Orbit')
+ await el('#sheetBody .primary').click()
+ await el('#pick').filter({hasText:'Orbit'}).waitFor()
+ assert.equal(await prompt.inputValue(),draft)
+ assert.match(await el('#files').innerText(),/sketch\.txt/)
+ assert(await nudge.isHidden())
+ assert.equal(readFileSync(original,'utf8'),'<title>Original game</title>')
+ assert.equal(sent.length,0)
+ await el('#pick').click()
+ await el('#sheetBody').getByRole('button',{name:'Playground'}).click()
+ await el('#pick').filter({hasText:'Playground'}).waitFor()
+ assert.equal(await prompt.inputValue(),'')
+ assert(await el('#files').isHidden())
+
  // Moving the split changes both panes while both remain visible.
  const splitter=el('#splitter')
  await visible('#splitter')
@@ -186,7 +231,7 @@ try{
  await choose('read')
  await choose('full',false)
  await isMode('read')
- await submit('Read test')
+ await submit('Read new test')
  const first=new URL(p.url()).hash
  assert(first)
  assert.equal(threads[0].sandbox,'read-only')
@@ -225,7 +270,7 @@ try{
  await el('article').filter({hasText:'Full follow-up'}).first().waitFor({state:'attached'})
  await isMode('auto')
  assert.deepEqual(errors,[])
- console.log('Composer passed. Checked splitter, voice input, discard, denied media, manual and automatic permissions, opt-in, queue scope and reset.')
+ console.log('Composer passed. Checked new project suggestions and draft transfer, splitter, voice input, discard, denied media, manual and automatic permissions, opt-in, queue scope and reset.')
 }catch(error){
  if(errors.length)console.error('Local fixture errors',errors)
  throw error

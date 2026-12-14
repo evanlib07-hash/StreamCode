@@ -73,6 +73,23 @@ window.addEventListener('larp:stream-view',e=>{streamer.selectScene(e.detail);se
 const ready=()=>data.account?.state==='ready'
 const name=()=>data.projects?.find(p=>p.id===project)
 const alertText=e=>e?.message==='Failed to fetch'?'Connection lost. Check that Larp Code is running.':e.message
+// Let the shared launcher release its preview servers when the last window
+// closes. A held connection also works when the native shell exits abruptly.
+if(!lab&&!display){
+ let controller,retry
+ async function register(){
+  const current=controller=new AbortController()
+  try{
+   const response=await fetch('/api/workspace',{method:'POST',headers:{'content-type':'application/json','x-studio':header},body:'{}',signal:current.signal})
+   if(!response.ok)return
+   await response.text()
+  }catch{}
+  if(!current.signal.aborted)retry=setTimeout(register,1200)
+ }
+ window.addEventListener('pagehide',()=>{controller?.abort();clearTimeout(retry)})
+ window.addEventListener('pageshow',e=>{if(e.persisted)register()})
+ register()
+}
 async function api(method,body={}){
  if(lab)return mock.action(method,body)
  const r=await fetch('/api/'+method,{method:'POST',headers:{'content-type':'application/json','x-studio':header},body:JSON.stringify(body)})
@@ -127,15 +144,20 @@ function accountDialog(){
  appendButton(content,'Reconnect',async()=>{try{await api('connect');sheet.close();refresh(true)}catch(e){content.append(node('p',alertText(e),'notice'))}})
 }
 $('#connection').onclick=$('#account').onclick=accountDialog
-function projectDialog(){
- openSheet('Project folder')
- if(name())content.append(node('p','Working in '+name().name),node('code',name().path))
+function projectDialog(createOnly=false){
+ openSheet(createOnly?'New project':'Project folder')
+ if(!createOnly&&name())content.append(node('p','Working in '+name().name),node('code',name().path))
  const form=node('form')
- form.innerHTML='<label>Open an existing folder<input name="path" placeholder="Paste an absolute folder path" autocomplete="off"></label><label>Or create a new project<input name="name" maxlength="70" placeholder="Project name" autocomplete="off"></label><p>Choose a folder you trust. Edit mode lets Codex change files there.</p><button class="popup primary">Open project</button>'
- const [path,label]=form.querySelectorAll('input')
- path.oninput=()=>{label.disabled=!!path.value};label.oninput=()=>{path.disabled=!!label.value}
+ form.innerHTML=createOnly?
+  '<label>Project name<input name="name" maxlength="70" required autocomplete="off"></label><p>Your draft and attachments will move to a new thread in an empty folder.</p><button class="popup primary">Create project</button>':
+  '<label>Open an existing folder<input name="path" placeholder="Paste an absolute folder path" autocomplete="off"></label><label>Or create a new project<input name="name" maxlength="70" placeholder="Project name" autocomplete="off"></label><p>Choose a folder you trust. Edit mode lets Codex change files there.</p><button class="popup primary">Open project</button>'
+ const path=form.elements.path,label=form.elements.name,submit=form.querySelector('.primary')
+ if(path){
+  path.oninput=()=>{label.disabled=!!path.value};label.oninput=()=>{path.disabled=!!label.value}
+ }
  const error=node('p','','notice')
- if(!lab&&/Win/.test(navigator.platform)){
+ attr(error,'role','alert')
+ if(path&&!lab&&/Win/.test(navigator.platform)){
   const browse=appendButton(path.parentNode,'Browse…',async()=>{
    browse.disabled=true
    try{
@@ -147,18 +169,45 @@ function projectDialog(){
  }
  form.onsubmit=async e=>{
   e.preventDefault()
+  if(submit.disabled)return
+  submit.disabled=true
   try{
-   const selected=await api('project',{path:path.value,name:label.value})
-   sheet.close();switchTo('',selected.id)
+   const selected=await api('project',{path:path?.value,name:label.value,createOnly})
+   if(!sheet.open||!form.isConnected)return
+   sheet.close();switchTo('',selected.id,createOnly)
   }catch(e){error.textContent=alertText(e)}
+  finally{submit.disabled=false}
  }
- content.append(form,error);path.focus()
+ content.append(form,error);(path||label).focus()
 }
-$('#add').onclick=$('#folder').onclick=projectDialog
+$('#add').onclick=$('#folder').onclick=()=>projectDialog()
 $('#pick').onclick=()=>{
  openSheet('Switch project')
- for(const p of data.projects||[])appendButton(content,p.name,()=>{sheet.close();switchTo('',p.id)}).title=p.path
- appendButton(content,'+ Add project',projectDialog,'popup primary')
+ const create=appendButton(content,'New project…',()=>projectDialog(true),'choice')
+ create.append(icon('folderPlus'))
+ for(const p of data.projects||[]){
+  const option=appendButton(content,p.name,()=>{sheet.close();switchTo('',p.id)},'choice')
+  option.title=p.path
+  if(p.id===project)option.append(icon('check'))
+ }
+ appendButton(content,'Open a folder…',()=>projectDialog(),'choice')
+ create.focus()
+}
+const nudge=node('div','','project-nudge'),suggestion=node('span')
+nudge.hidden=true
+attr(suggestion,'role','status')
+nudge.append(suggestion)
+let keptDraft=false
+appendButton(nudge,'Create',()=>projectDialog(true),'create-project')
+appendButton(nudge,'Keep',()=>{keptDraft=true;nudge.hidden=true;box.focus()},'keep-project')
+$('#compose').before(nudge)
+function suggestProject(){
+ const p=name()
+ if(!/\b(?:new|from\s+scratch)\b/i.test(box.value)){keptDraft=false;nudge.hidden=true;return}
+ nudge.hidden=!p?.hasIndex||keptDraft||loading||busy||reading||voice.active
+ if(nudge.hidden)return
+ const question=' already has a game. Start this in a new project?'
+ if(suggestion.textContent!==p.name+question)suggestion.replaceChildren(node('strong',p.name),question)
 }
 $('#obs').onclick=()=>{
  openSheet('Stream this chat')
@@ -211,13 +260,16 @@ $('#menu').onclick=$('#closeRail').onclick=$('#scrim').onclick=()=>studio.classL
 $('#monitor').onclick=$('#back').onclick=()=>showBoard($('#monitor').getAttribute('aria-pressed')!=='true')
 $('#usage').onclick=()=>lab?showBoard(true,'activity'):setStreaming(true)
 $('#new').onclick=$('#quickNew').onclick=()=>switchTo('',project)
-function switchTo(chat,pid){
+function switchTo(chat,pid,moveDraft=false){
  voice.clear();access.restore('auto')
- drafts.set(id||project,{text:box.value,files:paper})
+ const current={text:box.value,files:paper,keptDraft}
+ if(moveDraft)drafts.delete(id||project)
+ else drafts.set(id||project,current)
  id=chat;project=pid;revision=0;s=null;lastChoice=null;lastDecision=null;lastNav=null;loading=true;modeOwner=null
  updateStream()
  if(!lab)history.replaceState(null,'',location.pathname+(streamEnabled?'?stream=1':'?stream=0')+(id?'#'+id:''))
- const draft=drafts.get(id||project)
+ const draft=moveDraft?current:drafts.get(id||project)
+ keptDraft=!moveDraft&&!!draft?.keptDraft
  box.value=draft?.text||'';paper=draft?.files||[];files();resize()
  $('#conversation').replaceChildren();$('#patches')?.remove();$('#decision').hidden=true;$('#pending').hidden=true
  $('#search').value='';filter='all';closed.delete(pid)
@@ -233,6 +285,23 @@ function switchFilter(){
 }
 $('#filter').onclick=switchFilter
 $('#search').oninput=navigation
+function confirmDelete(item){
+ openSheet('Delete thread?')
+ content.append(node('p','Delete “'+item.title+'” and its local chat history? Your project files will stay in place.'))
+ appendButton(content,'Cancel',()=>sheet.close()).focus()
+ appendButton(content,'Delete thread',async e=>{
+  const button=e.currentTarget
+  button.disabled=true
+  try{
+   await api('delete',{id:item.id})
+   sheet.close()
+   if(id===item.id)switchTo('',item.project)
+   else refresh(true)
+   drafts.delete(item.id);queuedDrafts.delete(item.id)
+   if(storage.getItem('recentThread')===item.id)storage.removeItem?.('recentThread')
+  }catch(error){button.disabled=false;toast(alertText(error))}
+ },'popup delete-thread')
+}
 function navigation(){
  if(!data.projects)return
  const search=$('#search').value.trim().toLowerCase()
@@ -260,11 +329,18 @@ function navigation(){
    const n=appendButton(target,'New thread',()=>box.focus(),'topic new-thread');attr(n,'aria-current',true)
   }
   for(const item of chats){
-   const x=appendButton(target,'',()=>switchTo(item.id,p.id),'topic')
+   const line=node('div','','thread-row')
+   target.append(line)
+   const x=appendButton(line,'',()=>switchTo(item.id,p.id),'topic')
    attr(x,'aria-current',item.id===id);x.title=item.title
    const state=item.pendingApproval?'Approval':item.status==='running'?'Working':item.status==='stopping'?'Stopping':item.status==='error'?'Stopped':since(item.updatedAt)
    const time=node('small',state);time.dataset.status=item.pendingApproval?'approval':item.status
    x.append(node('span',item.title),time)
+   if(!lab&&!display&&!['running','stopping'].includes(item.status)){
+    const del=appendButton(line,'',()=>confirmDelete(item),'thread-delete')
+    del.title='Delete thread';attr(del,'aria-label','Delete thread '+item.title)
+    del.append(icon('x'))
+   }
   }
  }
  if(!target.childElementCount)target.append(node('p','No matching threads','empty-result'))
@@ -295,6 +371,7 @@ function controls(){
 }
 function renderInputs(){
  if(display)return
+ suggestProject()
  const active=isActive()
  $('#send').disabled=loading||voice.active||busy||reading||!ready()||(!box.value.trim()&&!paper.length)||!!s?.queued||s?.status==='stopping'
  $('#videoPrompt').disabled=$('#attach').disabled=$('#dictate').disabled=busy||loading||reading||voice.active

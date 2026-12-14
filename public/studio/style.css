@@ -61,6 +61,11 @@ input::placeholder,textarea::placeholder{color:var(--dim);opacity:1}
 .project-add{margin-right:6px;opacity:.55}
 .topic{width:100%;justify-content:space-between;text-align:left;padding:8px var(--sidebar-row-content-inset) 8px 26px;color:var(--dim);font-size:13.5px;line-height:20px;gap:9px;position:relative}
 .topic small{font-size:11px;color:var(--quiet);flex:none}
+.thread-row{position:relative}
+.thread-row .thread-delete{position:absolute;right:5px;top:5px;height:26px;width:26px;opacity:0;pointer-events:none;color:var(--quiet)}
+.thread-row:is(:hover,:focus-within) .thread-delete{opacity:1;pointer-events:auto}
+.thread-row:has(.thread-delete):is(:hover,:focus-within) small{visibility:hidden}
+.thread-row .thread-delete:hover,#sheet .delete-thread{color:var(--red)}
 .topic small[data-status=running]{color:var(--green)}
 .topic small[data-status=approval]{color:#edae46}
 .topic small[data-status=error]{color:var(--red)}
@@ -120,6 +125,12 @@ summary::-webkit-details-marker{display:none}
 .patches:not(.expanded) .changed-file{display:none}
 #dock{flex:none;width:calc(100% - var(--workspace-gutter)*2);padding:16px 0 20px}
 #composer{position:relative}
+.project-nudge{display:flex;align-items:center;gap:4px;margin:0 2px 9px;font-size:12px;line-height:1.45;color:var(--dim)}
+.project-nudge span{flex:1;overflow-wrap:anywhere;text-wrap:balance;margin-right:5px}
+.project-nudge strong{font-weight:570;color:var(--fg)}
+.project-nudge button{flex:none;font-weight:570;padding:6px 8px;color:var(--fg)}
+.project-nudge .create-project{background:var(--raised);color:var(--accent);border:1px solid var(--edge)}
+.project-nudge .create-project:hover{border-color:currentColor}
 #compose{background:var(--panel);padding:15px 14px 11px;border:1px solid var(--line);border-radius:var(--round);box-shadow:inset 0 1px 0 #ffffff08;transition:border-color .14s}
 #compose:focus-within{border-color:var(--edge)}
 #compose button:focus-visible,#compose select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -456,7 +467,7 @@ body.lc-on:has(#studio.display) #title{font-size:clamp(15px,1vw,24px)}
  --bg:#111316;--surface:#101215;--fg:#f4f6fa;--dim:#aab2be;--quiet:#8995a4;--panel:#1a1e23;--raised:#1e242b;
  --hover:#242930;--active:#2b3139;--bubble:#282d34;--code:#0c0f13;--line:#2b3038;--edge:#566171;--green:#a6e950;--cta:var(--acid)
 }
-[data-design=carbon] body.lc-on #controls #send:enabled{color:#11190c}
+[data-design=carbon] body.lc-on #controls #send:enabled,[data-design=carbon] body.lc-on .popup.primary{color:#11190c}
 body.lc-on #room>.top{border-bottom:1px solid var(--line)}
 body.lc-on .user{max-width:92%;border-bottom-right-radius:4px}
 body.lc-on #room [data-role=assistant]::before{content:">_  Codex";color:var(--fg);font:650 .93em var(--mono);letter-spacing:-.035em;margin-bottom:8px;white-space:pre}

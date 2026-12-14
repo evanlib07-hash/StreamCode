@@ -9,6 +9,12 @@ import {redact} from '../shared/safe.js'
 
 const requireThat=(condition,reason)=>{if(!condition)throw Error(reason)}
 const running=s=>['running','stopping'].includes(s.status)
+function projectInfo(p){
+ // A disconnected drive must not prevent opening other projects.
+ let hasIndex=false
+ try{hasIndex=!!statSync(join(p.path,'index.html'),{throwIfNoEntry:false})?.isFile()}catch{}
+ return {...p,hasIndex}
+}
 const msg=error=>redact(error?.message||'Could not complete the request.').slice(0,800)
 const limited=limits=>limits?{primary:limits.primary,secondary:limits.secondary}:null
 const field=(s,n=200)=>typeof s==='string'?s.trim().slice(0,n):''
@@ -159,12 +165,18 @@ export function patchText(cwd,changes){
 }
 
 // Standing guidance for the larp_preview tools that Larp Code gives its Codex.
-const PREVIEW_GUIDE=['When you build or change something visual (a game, page or UI), use the larp_preview tools so the user can watch the work in Sidecar.',
- 'Call preview_start early with the absolute project folder, before the first real feature, so the preview is live while you work.',
- 'Build in small playable steps instead of one big drop: get something on screen first, then make each feature work in turn (for a game: title screen, then the start button actually starts play, then movement, then enemies, then scoring and game over). Keep the preview loading without errors after every step.',
- 'After each step, call preview_screenshot with a short note naming what now works (for example "Start button starts the game"). Each screenshot becomes a numbered version in the Sidecar timeline, so the user sees the build progress. Look at the image and fix what looks wrong.',
- 'If the page is blank or a step does not work, call preview_errors and fix the cause before moving on. Do not say visual work is done until a screenshot shows it working.',
- 'Subagents doing visual work should follow the same steps on their part and take their own labelled screenshots. Skip these tools for work with nothing to look at.'].join(' ')
+const PREVIEW_GUIDE=[
+ 'For visual work (games, pages, dashboards, UI), let the user watch the build unfold in Sidecar. Skip preview tools for nonvisual work.',
+ 'For a NEW game or app in an existing project, create a fresh subfolder named for it. Never overwrite, move or rename existing files when starting a new project.',
+ 'Call preview_start on the exact absolute folder before writing features. Use the returned 127.0.0.1 URL. Before working on each area, call preview_focus with a short note and a DOM selector or canvas rect in page CSS pixels.',
+ 'Build in tiny visible parts of about 1–2 minutes each. For example, show a ship, make it orbit, add boost, introduce drifting asteroids, add collectible stars, then end the run on impact. Each small edit should change what the user can see. Keep the preview working between edits.',
+ 'Keep visible actions at most about 15 seconds apart (focus, edit, tool activity or ship). Ship within the first couple of minutes, even if only a shape is visible.',
+ 'After every part call preview_ship with a short note describing what works. Inspect its screenshot and errors. Fix errors first and ship the fix. Never batch features. Ships are preview versions only. Do not make a Git commit for each part. Use preview_screenshot for checks between versions.',
+ 'Implement window.larpDemo() returning a cleanup function, or support ?demo=1 and set window.larpDemo=true to disable fallback input. Stop automation immediately on user takeover. Extend the demo with each part so the new feature appears in the first few seconds. For games use a bot that moves, shoots and boosts. For UI scroll, hover, click the main controls and open the newest feature using safe sample data.',
+ 'Before delegating, the lead sets the module layout and owns shared files such as index.html and the main entry. Assign separate files to each subagent. Each subagent edits only its files and follows the same start, focus, small edits, demo and ship loop on its part so versions interleave.',
+ 'Keep scratch files inside .larp/ in the project, add .larp/ to .gitignore and remove your scratch files at turn end. Preserve pre-existing user files.',
+ 'The lead runs preview_errors, fixes any issues, makes a final integration ship and looks at the result before declaring the work done.'
+].join('\n')
 
 export function createStudio({home,projectsDir,transport=codexRPC}){
  mkdirSync(home,{recursive:true})
@@ -172,13 +184,39 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
  let disk=existsSync(db)?JSON.parse(readFileSync(db,'utf8')):{projects:[],sessions:[]}
  const projects=disk.projects,sessions=new Map(disk.sessions.map(s=>[s.id,s]))
  const runtime=new Map(),owners=new Map(),requests=new Map(),queues=new Map()
+ // Preview processes can be shared by several chats. Their stop keys never
+ // leave this map for chat history, UI state or the broadcast feed.
+ const previews=new Map()
+ let unattended=false
+ function rememberPreview(s,{url,stopKey}){
+  if(!/^http:\/\/127\.0\.0\.1:\d{4,5}\/$/.test(url)||!/^[a-f0-9]{32}$/.test(stopKey))return
+  const entry=previews.get(stopKey)??{url,chats:new Set()}
+  entry.chats.add(s.id)
+  previews.set(stopKey,entry)
+ }
+ function releasePreviews(chatId){
+  const stops=[]
+  for(const [key,{url,chats}] of previews){
+   if(chatId&&(!chats.delete(chatId)||chats.size))continue
+   previews.delete(key)
+   stops.push(fetch(url+'__larp/stop',{method:'POST',headers:{'x-larp-stop':key},redirect:'error',signal:AbortSignal.timeout(1500)})
+    .then(res=>res.body?.cancel()).catch(()=>{})) // MCP may already have exited.
+  }
+  for(const s of sessions.values())if((!chatId||chatId===s.id)&&s.preview){delete s.preview;version++}
+  return Promise.all(stops)
+ }
+ function workspaceOpen(open){
+  unattended=!open
+  if(unattended)return releasePreviews()
+ }
  let version=1,account={state:'connecting'},models=[],limits=null,rpc,connecting,saveTimer,storageError=''
  function save(){
   clearTimeout(saveTimer);saveTimer=null
   try{
    // Full access is never a saved preference. Its confirmation belongs to the
    // incoming request or the pending in-memory follow-up, never to chats.json.
-   const saved=[...sessions.values()].map(s=>s.mode==='full'?{...s,mode:'edit'}:s)
+   // A loopback port may belong to a different application after a restart.
+   const saved=[...sessions.values()].map(({preview,...s})=>s.mode==='full'?{...s,mode:'edit'}:s)
    writeFileSync(db+'.next',JSON.stringify({projects,sessions:saved}),{mode:0o600})
    renameSync(db+'.next',db)
    storageError=''
@@ -189,13 +227,20 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
   if(s)s.updatedAt=Date.now()
   if(!saveTimer)saveTimer=setTimeout(save,480)
  }
- function project({path,name}){
+ function project({path,name,createOnly}){
   let dir=field(path,2000).replace(/^"|"$/g,'')
+  requireThat(!createOnly||!dir,'Enter a name for the new project.')
   if(!dir){
    const label=field(name,70)
    requireThat(/^[\p{L}\p{N}][\p{L}\p{N} _.-]*$/u.test(label)&&!label.endsWith('.'),'Choose a simple project name.')
    dir=join(projectsDir,label)
-   mkdirSync(dir,{recursive:true})
+   if(createOnly){
+    mkdirSync(projectsDir,{recursive:true})
+    try{mkdirSync(dir)}catch(e){
+     if(e.code==='EEXIST')throw Error('That project already exists. Choose a different name.')
+     throw e
+    }
+   }else mkdirSync(dir,{recursive:true})
   }
   requireThat(isAbsolute(dir)&&!/^[/\\]{2}/.test(dir)&&statSync(dir,{throwIfNoEntry:false})?.isDirectory(),'Choose an existing local project folder using its full path.')
   dir=realpathSync(dir)
@@ -206,6 +251,7 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
  }
  if(!projects.length)project({name:'Playground'})
  for(const s of sessions.values()){
+  delete s.preview
   if(!['read','edit','auto'].includes(s.mode))s.mode=s.mode==='full'||s.mode===undefined?'edit':'read'
   if((running(s)||s.status==='error')&&endTracking(s,s.updatedAt))changed(s)
   if(running(s)){finishTurn(s);s.status='error';s.messages.push({role:'notice',text:'Studio stopped during this task. Check the project before continuing.'});changed(s)}
@@ -232,10 +278,12 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
   if(!running(s))return
   endTracking(s,Date.now())
   finishTurn(s);forget(s);s.status='error';holdQueue(s)
+  if(unattended)void releasePreviews(s.id)
   s.messages.push({role:'notice',text:reason})
   changed(s)
  }
  function disconnected(error){
+  void releasePreviews()
   rpc=null;models=[];limits=null;account={state:'offline',error:msg(error)}
   for(const s of sessions.values())failed(s,account.error)
   owners.clear();runtime.clear();requests.clear();version++
@@ -371,6 +419,7 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
     holdQueue(s);s.messages.push({role:'notice',text:'Stopped.'})
    }
    s.status='idle';changed(s);save()
+   if(unattended)void releasePreviews(s.id)
    const next=queues.get(s.id)
    if(next){
     queues.delete(s.id)
@@ -412,10 +461,9 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
    requireThat(acceptsPermissions(s.mode,response)&&response.thread?.id&&(!s.threadId||response.thread.id===s.threadId),permissionError)
    s.threadId=response.thread.id
    owners.set(s.threadId,s)
-   const tracker=studioEvents({rootId:s.threadId,restore:s.events.slice(),clock:()=>Math.max(0,(Date.now()-s.createdAt)/1000),emit:event=>{s.events.push(event);changed(s)},onPreview:({item,result})=>{
-    if(item.tool==='preview_start'&&typeof result?.url==='string'&&/^https?:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?(?:\/|$)/.test(result.url)){
-     s.preview={url:result.url};changed(s)
-    }
+   const tracker=studioEvents({rootId:s.threadId,cwd:p.path,restore:s.events.slice(),clock:()=>Math.max(0,(Date.now()-s.createdAt)/1000),emit:event=>{s.events.push(event);changed(s)},onPreview:({result,folder,primaryURL})=>{
+    rememberPreview(s,result)
+    s.preview={url:primaryURL,folder}
    }})
    rt={tracker,completed:new Set(),patches:new Map()};runtime.set(s.id,rt);changed(s)
   }
@@ -438,11 +486,21 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
   const queued=queues.get(id),pending=queued?.prompt
   const session=s?{...summary(s),createdAt:s.createdAt,messages:s.messages,events:s.events,diff:s.diff,preview:s.preview,snippets:s.snippets||{},draft:s.draft,draftAttachments:s.draftAttachments,queued:pending?.text||pending?.labels[0].name,queuedMode:queued?.mode,queuedAttachments:pending?.labels,request:[...requests.values()].find(r=>r.s===s)?.request}:null
   const waiting=new Set([...requests.values()].map(r=>r.s))
-  return {version,account,models,limits,projects,session,storageError,chats:[...sessions.values()].map(s=>({...summary(s),pendingApproval:waiting.has(s)})).sort((a,b)=>b.updatedAt-a.updatedAt)}
+  const folders=projects.map(projectInfo)
+  return {version,account,models,limits,projects:folders,session,storageError,chats:[...sessions.values()].map(s=>({...summary(s),pendingApproval:waiting.has(s)})).sort((a,b)=>b.updatedAt-a.updatedAt)}
  }
  async function action(method,body={}){
   if(method==='state')return state(body)
   if(method==='project')return project(body)
+  if(method==='delete'){
+   const s=sessions.get(body.id)
+   requireThat(s,'Chat not found.')
+   requireThat(!running(s),'Stop the running task before deleting this chat.')
+   forget(s);queues.delete(s.id);sessions.delete(s.id)
+   changed();save()
+   await releasePreviews(s.id)
+   return {}
+  }
   if(method==='send')return startSession({...body,prompt:preparePrompt(body)})
   if(method==='queue'){
    const s=sessions.get(body.id)
@@ -474,5 +532,5 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
   }
   throw Error('Unknown action.')
  }
- return {connect,action,close(){save();rpc?.close()}}
+ return {connect,action,workspaceOpen,close(){const stopped=releasePreviews();save();rpc?.close();return stopped}}
 }

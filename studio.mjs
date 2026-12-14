@@ -69,6 +69,9 @@ export async function serveStudio({port=0,home,projectsDir,transport}={}){
  projectsDir??=existsSync(join(root,'Larp Code.exe'))?join(local,'Larp Code','Projects'):join(root,'Projects')
  const studio=createStudio({home:home||join(local,'Larp Code','Studio'),projectsDir,transport})
  const nonce=key()
+ // The desktop launchers can share a detached Studio. Track workspace
+ // connections separately so closing one window or refreshing is harmless.
+ let windows=0,releaseTimer,closing=false
  const app=createServer(async(req,res)=>{
   const host='127.0.0.1:'+app.address().port
   res.setHeader('Cache-Control','no-store')
@@ -95,6 +98,16 @@ export async function serveStudio({port=0,home,projectsDir,transport}={}){
     }
     const body=JSON.parse(Buffer.concat(chunks).toString())
     const method=route.slice(5)
+    if(method==='workspace'){
+     clearTimeout(releaseTimer)
+     windows++;studio.workspaceOpen(true)
+     res.writeHead(200,{'Content-Type':'text/event-stream'})
+     res.write(': workspace open\n\n')
+     res.once('close',()=>{
+      if(--windows===0&&!closing)releaseTimer=setTimeout(()=>studio.workspaceOpen(false),4000)
+     })
+     return
+    }
     if(method==='dictate')return send(200,{text:await transcribe(body.data)})
     if(method==='browse'&&process.platform==='win32')return send(200,await chooseFolder())
     if(method==='display'){
@@ -129,7 +142,11 @@ export async function serveStudio({port=0,home,projectsDir,transport}={}){
  })
  await new Promise((ok,no)=>app.once('error',no).listen(port,'127.0.0.1',ok))
  const ready=studio.connect()
- return {ready,url:'http://127.0.0.1:'+app.address().port,close(){studio.close();app.close();app.closeAllConnections()}}
+ return {ready,url:'http://127.0.0.1:'+app.address().port,close(){
+  closing=true;clearTimeout(releaseTimer)
+  app.close();app.closeAllConnections()
+  return studio.close()
+ }}
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const s=await serveStudio({port:+process.env.STUDIO_PORT||4174})
