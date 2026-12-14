@@ -9,14 +9,19 @@
 .sc-crew [hidden]{display:none!important}
 .sc-crew svg{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .sc-crew .crew-bar{display:flex;align-items:center;flex:none;gap:1ch;white-space:nowrap;color:var(--tm-dim)}
-.sc-crew .crew-bar>b{font-weight:400}
-.sc-crew .crew-count{flex:none}
-.sc-crew .crew-overflow{flex:none;color:var(--tm-ink)}
-.sc-crew .crew-state{margin-right:auto;overflow:hidden;text-overflow:ellipsis}
-.sc-crew .crew-state:not(:empty)::before{content:"· "}
-.sc-crew .crew-stat{display:flex;gap:.6ch;flex:none}
-.sc-crew .crew-stat+.crew-stat::before{content:"·";margin-right:.4ch}
-.sc-crew .crew-stat b{font-weight:400;color:var(--tm-ink);font-variant-numeric:tabular-nums}
+.sc-crew .crew-bar{border-bottom:1px solid var(--tm-line);padding-bottom:5px;margin-bottom:4px}
+.sc-crew .crew-bar>b{font-weight:400;margin-right:auto}
+.sc-crew .crew-overflow{color:var(--tm-ink)}
+.sc-crew .crew-stat{display:flex;align-items:baseline;gap:1ch;padding:0 1.4cqw;border-left:1px solid var(--tm-line)}
+.sc-crew .crew-stat b{font:600 clamp(16px,2.5cqw,24px)/1.25 var(--tm-font,monospace);color:var(--tm-ink);font-variant-numeric:tabular-nums}
+@container sc-deck (width < 680px){
+ .sc-crew .crew-stat{flex-direction:column;gap:0;font-size:10px}
+}
+@container sc-deck (width < 380px){
+ .sc-crew .crew-bar>b{display:none}
+ .sc-crew .crew-bar{justify-content:space-between;gap:2px}
+ .sc-crew .crew-stat b{font-size:13px}
+}
 .sc-crew .crew-close{flex:none;border:1px solid var(--tm-line);border-radius:0;background:transparent;color:var(--tm-ink);font:inherit;line-height:16px;padding:0 5px;cursor:pointer}
 .sc-crew .crew-close:hover{border-color:var(--tm-dim);background:var(--tm-sel)}
 .sc-crew .crew-cards,.sc-crew .crew-detail,.sc-crew .crew-empty{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--tm-line) transparent}
@@ -69,15 +74,19 @@
 @container sc-deck (width < 420px){
  .sc-crew .crew-head,.sc-crew .crew-card{grid-template-columns:minmax(5ch,9ch) minmax(0,1fr) 8ch 6.5ch;column-gap:1ch}
  .sc-crew .crew-card .crew-shot,.sc-crew .crew-head::after{display:none!important}
- .sc-crew .crew-stat{display:none}
  .sc-crew .crew-detail{grid-template-columns:minmax(0,1fr);grid-template-rows:max-content minmax(60px,1fr)}
  .sc-crew .crew-log{padding:4px 0 0;border-left:0;border-top:1px solid var(--tm-line)}
 }
 @container sc-deck (width < 300px){
  .sc-crew .crew-head,.sc-crew .crew-card{grid-template-columns:minmax(0,1fr) 8ch 6.5ch}
  .sc-crew :is(.crew-head,.crew-card)>:nth-child(2){display:none}
- .sc-crew .crew-state{visibility:hidden;width:0}
 }
-@container sc-deck (height < 160px){
+@container sc-deck (height < 82px){
  .sc-crew .crew-bar:not(:has(.crew-close:not([hidden]))){display:none}
+}
+@container sc-deck (height < 165px){
+ .sc-crew .crew-head{display:none}
+ .sc-crew .crew-bar{padding-bottom:2px;margin-bottom:2px}
+ .sc-crew .crew-stat b{font-size:16px}
+ .sc-crew .crew-card{min-height:15px;line-height:15px}
 }

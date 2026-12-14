@@ -1,6 +1,6 @@
 # Larp Code 2.3.0 for Windows
 
-The installer includes the native app, Sidecar game preview and a standalone sample replay in `Sidecar.html`. Installation is per user and requires no administrator access.
+The installer includes the native app, Main game preview and a standalone sample replay in `Sidecar.html`. Installation is per user and requires no administrator access.
 
 ## Build
 

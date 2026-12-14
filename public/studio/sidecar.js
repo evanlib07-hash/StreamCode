@@ -10,7 +10,7 @@ const control=(id,title,path)=>'<button type="button" class="sc-'+id+'" aria-lab
 export function sidecar(stage,choose,preview,redraw){
  const layout=document.createElement('section')
  layout.className='sc-layout'
- layout.setAttribute('aria-label','Sidecar')
+ layout.setAttribute('aria-label','Main')
  layout.innerHTML=`<section class="sc-game" aria-label="Game preview">
    <div class="sc-media"></div>
    <div class="sc-wait" role="status"><i></i><span>Waiting for agents</span><small>The preview appears here when an agent starts building something visual.</small></div>

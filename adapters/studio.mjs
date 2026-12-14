@@ -166,7 +166,7 @@ export function patchText(cwd,changes){
 
 // Standing guidance for the larp_preview tools that Larp Code gives its Codex.
 const PREVIEW_GUIDE=[
- 'For visual work (games, pages, dashboards, UI), let the user watch the build unfold in Sidecar. Skip preview tools for nonvisual work.',
+ 'For visual work (games, pages, dashboards, UI), let the user watch the build unfold in Main. Skip preview tools for nonvisual work.',
  'For a NEW game or app in an existing project, create a fresh subfolder named for it. Never overwrite, move or rename existing files when starting a new project.',
  'Call preview_start on the exact absolute folder before writing features. Use the returned 127.0.0.1 URL. Before working on each area, call preview_focus with a short note and a DOM selector or canvas rect in page CSS pixels. Target only the specific part you are changing, never the whole canvas, body or html. In a canvas game pass a rect around that object, such as the player, an enemy wave or the HUD. Focus again each time you move to another area.',
  'Build in tiny visible parts of about 1–2 minutes each. For example, show a ship, make it orbit, add boost, introduce drifting asteroids, add collectible stars, then end the run on impact. Each small edit should change what the user can see. Keep the preview working between edits.',
@@ -462,7 +462,7 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
    requireThat(acceptsPermissions(s.mode,response)&&response.thread?.id&&(!s.threadId||response.thread.id===s.threadId),permissionError)
    s.threadId=response.thread.id
    owners.set(s.threadId,s)
-   const tracker=studioEvents({rootId:s.threadId,cwd:p.path,restore:s.events.slice(),clock:()=>Math.max(0,(Date.now()-s.createdAt)/1000),emit:event=>{s.events.push(event);changed(s)},onPreview:({result,folder,primaryURL})=>{
+   const tracker=studioEvents({rootId:s.threadId,cwd:p.path,restore:s.events.slice(),clock:()=>Math.max(0,(Date.now()-s.createdAt)/1000),emit:event=>{if(event.kind==='usage')event.model=s.model;s.events.push(event);changed(s)},onPreview:({result,folder,primaryURL})=>{
     rememberPreview(s,result)
     s.preview={url:primaryURL,folder}
    }})

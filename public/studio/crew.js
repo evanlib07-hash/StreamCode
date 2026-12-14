@@ -145,9 +145,10 @@ function line(el){
 
 export function crew(root,choose){
  root.innerHTML=`<div class="crew-bar">
-  <b>$ top</b><span class="crew-count"></span><span class="crew-overflow" hidden></span><span class="crew-state"></span>
-  <span class="crew-stat"><b></b><span>tok</span></span>
-  <span class="crew-stat"><b></b><span>files</span></span>
+  <b>$ top</b><span class="crew-overflow" hidden></span>
+  <span class="crew-stat"><span>Subagents</span><b></b></span>
+  <span class="crew-stat"><span>Tokens used</span><b></b></span>
+  <span class="crew-stat"><span>Cost</span><b></b></span>
   <button type="button" class="crew-close" hidden aria-label="Back to agents" title="Back to agents (Esc)">esc</button>
  </div>
  <div class="crew-empty" hidden><span>no agents yet · they appear here when work starts</span></div>
@@ -158,8 +159,15 @@ export function crew(root,choose){
   <div class="crew-log" tabindex="0" role="region" aria-label="Agent activity"></div>
  </div>`
  const $=s=>root.querySelector(s)
- const badge=$('.crew-count'),status=$('.crew-state'),close=$('.crew-close')
- const [tokens,files]=root.querySelectorAll('.crew-stat')
+ const close=$('.crew-close')
+ const [subagents,tokens,cost]=root.querySelectorAll('.crew-stat b')
+ const motion=matchMedia('(prefers-reduced-motion: no-preference)')
+ function metric(el,value){
+  if(el.textContent===value)return
+  if(el.textContent&&motion.matches&&!el.getAnimations().length)
+   el.animate([{transform:'translateY(1px)'},{transform:'translateY(0)'}],{duration:220,easing:'ease-out'})
+  put(el,value)
+ }
  const list=$('.crew-cards'),head=$('.crew-head'),empty=$('.crew-empty'),detail=$('.crew-detail'),log=$('.crew-log')
  const summary=terminal($('.crew-summary')),cards=new Map()
  let selected=null,lastLog
@@ -181,18 +189,10 @@ export function crew(root,choose){
   const agents=stats.agents.length>1&&!events.some(e=>e.kind==='preview')?stats.agents.slice(1):stats.agents
   const shotFor=id=>events.findLast(e=>e.id===id&&(e.kind==='shot'||e.kind==='ship')&&e.file)
   const focus=stats.agents.find(a=>a.id===picked)
-  const working=agents.filter(a=>a.status==='active').length
-  const done=agents.filter(a=>a.status==='done').length
-  const stopped=agents.length-working-done
-  const description=working+' working · '+done+' done'+(stopped?' · '+stopped+' stopped':'')
-  put(badge,agents.length+(agents.length===1?' agent':' agents'))
-  badge.title=description
-  put(status,agents.length?description:'')
-  put(tokens.querySelector('b'),count(stats.total))
-  tokens.title=stats.total.toLocaleString()+' tokens'
-  put(files.querySelector('b'),String(stats.files))
-  put(files.querySelector('span'),stats.files===1?'file':'files')
-  files.title=stats.files+(stats.files===1?' file':' files')
+  metric(subagents,String(stats.spawned))
+  metric(tokens,stats.total.toLocaleString('en-US'))
+  metric(cost,(stats.estimated?'≈':'')+'$'+stats.cost.toFixed(2))
+  cost.title=stats.estimated?'Estimated token cost in USD, excluding discounts. Actual billing may differ.':'Reported cost in USD'
   // Current file and latest activity per agent, read once from the end.
   const paths=new Map(),lasts=new Map()
   for(let i=events.length-1;i>=0;i--){

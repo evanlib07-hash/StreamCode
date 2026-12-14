@@ -23,15 +23,15 @@ You can check the controls without sending a prompt.
 - **Full screen** for the workspace uses **Control+Command+F**. The expand button over the preview uses WebKit's element full screen. Press **Escape** to leave it.
 - **Share a game window** is hidden when WebKit lacks `getDisplayMedia`. For window sharing on those Macs, open the browser workspace in Chrome or Edge.
 
-## Preview a game in Sidecar
+## Preview a game in Main
 
-**Sidecar** opens with chat on the left, the game on the right and agent cards underneath it. Choose a project and send a prompt. Select a card to inspect the agent’s work, token count and latest reported code changes.
+**Main** opens with chat on the left, the game on the right and agent cards underneath it. Choose a project and send a prompt. Select a card to inspect the agent’s work, token count and latest reported code changes.
 
 Choose **Connect** over the preview to load a local game running at an address like `http://127.0.0.1:5173`. Embedded games run in a sandbox. Some games need storage, JavaScript modules or permissions the sandbox blocks. If your browser supports window sharing, choose **Share a game window** and select the running game in the system picker. This displays the picture without audio. The preview stays on your computer and is separate from video prompts. Use **Source** to stop sharing. Switching layouts or projects also stops capture.
 
-Drag the preview badge to float the game inside the workspace. Move it by that badge and resize it from the lower-right corner. Double-click the badge to dock. The diagonal arrow opens a separate resizable window you can move to another monitor. Windows has an **Always on top** checkbox. Click **Dock here** in Sidecar or close the floating window to return. A game loaded by URL reloads when it changes windows.
+Drag the preview badge to float the game inside the workspace. Move it by that badge and resize it from the lower-right corner. Double-click the badge to dock. The diagonal arrow opens a separate resizable window you can move to another monitor. Windows has an **Always on top** checkbox. Click **Dock here** in Main or close the floating window to return. A game loaded by URL reloads when it changes windows.
 
-Drag the divider below the game to give more room to the agents. Double-click the divider to reset it. The app remembers the split and your last choice of Sidecar or Stack.
+Drag the divider below the game to give more room to the agents. Double-click the divider to reset it. The app remembers the split and your last choice of Main or Stack.
 
 ## Use Stack
 
@@ -62,7 +62,7 @@ Open the shield below the prompt. Each change applies to the next prompt. A queu
 
 ## Stream in OBS
 
-Capture the app window in OBS to include Sidecar and the game. Check for private details in the workspace first. For the separate Stack view, open a thread, select **OBS** and copy the URL into a 1920 × 1080 Browser Source on the same computer. **Show agents and stats only** leaves the conversation out of the display response. This option starts checked when you open OBS from **Agents only**. Stack shows brief red and green excerpts from reported file edits. **Draft** marks a proposed edit. **Diff** marks a reported change. The OBS feed omits code excerpts until you check **Show code diffs in terminals** and use that new URL. Excerpts can reveal private code even with chat hidden. Check the preview before going live. Agent names, task descriptions and filenames can still contain private information. The link is scoped to this thread. Copy a new one to broadcast a different thread.
+Capture the app window in OBS to include Main and the game. Check for private details in the workspace first. For the separate Stack view, open a thread, select **OBS** and copy the URL into a 1920 × 1080 Browser Source on the same computer. **Show agents and stats only** leaves the conversation out of the display response. This option starts checked when you open OBS from **Agents only**. Stack shows brief red and green excerpts from reported file edits. **Draft** marks a proposed edit. **Diff** marks a reported change. The OBS feed omits code excerpts until you check **Show code diffs in terminals** and use that new URL. Excerpts can reveal private code even with chat hidden. Check the preview before going live. Agent names, task descriptions and filenames can still contain private information. The link is scoped to this thread. Copy a new one to broadcast a different thread.
 
 ## Try the replay
 

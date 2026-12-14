@@ -172,7 +172,7 @@ if(location.pathname==='/preview'){
  }
  channel.postMessage({kind:'ready'})
  const timer=setInterval(()=>{
-  if(Date.now()-last>15000){notice.textContent='Reconnect from Sidecar';notice.hidden=false;channel.postMessage({kind:'ready'})}
+  if(Date.now()-last>15000){notice.textContent='Reconnect from Main';notice.hidden=false;channel.postMessage({kind:'ready'})}
   else channel.postMessage({kind:'alive'})
  },3000)
  window.addEventListener('pagehide',()=>{clearInterval(timer);try{channel.postMessage({kind:'gone'})}catch{}channel.close()})

@@ -10,10 +10,10 @@ Stack: Node >= 22, no runtime dependencies, plain ES modules. Tests are node:tes
 THE VISION
 Today an agent takes a prompt, writes a lot of code, then shows the result. We want the build to unfold on screen like a video:
 prompt → small part → ship + preview → next part → ship + preview → …
-Many subagents work in parallel and each ships its own tiny parts. Sidecar shows the project coming together live. The preview plays itself (a bot plays the game, or a page scrolls and clicks through itself), so each new feature shows up without the user touching anything. The agents themselves are visible on screen: they leave their cards in the agent grid, fly onto the preview, and place their edits into the running project. This applies to any visual project: games, websites, dashboards, UI.
+Many subagents work in parallel and each ships its own tiny parts. Main shows the project coming together live. The preview plays itself (a bot plays the game, or a page scrolls and clicks through itself), so each new feature shows up without the user touching anything. The agents themselves are visible on screen: they leave their cards in the agent grid, fly onto the preview, and place their edits into the running project. This applies to any visual project: games, websites, dashboards, UI.
 
 THE 15-SECOND RULE
-The user should never watch more than about 15 seconds without something visibly happening in Sidecar. Something happening means any of:
+The user should never watch more than about 15 seconds without something visibly happening in Main. Something happening means any of:
 - a ship
 - an agent avatar moving or placing an edit
 - a focus overlay
@@ -63,7 +63,7 @@ PART B: The preview plays itself, like a video
    - If there's no demo hook, live.js runs a generic fallback:
      - canvas: random but smooth key and mouse input
      - DOM: slow scroll and hover over interactive elements
-5. Sidecar runs the demo automatically while agents work:
+5. Main runs the demo automatically while agents work:
    - It stops the instant the user clicks into the preview, and the game becomes playable with focus inside the iframe.
    - A "Watch demo" button resumes it.
    - Show a small "Demo" or "You're playing" tag on the badge.
@@ -81,7 +81,7 @@ PART B: The preview plays itself, like a video
    - Each version chip has its clip. Hovering plays it inline; clicking opens it large.
    - A "Play build" button plays all the clips in order as a montage of the project coming together, with captions.
 10. Never-dead screen:
-   - If nothing visible has happened for about 10 seconds, Sidecar shows an activity line from the existing tool events, in the agent's color (for example "Scout is reading physics.js…" or "Nova is running tests…").
+   - If nothing visible has happened for about 10 seconds, Main shows an activity line from the existing tool events, in the agent's color (for example "Scout is reading physics.js…" or "Nova is running tests…").
    - Add a subtle "working" shimmer on the preview edge for any agent that's mid-task.
 
 PART C: See which agent is doing what
@@ -89,7 +89,7 @@ PART C: See which agent is doing what
    - Selectors work for DOM. rect {x,y,w,h} in page CSS pixels works for canvas games.
    - studio-events posts 'focus' {id, selector|rect, note}.
    - live.js resolves selectors to rects and posts them to the parent. Only accept postMessage from the current preview origin.
-   - Sidecar draws an outline and a name tag ("Scout · reworking the HUD") in the agent's color, ABOVE the iframe in the parent page, never inside the game.
+   - Main draws an outline and a name tag ("Scout · reworking the HUD") in the agent's color, ABOVE the iframe in the parent page, never inside the game.
    - Overlays use pointer-events none except the tag.
    - Several agents can show at once. Each overlay fades after about 12s or on that agent's next ship.
    - Rects scale with the iframe size and track resizes.
@@ -122,11 +122,11 @@ The user wants to SEE agents leave the grid and work on the preview, like charac
 
 PART D: Never show the wrong thing (bugs from real runs)
 19. No stale previews:
-   - After preview_start, Sidecar shows "Starting preview…" until this turn's first ship or file change in the previewed folder.
+   - After preview_start, Main shows "Starting preview…" until this turn's first ship or file change in the previewed folder.
    - Never show leftover content as the agent's work. In a real run, a new game in a folder holding an old game showed the old game.
 20. Folder targeting:
    - preview_start serves the exact folder passed, subfolders included.
-   - A later preview_start on another folder posts a 'preview' event, and Sidecar follows it.
+   - A later preview_start on another folder posts a 'preview' event, and Main follows it.
    - The badge shows the folder, for example "Agent preview · orbit/".
 21. New things get new folders:
    - Guide: for a NEW game or app in a folder that already holds a project, create a subfolder named after it and preview that. Never overwrite, move or rename existing files.
@@ -156,14 +156,14 @@ PART F: Native Mac app
 HOW TO WORK: swarm this yourself
 - Before splitting, the lead (you) writes docs/preview-video-contract.md with:
   - every event shape: ship, focus, preview, errors, activity
-  - the live.js ↔ Sidecar postMessage protocol
+  - the live.js ↔ Main postMessage protocol
   - the SSE format
   - the MCP tool schemas
   - the avatar overlay API (spawn, move, place, celebrate, return)
 - Then run parallel subagents with clear file ownership:
   1. Preview server and live.js: adapters/preview.mjs and the served live.js; SSE, injection, demo fallback, clip capture
   2. MCP and events: preview-mcp.mjs, studio-events.mjs, PREVIEW_GUIDE in studio.mjs, tests
-  3. Sidecar video UI: timeline.js, sidecar.js/css, player.js; wipe, captions, change pulse, clips, montage, demo controls, activity line, error pill
+  3. Main video UI: timeline.js, sidecar.js/css, player.js; wipe, captions, change pulse, clips, montage, demo controls, activity line, error pill
   4. Presence and avatars: a new overlay module for outlines, name tags and flying agent avatars; crew.js away slots and hover links
   5. Project flow and Mac app: picker, new-project nudge, preview server cleanup, desktop/mac fixes
 - Ship your own work in small parts too, with small commits on visual-preview, each one tested.
@@ -196,7 +196,7 @@ VERIFY
   - a CSS edit hot-swaps with zero iframe reloads
   - the error pill counts a thrown error
   - a second preview_start on a subfolder switches the badge
-  - Sidecar never goes more than 15 seconds of replay time without a visible change (log every visible event with a timestamp and check the gaps)
+  - Main never goes more than 15 seconds of replay time without a visible change (log every visible event with a timestamp and check the gaps)
 - npm test and every scripts/*-check.mjs must pass, except video-check if ffmpeg is missing.
 - Save screenshots and a short screen recording of the replay to docs/refinement/video-preview/ and look at them before calling it done.
 - Update HANDOFF.md: what's built, what's rough, and what to try first.

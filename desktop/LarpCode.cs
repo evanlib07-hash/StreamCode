@@ -206,7 +206,7 @@ internal sealed class Workspace : Form
         this.floating = floating;
         Text = floating ? "Game preview  ·  Larp Code" :
             requested == null || requested.AbsolutePath == "/" ? "Larp Code" :
-            (requested.AbsolutePath == "/display" ? "Stream preview  ·  Larp Code" : "Sidecar replay  ·  Larp Code");
+            (requested.AbsolutePath == "/display" ? "Stream preview  ·  Larp Code" : "Main replay  ·  Larp Code");
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         BackColor = Color.FromArgb(9, 10, 14);
         ForeColor = Color.WhiteSmoke;
@@ -298,7 +298,7 @@ internal sealed class Workspace : Form
         bar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         var label = new Label {
-            Text = "Sidecar",
+            Text = "Main",
             AutoSize = true, Anchor = AnchorStyles.Left, ForeColor = Color.FromArgb(177, 186, 203)
         };
         var pin = new CheckBox {

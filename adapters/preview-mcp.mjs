@@ -12,11 +12,11 @@ const target={
 }
 const focus={...object(target),oneOf:[{required:['selector']},{required:['rect']}]}
 const tools=[
-  {name:'preview_start',description:'Call before writing features. Serve the exact absolute project folder on 127.0.0.1 and show it in Sidecar. Use a fresh named subfolder for a new project. Ship the first visible part within two minutes.',
+  {name:'preview_start',description:'Call before writing features. Serve the exact absolute project folder on 127.0.0.1 and show it in Main. Use a fresh named subfolder for a new project. Ship the first visible part within two minutes.',
    inputSchema:object({dir:{type:'string'},port:{type:'integer',minimum:1024,maximum:65535}},['dir'])},
   {name:'preview_focus',description:'Before each small edit, point your avatar at the area you are changing. Supply a selector or rect for just that area and a short note. Never target the whole canvas, body or html: for a canvas game pass a rect around the specific object. Focus again whenever you move to a different area. Keep visible activity about 15 seconds apart.',
    inputSchema:{...object({note,...target},['note']),oneOf:focus.oneOf}},
-  {name:'preview_ship',description:'Publish one small visible change to the Sidecar timeline with a note, screenshot, 3–5 second demo clip and errors. Extend the demo for each change. Each worker ships its own parts every 1–2 minutes. Fix reported errors before continuing.',
+  {name:'preview_ship',description:'Publish one small visible change to the Main timeline with a note, screenshot, 3–5 second demo clip and errors. Extend the demo for each change. Each worker ships its own parts every 1–2 minutes. Fix reported errors before continuing.',
    inputSchema:object({note,focus},['note'])},
   {name:'preview_screenshot',description:'Inspect the page between ships. This check updates your thumbnail without adding a version.',
    inputSchema:object({note,url,width:size,height:size,waitMs:{type:'number',minimum:0}})},

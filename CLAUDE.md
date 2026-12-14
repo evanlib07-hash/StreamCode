@@ -2,7 +2,7 @@
 
 # Working on Larp Code
 
-Larp Code (v2.3.0) is a coding chat with live agent terminals for streaming: **Sidecar** (chat + game preview + agent cards) and **Stack** (grid of agent terminals). It drives Codex under the hood.
+Larp Code (v2.3.0) is a coding chat with live agent terminals for streaming: **Main** (chat + game preview + agent cards) and **Stack** (grid of agent terminals). It drives Codex under the hood.
 
 ## Commands
 

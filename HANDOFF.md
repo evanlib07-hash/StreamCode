@@ -1,4 +1,4 @@
-# Sidecar live builds · December 14
+# Main live builds · December 14
 
 The work is on `visual-preview`. The source checkout includes the changes. The Windows installer in `install/` still contains the previous release.
 
@@ -10,7 +10,7 @@ The work is on `visual-preview`. The source checkout includes the changes. The W
 
 ## What changed
 
-- A thread starts an exact static folder on 127.0.0.1. Sidecar holds the iframe at **Starting preview…** until the first in-folder edit or ship. Workers serving the same folder during one turn share the timeline even across ports. Changing folders switches the badge and the preview. A manually chosen source takes precedence.
+- A thread starts an exact static folder on 127.0.0.1. Main holds the iframe at **Starting preview…** until the first in-folder edit or ship. Workers serving the same folder during one turn share the timeline even across ports. Changing folders switches the badge and the preview. A manually chosen source takes precedence.
 - Agents point to a selector or canvas rectangle with `preview_focus`. Their card icons fly to the preview, show recent diff lines, place edits, celebrate by the corresponding chip and return after finishing or 20 seconds idle. Eight can work on screen at once. Hover a card or chip to follow an agent. Reduced motion keeps the static cues.
 - `preview_ship` captures a PNG, a roughly four-second WebM and browser errors in one headless Chromium session. `preview_screenshot` is a check between versions. Hover a chip to play a clip, click to enlarge it or use **Play build** for the montage. Change outlines compare the two screenshots. A short activity line appears after ten quiet seconds.
 - The injected client swaps CSS, reloads other file changes and reports failures. A click takes over the running demo. **Watch demo** resumes it. Prefer a `window.larpDemo()` function that returns a cleanup function. A query-driven game can set `window.larpDemo=true` and read `?demo=1` to suppress fallback input.

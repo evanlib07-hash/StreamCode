@@ -150,7 +150,7 @@ try{
  assert(!await p.locator('[data-page="changes"]').isVisible())
  await p.goto(server.url+first);await show('.viz-stack [data-unit]')
  await p.goto(server.url+'/styles')
- // The replay starts in Sidecar even when the operator prefers Stack.
+ // The replay starts in Main even when the operator prefers Stack.
  await checkSidecar(p)
  const [sidecar]=await Promise.all([p.context().waitForEvent('page'),p.locator('button.lc-use').click()])
  await checkSidecar(sidecar)
@@ -189,5 +189,5 @@ try{
  await p.locator('.thread-row').waitFor({state:'detached'})
  assert.equal(new URL(p.url()).hash,'')
  assert.deepEqual(errors,[])
- console.log('Passed live and replay Sidecar defaults, Stack persistence, project creation, streaming, approval, queue, interrupt, diffs, mobile, OBS, reconnect, thread resume and origin checks.')
+ console.log('Passed live and replay Main defaults, Stack persistence, project creation, streaming, approval, queue, interrupt, diffs, mobile, OBS, reconnect, thread resume and origin checks.')
 }finally{await b.close();server.close()}

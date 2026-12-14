@@ -1,4 +1,4 @@
-// Exercise the live Sidecar UI with local fixtures only. No Codex, mic or desktop capture.
+// Exercise the live Main UI with local fixtures only. No Codex, mic or desktop capture.
 import assert from 'node:assert/strict'
 import {createServer} from 'node:http'
 import {mkdirSync,mkdtempSync} from 'node:fs'
@@ -121,7 +121,7 @@ try{
  await p.goto(studio.url)
  await q('#account.ready').waitFor({state:'attached'})
  await q('.lc-side[aria-pressed=true]').waitFor()
- // Live Sidecar waits for an agent preview instead of showing a sample game.
+ // Live Main waits for an agent preview instead of showing a sample game.
  await q('.sc-game[data-source=waiting] .sc-wait').waitFor({state:'visible'})
  assert.equal(await q('.sc-badge span').textContent(),'Waiting for agents')
  const useDemo=async()=>{await click('.sc-source');await click('.sc-sources [data-act=demo]');await q('.sc-game canvas').waitFor()}
@@ -219,7 +219,7 @@ try{
  await q('.sc-game').waitFor()
  assert.deepEqual(errors,[])
 
- console.log('Passed Sidecar layout, divider, floating controls, docking, local URL validation, sandbox, simulated window capture and Stack.')
+ console.log('Passed Main layout, divider, floating controls, docking, local URL validation, sandbox, simulated window capture and Stack.')
  // SIDECAR_SHOTS=<dir> also saves building, play and review screenshots there.
  await replayBuild({p,root,origins,studio,notify,errors,record:process.argv.includes('--record'),shots:process.env.SIDECAR_SHOTS})
 }finally{

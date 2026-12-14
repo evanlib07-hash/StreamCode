@@ -32,6 +32,12 @@ async function checkSidecar(p){
  await p.evaluate(()=>document.fonts.ready)
  await p.waitForFunction(frameSignature)
  await nextFrame()
+ assert.equal(await el('.lc-side').textContent(),'Main')
+ assert.equal(await el('.sc-layout').getAttribute('aria-label'),'Main')
+ const metrics=await el('.crew-stat b').allTextContents()
+ assert.equal(metrics[0],'6')
+ assert.match(metrics[1],/^[0-9,]+$/)
+ assert.match(metrics[2],/^≈\$[0-9]+\.[0-9]{2}$/)
  assert.equal(await value(),'576')
  assert.equal(await el('.lc-clock b').textContent(),'09:36')
  assert.equal(await el('.lc-speed').textContent(),'1×')
@@ -81,7 +87,7 @@ async function checkSidecar(p){
   await p.waitForFunction(frameSignature)
   const overflow=await p.evaluate(()=>[...document.querySelectorAll('#lc-controls,#lc-bar,.crew-cards,.replay-actions')]
    .filter(el=>el.scrollWidth>el.clientWidth+2||el.scrollHeight>el.clientHeight+2).map(el=>el.id||el.className))
-  assert.deepEqual(overflow,[],'Sidecar overflow at '+width)
+  assert.deepEqual(overflow,[],'Main overflow at '+width)
   assert(await el('.lc-split').isVisible())
   assert(await el('.replay-messages').isVisible())
   assert(await el('[data-a=boost]').isVisible())
@@ -147,5 +153,5 @@ try{
  }
  console.log(JSON.stringify(errors).slice(0,1200))
  assert.deepEqual(errors,[])
- console.log('Passed offline Sidecar and Stack. Checked game pixels, effects, chapters, floating preview, agent focus, failed build and recovery.')
+ console.log('Passed offline Main and Stack. Checked game pixels, effects, chapters, floating preview, agent focus, failed build and recovery.')
 }finally{await b.close()}

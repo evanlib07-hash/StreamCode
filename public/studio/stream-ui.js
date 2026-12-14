@@ -34,7 +34,7 @@ export function cast({header,stage,wrapper,preview=false,display=false,exit}){
  header.innerHTML=`<div class="lc-logo"><i></i><b>LARP<span>CODE</span></b><em>${preview?'Replay':'Workspace'}</em></div>
   <nav aria-label="Workspace layout">
    ${preview||display?'':'<button class="lc-close" title="Chat only">'+symbol('chat')+'Chat</button>'}
-   <button class="lc-side" title="Game and agents">${symbol('M2 4h20v16H2zM2 15h20M9 15v5m6-5v5')}Sidecar</button>
+   <button class="lc-side" title="Game and agents">${symbol('M2 4h20v16H2zM2 15h20M9 15v5m6-5v5')}Main</button>
    <button class="lc-split" title="Agent terminals">${symbol('split')}Stack</button>
    <button class="lc-focus" title="Agents only">${symbol('grid')}Agents only</button>
   </nav>

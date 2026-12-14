@@ -1,8 +1,8 @@
 # Larp Code
 
-**Sidecar** puts chat beside a live game preview. Follow each agent’s task, token usage and code changes in the cards below the game. Switch to **Stack** for a full grid of agent terminals.
+**Main** puts chat beside a live game preview. Follow each agent’s task, token usage and code changes in the cards below the game. Switch to **Stack** for a full grid of agent terminals.
 
-![Sidecar replay showing six agents building Harbor City](docs/sidecar.png)
+![Main replay showing six agents building Harbor City](docs/sidecar.png)
 
 ## Install and open
 
@@ -10,7 +10,7 @@ On Windows x64, download [Larp Code Setup.exe](<install/Larp Code Setup.exe?raw=
 
 To have a coding agent do the setup, give it access to this private repo and send this line.
 
-> Set up https://github.com/evanlib07-hash/larp-code on my computer and open Sidecar. Follow the repo’s setup instructions and leave any sign-in to me.
+> Set up https://github.com/evanlib07-hash/larp-code on my computer and open Main. Follow the repo’s setup instructions and leave any sign-in to me.
 
 An agent on Windows can clone the repository and run the following from its root in PowerShell. This verifies the installer against the packaged SHA-256 checksum, installs the desktop app and requests launch.
 
@@ -22,7 +22,7 @@ If Windows blocks unsigned applications, keep your security settings in place. U
 
 See [SETUP.md](SETUP.md) for the browser version on other systems, project setup, video prompts and troubleshooting.
 
-## Try Sidecar
+## Try Main
 
 - Watch the [Star Run build](docs/refinement/video-preview/star-run.mp4) to see three agents place live edits and ship preview clips. This branch's new features run from the source checkout. The bundled Windows installer is from the previous release.
 - In an agent preview, click the game to play and use **Watch demo** to return to automatic playback. Hover a version to watch its clip, click it for a larger view, or select **Play build** to watch the whole sequence.
@@ -34,7 +34,7 @@ See [SETUP.md](SETUP.md) for the browser version on other systems, project setup
 - Use the microphone or **Ctrl+Shift+M** to dictate up to a minute of editable text. On Windows, recognition runs on your PC.
 - The shield under the prompt offers **Read only**, **Default permissions**, **Approve for me** and **Full access**. Full access permits changes outside the project without prompting and requires explicit confirmation.
 - Watch each agent's latest code changes in its terminal. Stream them with **Show code diffs in terminals** only when sharing the code is appropriate.
-- Use OBS Window Capture for Sidecar with the game. For a separate Stack display, select **OBS** in a thread to copy its local Browser Source URL. Choose **Show agents and stats only** to omit prompt and reply text. Review agent labels and filenames before streaming.
+- Use OBS Window Capture for Main with the game. For a separate Stack display, select **OBS** in a thread to copy its local Browser Source URL. Choose **Show agents and stats only** to omit prompt and reply text. Review agent labels and filenames before streaming.
 - Use the video button next to the paperclip to record a screen, use the camera or attach a clip. Review the sampled frames and optional audio before sending or queuing a prompt.
 
 ## Build and test

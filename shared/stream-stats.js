@@ -4,9 +4,17 @@ const count=value=>Number.isSafeInteger(value)&&value>=0?value:0
 const seconds=t=>Number.isFinite(t)?Math.max(0,t):0
 const validColor=value=>/^#[0-9a-f]{6}$/i.test(value)
 
+// Illustrative USD per million input/output tokens for unpriced events.
+// Unknown models and simulations use the standard GPT-5.4 estimate.
+const rates=new Map([
+ ['gpt-5.4',[2.5,15]],['gpt-5.4-mini',[0.75,4.5]],
+ ['gpt-5.3-codex',[1.75,14]],['gpt-5.2',[1.75,14]],['gpt-5.5',[5,30]]
+])
+
 // Normalized feeds include both deltas and running counters. Prefer the counters to
 // handle retries without re-adding a delta. Raw fixtures may contain deltas alone.
 function updateTokens(agent,stats,e){
+ const {input,output}=stats
  for(const key of ['input','output']){
   const old=agent[key],absolute=e.agent?.[key],overall=e.total?.[key]
   if(Number.isSafeInteger(absolute))agent[key]=Math.max(old,absolute)
@@ -14,13 +22,22 @@ function updateTokens(agent,stats,e){
   else agent[key]+=count(e[key])
   stats[key]=Number.isSafeInteger(overall)?Math.max(stats[key],overall):stats[key]+agent[key]-old
  }
+ const [inRate,outRate]=rates.get(e.model)||rates.get('gpt-5.4')
+ if(e.total?.cost>0)stats.cost=Math.max(stats.cost,e.total.cost)
+ else if(stats.input!==input||stats.output!==output){
+  if(e.cost>0)stats.cost+=e.cost
+  else{
+   stats.estimated=true
+   stats.cost+=((stats.input-input)*inRate+(stats.output-output)*outRate)/1e6
+  }
+ }
  agent.total=agent.input+agent.output
  stats.total=stats.input+stats.output
  if(stats.total!==stats.history.at(-1))stats.history.push(stats.total)
 }
 
 export function streamStats(events=[],now,running=true){
- const stats={agents:[],input:0,output:0,total:0,active:0,finished:0,failed:0,spawned:0,
+ const stats={cost:0,estimated:false,agents:[],input:0,output:0,total:0,active:0,finished:0,failed:0,spawned:0,
   tools:0,edits:0,files:0,added:0,removed:0,elapsed:0,build:null,history:[0]}
  const limit=Number.isFinite(now)?seconds(now):Infinity
  const rows=new Map(),files=new Set(),colors=new Set()

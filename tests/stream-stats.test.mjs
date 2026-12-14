@@ -36,7 +36,8 @@ test('agent history retains completed workers, nesting, and independent usage ac
  assert.deepEqual(s.agents.map(a=>a.total),[222,57,110])
  assert.deepEqual(s.history,[0,142,199,309,389])
  assert.equal(s.agents[2].fill,.3)
- assert(!('cost' in s))
+ assert.equal(s.estimated,true)
+ assert(Math.abs(s.cost-(352*2.5+37*15)/1e6)<1e-10)
 })
 
 test('file counts distinguish duplicate basenames without exposing the source directories',()=>{
@@ -83,4 +84,14 @@ test('broader teams retain stable distinct colors and a single lead',()=>{
  assert.equal(s.active,60)
  assert.equal(new Set(s.agents.map(a=>a.color)).size,61)
  assert(s.agents.every(a=>/^#[0-9a-f]{6}$/i.test(a.color)))
+})
+
+test('usage prices follow the model, prefer reported dollars and ignore repeated counters',()=>{
+ const spawn={kind:'spawn',id:'lead'}
+ const usage={kind:'usage',id:'lead',model:'gpt-5.4-mini',total:{input:1000000,output:1000000,cost:0}}
+ assert.equal(streamStats([spawn,usage,usage]).cost,5.25)
+ usage.total.cost=1.23
+ const result=streamStats([spawn,usage,usage])
+ assert.equal(result.cost,1.23)
+ assert.equal(result.estimated,false)
 })
