@@ -17,7 +17,7 @@ The build creates a locally signed WebKit app for this Mac. To keep an older cop
 
 You can check the controls without sending a prompt.
 
-- **Dictation** requires microphone permission and the local model. Try the microphone, review the transcript and discard your draft.
+- **Dictation** requires microphone permission and the [local speech runtime and model](#dictate-a-prompt). Try the microphone, review the transcript and discard your draft.
 - **Attach files** opens the Mac file picker. Select a text file and an image, verify both appear as attachments and remove them.
 - **Pop out** opens the preview in a floating window. Close it or click **Dock here** to return. The separate window needs WebKit's BroadcastChannel support.
 - **Full screen** for the workspace uses **Control+Command+F**. The expand button over the preview uses WebKit's element full screen. Press **Escape** to leave it.
@@ -94,7 +94,7 @@ If [Node.js 22 or newer](https://nodejs.org/en/download) is installed you can al
 
 The launcher checks for the [Codex CLI](https://developers.openai.com/codex/cli/) on your PATH, in the Windows Codex app and in Larp Code’s private tools directory. If missing, it uses npm to install `@openai/codex` privately. The live app runs without any development dependencies.
 
-Project files stay in the folders you choose. Chat history and patches are stored locally in the Larp Code folder under your local app data directory. Submit tasks only for folders you trust. Select **Open diff** below a completed edit to review the patch.
+Project files stay in the folders you choose. Chat history and patches are stored locally in the Larp Code folder under your local app data directory. If the server restarts with a draft open, choose **Reconnect** to check the workspace and review your text and attachments. Nothing sends automatically. If the workspace or thread has changed, copy the draft before refreshing. Submit tasks only for folders you trust. Select **Open diff** below a completed edit to review the patch.
 
 The browser launcher prints the loopback address, normally [127.0.0.1:4174](http://127.0.0.1:4174/). If that port belongs to another app it selects an available one. The desktop and browser clients can share a running workspace. Closing the window leaves the local server running. The installer keeps projects and history separate from your program files. Uninstalling keeps your projects, conversations and Codex sign-in on this computer.
 
@@ -102,7 +102,7 @@ The browser launcher prints the loopback address, normally [127.0.0.1:4174](http
 
 Click the video icon beside the paperclip to record your screen or camera, or choose a clip up to 60 seconds long. You can also drag a video into chat. Review the preview and click **Attach clip**. Type a question if you like, then send or queue it. Click the attached thumbnail to review it again.
 
-The original video stays in the browser. Codex receives up to ten sampled frames with timestamps. Camera and screen recordings request microphone audio. When offered, shared tab or system sound is mixed with your voice. Audio-capable models receive the recording’s sound. Other models receive the local transcript with the frames. The app offers the speech download if needed. Review the frames and audio for private details before sending. Larp Code saves the clip name, length, frame count and audio indicator in your local chat. Codex manages its own thread history.
+The original video stays in the browser. Codex receives up to ten sampled frames with timestamps. Camera and screen recordings request microphone audio. When offered, shared tab or system sound is mixed with your voice. Audio-capable models receive the recording’s sound. Other models receive a local transcript with the frames. The app offers the speech download if needed. Correct the transcript in the review window, or type the missing words if speech detection fails. Click **Attach clip** after reviewing. If you switch to a text-only model, review the transcript before sending. Review the frames and audio for private details before sending. Larp Code saves the clip name, length, frame count and audio indicator in your local chat. Codex manages its own thread history.
 
 For recording, use a browser that supports the selected source, such as desktop Edge or Chrome. Allow camera, microphone or screen access only for the source you want to use. File selection also works without capture permissions.
 
