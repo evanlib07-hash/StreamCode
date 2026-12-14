@@ -7,6 +7,7 @@ import WebKit
 final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDelegate, NSWindowDelegate {
  var window: NSWindow!
  var web: WKWebView!
+ var studioPort: Int?
  var popups: [NSWindow] = []
  let config = WKWebViewConfiguration()
 
@@ -22,9 +23,10 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
   web.allowsBackForwardNavigationGestures = false
   if #available(macOS 13.3, *) { web.isInspectable = true }
   window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1440, height: 900),
-   styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+   styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
   window.title = "Larp Code"
-  window.titlebarAppearsTransparent = true
+  window.collectionBehavior = [.fullScreenPrimary]
+  window.isReleasedWhenClosed = false
   window.backgroundColor = NSColor(red: 0.055, green: 0.063, blue: 0.075, alpha: 1)
   window.appearance = NSAppearance(named: .darkAqua)
   window.contentView = web
@@ -49,7 +51,9 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
    do { try p.run(); p.waitUntilExit(); text = String(data: out.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? "" } catch {}
    let line = text.split(separator: "\n").last.map(String.init)?.trimmingCharacters(in: .whitespaces) ?? ""
    DispatchQueue.main.async {
-    if let url = URL(string: line), url.scheme == "http", ["127.0.0.1", "localhost"].contains(url.host ?? "") {
+    if let url = URL(string: line), url.scheme == "http", url.host == "127.0.0.1",
+       let port = url.port, (1024...65535).contains(port), url.user == nil, url.password == nil {
+     self.studioPort = port
      self.web.load(URLRequest(url: url))
     } else {
      let alert = NSAlert()
@@ -62,22 +66,34 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
   }
  }
 
- static func local(_ url: URL?) -> Bool {
-  guard let u = url else { return false }
-  return u.scheme == "about" || u.scheme == "blob" || u.scheme == "data" || ((u.scheme == "http") && ["127.0.0.1", "localhost", "[::1]", "::1"].contains(u.host ?? ""))
+ // The game runs on another loopback port. Only the Studio top frame may
+ // present a file picker, request recording permissions or open the player.
+ func isStudio(_ url: URL?) -> Bool {
+  guard let u = url, let port = studioPort else { return false }
+  return u.scheme == "http" && u.host == "127.0.0.1" && u.port == port && u.user == nil && u.password == nil
  }
 
- // Local pages stay in the app; anything else opens in the default browser.
+ func isWorkspace(_ view: WKWebView, _ frame: WKFrameInfo) -> Bool {
+  view === web && frame.isMainFrame && isStudio(view.url) && isStudio(frame.request.url)
+ }
+
  func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
-  if action.targetFrame?.isMainFrame == false || App.local(action.request.url) { return decisionHandler(.allow) }
-  if let url = action.request.url { NSWorkspace.shared.open(url) }
+  let url = action.request.url
+  if action.targetFrame?.isMainFrame == false || isStudio(url) || url?.absoluteString == "about:blank" {
+   return decisionHandler(.allow)
+  }
+  if isWorkspace(webView, action.sourceFrame), let url = url, ["https", "http"].contains(url.scheme ?? "") {
+   NSWorkspace.shared.open(url)
+  }
   decisionHandler(.cancel)
  }
 
  // window.open: the floating game preview opens as its own native window.
  func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-  guard App.local(action.request.url) else {
-   if let url = action.request.url { NSWorkspace.shared.open(url) }
+  guard isWorkspace(webView, action.sourceFrame), let url = action.request.url else { return nil }
+  guard isStudio(url), url.path == "/preview", UUID(uuidString: url.fragment ?? "") != nil else {
+   // Replay, screenshots, account and documentation links use a normal browser.
+   if ["https", "http"].contains(url.scheme ?? "") { NSWorkspace.shared.open(url) }
    return nil
   }
   let w = CGFloat(truncating: windowFeatures.width ?? 720), h = CGFloat(truncating: windowFeatures.height ?? 420)
@@ -89,6 +105,8 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
   win.appearance = NSAppearance(named: .darkAqua)
   win.contentView = child
   win.isReleasedWhenClosed = false
+  win.delegate = self
+  win.collectionBehavior = [.fullScreenAuxiliary]
   win.level = .floating
   win.center()
   win.makeKeyAndOrderFront(nil)
@@ -97,20 +115,37 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
  }
 
  func webViewDidClose(_ webView: WKWebView) {
-  if let win = popups.first(where: { $0.contentView === webView }) { win.close(); popups.removeAll { $0 === win } }
+  popups.first(where: { $0.contentView === webView })?.close()
  }
 
- // Dictation and window sharing ask the OS; the page is always our own loopback server.
- @available(macOS 12.0, *)
+ func windowWillClose(_ notification: Notification) {
+  guard let win = notification.object as? NSWindow else { return }
+  if win === window {
+   for popup in popups { popup.close() }
+  } else if let player = win.contentView as? WKWebView {
+   popups.removeAll { $0 === win }
+   // Closing with the red button can destroy the WebView before pagehide.
+   // Give the trusted player a chance to tell Sidecar to dock immediately.
+   if isStudio(player.url) {
+    player.evaluateJavaScript("window.dispatchEvent(new Event('pagehide'))") { [player] _, _ in
+     player.stopLoading()
+    }
+   }
+  }
+ }
+
  func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType, decisionHandler: @escaping (WKPermissionDecision) -> Void) {
-  decisionHandler(["127.0.0.1", "localhost"].contains(origin.host) ? .grant : .deny)
+  let trusted = isWorkspace(webView, frame) && origin.protocol == "http" && origin.host == "127.0.0.1" && origin.port == studioPort
+  decisionHandler(trusted ? .prompt : .deny)
  }
 
  func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping ([URL]?) -> Void) {
+  guard isWorkspace(webView, frame), let parent = webView.window else { return completionHandler(nil) }
   let panel = NSOpenPanel()
   panel.allowsMultipleSelection = parameters.allowsMultipleSelection
   panel.canChooseDirectories = parameters.allowsDirectories
-  panel.beginSheetModal(for: webView.window ?? window) { completionHandler($0 == .OK ? panel.urls : nil) }
+  panel.canChooseFiles = !parameters.allowsDirectories
+  panel.beginSheetModal(for: parent) { completionHandler($0 == .OK ? panel.urls : nil) }
  }
 
  func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {

@@ -4,11 +4,30 @@
 
 Open **Larp Code Setup.exe** on a Windows x64 computer with Microsoft Edge WebView2 Runtime. The wizard installs the app for your Windows account and adds a Start menu shortcut. Leave **Open Larp Code** checked. This preview build is unsigned. The first launch checks for Node.js and Codex and installs missing components in your local app data folder. Complete any ChatGPT sign-in yourself.
 
+## Build the native Mac app
+
+Use macOS 13 or later with Xcode Command Line Tools installed. Run `xcode-select --install` first if you need the tools. Quit any older Larp Code window after saving drafts, then run these commands from the repository root.
+
+```sh
+sh desktop/mac/build.sh
+open "$HOME/Applications/Larp Code.app"
+```
+
+The build creates a locally signed WebKit app for this Mac. To keep an older copy, pass a different output path such as `sh desktop/mac/build.sh "$HOME/Applications/Larp Code Preview.app"`. The app uses this checkout and runs `sh setup.sh --no-open` at launch. Keep the checkout in place and rebuild if you move it. If startup fails, see `~/Library/Logs/Larp Code.log`. For agent screenshots and video clips, install Chrome or Edge in `/Applications`.
+
+You can check the controls without sending a prompt.
+
+- **Dictation** depends on WebKit speech recognition and microphone permission. If in-app recognition is unavailable, click the prompt field and use the Dictation shortcut configured in **System Settings → Keyboard**. Discard any sample draft.
+- **Attach files** opens the Mac file picker. Select a text file and an image, verify both appear as attachments and remove them.
+- **Pop out** opens the preview in a floating window. Close it or click **Dock here** to return. The separate window needs WebKit's BroadcastChannel support.
+- **Full screen** for the workspace uses **Control+Command+F**. The expand button over the preview uses WebKit's element full screen. Press **Escape** to leave it.
+- **Share a game window** is hidden when WebKit lacks `getDisplayMedia`. For window sharing on those Macs, open the browser workspace in Chrome or Edge.
+
 ## Preview a game in Sidecar
 
 **Sidecar** opens with chat on the left, the game on the right and agent cards underneath it. Choose a project and send a prompt. Select a card to inspect the agent’s work, token count and latest reported code changes.
 
-Choose **Connect** over the game to replace the Harbor City demo with a local game running at an address like `http://localhost:5173`. Embedded games run in a sandbox. Some games need storage, JavaScript modules or permissions the sandbox blocks. In that case, choose **Share a game window** and select the running game in the system picker. This displays the picture without audio. The preview stays on your computer and is separate from video prompts. Use **Source** to stop sharing. Switching layouts or projects also stops capture.
+Choose **Connect** over the preview to load a local game running at an address like `http://127.0.0.1:5173`. Embedded games run in a sandbox. Some games need storage, JavaScript modules or permissions the sandbox blocks. If your browser supports window sharing, choose **Share a game window** and select the running game in the system picker. This displays the picture without audio. The preview stays on your computer and is separate from video prompts. Use **Source** to stop sharing. Switching layouts or projects also stops capture.
 
 Drag the preview badge to float the game inside the workspace. Move it by that badge and resize it from the lower-right corner. Double-click the badge to dock. The diagonal arrow opens a separate resizable window you can move to another monitor. Windows has an **Always on top** checkbox. Click **Dock here** in Sidecar or close the floating window to return. A game loaded by URL reloads when it changes windows.
 

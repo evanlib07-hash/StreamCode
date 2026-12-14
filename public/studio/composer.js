@@ -55,6 +55,8 @@ export function dictation({box,api,resize,lab}){
  const done=$('#useVoice'),discard=$('#discardVoice'),error=$('#voiceError')
  const local=navigator.platform.startsWith('Win')
  const speech=window.SpeechRecognition||window.webkitSpeechRecognition
+ const mac=navigator.platform.startsWith('Mac')
+ const macFallback='In-app dictation is unavailable. Use your macOS Dictation shortcut in the prompt field.'
  const lines=Array.from({length:30},()=>meter.appendChild(document.createElement('i')))
  let current
  function report(text){
@@ -131,7 +133,10 @@ export function dictation({box,api,resize,lab}){
  async function start(){
   if(current||mic.disabled)return
   if(lab)return report('Open the live workspace to dictate a prompt.')
-  if(!local&&!speech)return report('Voice recognition is unavailable. Use your device’s dictation shortcut in the prompt field.')
+  if(!local&&!speech){
+   box.focus()
+   return report(mac?macFallback:'Voice recognition is unavailable. Use your device’s dictation shortcut in the prompt field.')
+  }
   if(!local&&!window.confirm('Your browser may send speech to its recognition service. Continue with browser dictation?'))return
   const r=current={start:box.selectionStart,end:box.selectionEnd,original:box.value}
   report('');bar.hidden=false;box.readOnly=true;status.textContent='Starting mic…';elapsed.textContent='00:00'
@@ -144,7 +149,7 @@ export function dictation({box,api,resize,lab}){
     engine.lang=navigator.language;engine.continuous=true;engine.interimResults=true
     engine.onstart=()=>{if(current===r)live(r)}
     engine.onresult=e=>{r.text=Array.from(e.results,x=>x[0].transcript).join(' ')}
-    engine.onerror=e=>close(r,e.error==='not-allowed'?'Microphone permission denied.':'Could not recognize speech. Try again.')
+    engine.onerror=e=>close(r,e.error==='not-allowed'?'Microphone permission denied.':mac?macFallback:'Could not recognize speech. Try again.')
     engine.onend=()=>insert(r,r.text)
     engine.start();return
    }
@@ -171,7 +176,7 @@ export function dictation({box,api,resize,lab}){
  }
  const cancel=(focus=false)=>{if(current)close(current,'',focus)}
  mic.onclick=start;done.onclick=finish;discard.onclick=()=>cancel(true)
- mic.title='Dictate · Ctrl+Shift+M'+(local?' · On this PC':'')
+ mic.title=mac&&!speech?macFallback:'Dictate · Ctrl+Shift+M'+(local?' · On this PC':'')
  window.addEventListener('pagehide',()=>cancel())
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&current&&!current.finishing)cancel()})
  document.addEventListener('keydown',e=>{
