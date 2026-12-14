@@ -4,9 +4,14 @@ const count=value=>Number.isSafeInteger(value)&&value>=0?value:0
 const seconds=t=>Number.isFinite(t)?Math.max(0,t):0
 const validColor=value=>/^#[0-9a-f]{6}$/i.test(value)
 
-// Illustrative USD per million input/output tokens for unpriced events.
+// Standard short-context USD per million input/output tokens (2026-12-14).
+// https://developers.openai.com/api/docs/pricing.md
+// Estimated only. The stream does not distinguish cache hits or service tiers.
 // Unknown models and simulations use the standard GPT-5.4 estimate.
 const rates=new Map([
+ ['gpt-6.3-astra',[8,40]],['gpt-6.2-astra',[8,40]],['gpt-6-astra',[10,50]],
+ ['gpt-6.2-sol',[2,10]],['gpt-6.1-sol',[2,10]],['gpt-6-sol',[2,10]],
+ ['gpt-6.1-terra',[1,5]],['gpt-6-luna',[.1,.5]],
  ['gpt-5.4',[2.5,15]],['gpt-5.4-mini',[0.75,4.5]],
  ['gpt-5.3-codex',[1.75,14]],['gpt-5.2',[1.75,14]],['gpt-5.5',[5,30]]
 ])
