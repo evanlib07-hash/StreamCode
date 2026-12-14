@@ -111,11 +111,11 @@ export function popout({source,clock,video,onOpen,onClose,onError}){
   post({kind:'close'});channel?.close();channel=null
   if(ready){ready=false;onClose()}
  }
- function share(){
+ function share(fallback=false){
   if(!ready)return
   const token=++serial
   const spec=source()
-  post({kind:'source',source:spec.kind==='capture'?{kind:'bitmap'}:spec})
+  post({kind:'source',source:spec.kind==='capture'?{kind:'bitmap'}:spec,fallback})
   sync()
   if(spec.kind==='capture'){
    const capture=async()=>{

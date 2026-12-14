@@ -5,11 +5,12 @@ export function localURL(value){
  if(!raw.includes('://'))raw='http://'+raw
  const u=new URL(raw)
  if(u.protocol!=='http:'||!['localhost','127.0.0.1'].includes(u.hostname)||u.username||u.password||!u.port||u.port===location.port||Number(u.port)<1024)
-  throw Error('Enter a local game server on a different port, for example http://localhost:5173.')
+  throw Error('Enter a local game server on a different port, for example http://127.0.0.1:5173.')
+ u.hostname='127.0.0.1'
  return u.href
 }
 
-export function gamePlayer(holder){
+export function gamePlayer(holder,onLive=()=>{}){
  const canvas=document.createElement('canvas')
  canvas.setAttribute('aria-label','Harbor City sample game')
  const video=document.createElement('video')
@@ -21,6 +22,45 @@ export function gamePlayer(holder){
  frame.setAttribute('allow','gamepad')
  frame.title='Local game preview';frame.referrerPolicy='no-referrer'
  holder.append(canvas,video,frame)
+ // A loopback project is still a different, untrusted origin. Only talk to
+ // the current frame, and forget its reported files whenever it navigates.
+ let origin='',demo=false,connected=false,live=false
+ const files=new Set()
+ function post(larp){
+  if(origin)frame.contentWindow?.postMessage({larp,demo},origin)
+ }
+ function disconnect(){files.clear();connected=live=false}
+ frame.addEventListener('load',()=>{
+  if(!origin)return
+  disconnect()
+  onLive({larp:'load'})
+  post('hello')
+ })
+ window.addEventListener('message',event=>{
+  const data=event.data
+  if(!origin||event.origin!==origin||event.source!==frame.contentWindow||!data)return
+  switch(data.larp){
+   case 'ready':
+    if(typeof data.demo!=='boolean'||typeof data.connected!=='boolean'||!Array.isArray(data.files))return
+    live=true;connected=data.connected;demo=data.demo
+    files.clear()
+    for(const path of data.files.slice(0,4096))if(typeof path==='string'&&path.length<=2048)files.add(path)
+    break
+   case 'mode':
+    if(typeof data.demo!=='boolean')return
+    demo=data.demo
+    break
+   case 'rect':
+    if(typeof data.id!=='string'||![data.width,data.height,data.rect?.x,data.rect?.y,data.rect?.w,data.rect?.h].every(Number.isFinite)
+      ||Math.min(data.width,data.height,data.rect.w,data.rect.h)<=0)return
+    break
+   case 'errors':
+    if(!Array.isArray(data.errors))return
+    break
+   default:return
+  }
+  onLive(data)
+ })
  const reduced=matchMedia('(prefers-reduced-motion:reduce)')
  let source='',clock={time:576,playing:!reduced.matches,rate:1},since=performance.now(),raf=0,last=-1,ready=false,visible=false
  const ctx=canvas.getContext('2d',{alpha:false})
@@ -50,10 +90,18 @@ export function gamePlayer(holder){
  Promise.all([raceReady,document.fonts.load('800 87px Race')]).then(()=>{ready=true;invalidate()})
  function show(spec,stream){
   source=spec.kind
+  origin='';disconnect()
+  demo=false
   canvas.hidden=source!=='demo'&&source!=='bitmap'
   video.hidden=source!=='capture'
   frame.hidden=source!=='url'
-  if(source==='url')frame.src=localURL(spec.url)
+  if(source==='url'){
+   const url=new URL(localURL(spec.url))
+   demo=spec.demo??(!!spec.agent||url.searchParams.get('demo')==='1')
+   if(demo)url.searchParams.set('demo','1')
+   origin=url.origin
+   frame.src=url.href
+  }
   else frame.removeAttribute('src')
   if(source==='capture'){video.srcObject=stream;video.play().catch(()=>{})}
   else video.srcObject=null
@@ -67,7 +115,10 @@ export function gamePlayer(holder){
   }
   b.close()
  }
- return {show,sync,bitmap,video}
+ return {show,sync,bitmap,video,files,
+  get connected(){return connected},get live(){return live},get demo(){return demo},
+  watch(){demo=true;post('demo')}
+ }
 }
 
 // Only this trusted, same-origin shell is opened by the native floating window.
@@ -75,13 +126,20 @@ export function gamePlayer(holder){
 if(location.pathname==='/preview'){
  const root=document.querySelector('#preview')
  const channel=new BroadcastChannel('larp-game-'+location.hash.slice(1))
- const player=gamePlayer(root),notice=document.querySelector('#waiting')
+ const watch=document.createElement('button')
+ watch.className='sc-watch-demo';watch.textContent='Watch demo';watch.hidden=true
+ document.body.append(watch)
+ const player=gamePlayer(root,()=>{watch.hidden=!player.live||player.demo}),notice=document.querySelector('#waiting')
+ watch.onclick=()=>player.watch()
  let last=Date.now()
  channel.onmessage=({data:d})=>{
   last=Date.now()
   if(d.kind==='close'){player.show({kind:'idle'});channel.close();window.close();return}
   if(d.kind==='source'){
-   player.show(d.source);notice.hidden=true
+   if(d.fallback&&player.connected)return
+   player.show(d.fallback?{...d.source,demo:player.demo}:d.source);watch.hidden=true
+   notice.hidden=!['starting','waiting'].includes(d.source.kind)
+   notice.textContent=d.source.kind==='starting'?'Starting preview…':'Waiting for agents'
    document.title=d.source.kind==='demo'?'Harbor City · Demo':'Game preview · Larp Code'
   }
   if(d.kind==='clock')player.sync(d.clock)

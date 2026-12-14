@@ -108,9 +108,9 @@ export function cast({header,stage,wrapper,preview=false,display=false,exit}){
   const agent=stats.agents.find(a=>a.id===picked)
   $('.lc-lead').setAttribute('aria-pressed',String(!!agent&&agent===stats.agents[0]))
   if(!agent)picked=null
-  if(game&&stage.classList.contains('sc-active')&&!stage.classList.contains('sc-away')){
+  if(game&&stage.classList.contains('sc-active')){
    game.update(stats,picked,events,snippets,agentPreview,session)
-   return
+   if(!stage.classList.contains('sc-away'))return
   }
   if(!stats.agents.length){
    if(!view.querySelector('.lc-wait')){
