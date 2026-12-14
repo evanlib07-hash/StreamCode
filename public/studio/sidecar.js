@@ -27,15 +27,16 @@ export function sidecar(stage,choose,preview,redraw){
   <div class="sc-crew"></div>`
  stage.append(layout)
  const $=name=>layout.querySelector('.sc-'+name)
+ layout.dataset.source='demo'
  const game=$('game'),media=$('media'),badge=$('badge'),sub=badge.querySelector('span')
  const btn=name=>game.querySelector('.sc-'+name)
  const mini=btn('mini'),pop=btn('pop'),max=btn('max'),sourceButton=btn('source')
  const note=btn('message'),surface=gamePlayer(media)
  const agents=crew($('crew'),choose)
- let spec={kind:'demo'},stream,scope,noticeTimer,clock={time:576,rate:1,playing:!matchMedia('(prefers-reduced-motion:reduce)').matches,stage:4},since=performance.now()
+ let spec={kind:'demo'},stream,scope,noticeTimer,agentPreview=null,agentSession=null,manualSource=false,reloadTimer,handledReload=-1,clock={time:576,rate:1,playing:!matchMedia('(prefers-reduced-motion:reduce)').matches,stage:4},since=performance.now()
  const say=text=>{clearTimeout(noticeTimer);note.hidden=false;note.textContent=text;noticeTimer=setTimeout(()=>note.hidden=true,4500)}
  function updateBadge(){
-  badge.querySelector('b').textContent=spec.kind==='demo'?(preview?'Preview':'Demo'):'Live'
+  badge.querySelector('b').textContent=spec.agent?'Agent preview':spec.kind==='demo'?(preview?'Preview':'Demo'):'Live'
   sub.textContent=spec.kind==='demo'?(preview?'Build 0'+(1+[140,278,415,554].filter(n=>clock.time>=n).length):'Harbor City'):spec.kind==='capture'?'Window':new URL(spec.url).host
   if(sourceButton)sourceButton.querySelector('span').textContent=spec.kind==='demo'?'Connect':'Source'
  }
@@ -87,6 +88,8 @@ export function sidecar(stage,choose,preview,redraw){
  function show(next,capture){
   endCapture()
   spec=next;stream=capture
+  layout.dataset.source=spec.kind
+  if(spec.kind==='url'&&spec.agent)layout.dataset.agentPreview='true';else delete layout.dataset.agentPreview
   if(stream){
    const live=stream
    stream.getVideoTracks()[0].onended=()=>{if(stream===live){show({kind:'demo'});say('Window sharing stopped.')}}
@@ -98,6 +101,7 @@ export function sidecar(stage,choose,preview,redraw){
   const dialog=document.createElement('dialog')
   dialog.className='sc-sources';dialog.setAttribute('aria-label','Game source')
   dialog.innerHTML=`<form><header><strong>Game preview</strong><button type="button" data-act="close" aria-label="Close">×</button></header>
+   <button type="button" data-act="agent" hidden>Use agent preview</button>
    <label>Local game URL<input type="text" placeholder="http://localhost:5173" aria-label="Local game URL" autocomplete="off" spellcheck="false"></label>
    <div><button class="sc-link" type="submit">Load preview</button><button type="button" data-act="refresh">Reload</button></div>
    <p>Use a running local server. Some games block embedded views or module loading. If the preview is blank, share the game window.</p>
@@ -113,15 +117,17 @@ export function sidecar(stage,choose,preview,redraw){
    action('refresh').hidden=spec.kind!=='url'
    action('demo').textContent=stream?'Stop sharing and return to demo':'Show Harbor City demo'
    action('demo').hidden=spec.kind==='demo'
+   action('agent').hidden=!agentPreview
    dialog.showModal();input.focus()
   }
   dialog.querySelector('form').onsubmit=e=>{
    e.preventDefault()
-   try{const url=localURL(input.value);show({kind:'url',url});dialog.close()}
+   try{const url=localURL(input.value);manualSource=true;show({kind:'url',url});dialog.close()}
    catch{showError('Use http://localhost or http://127.0.0.1 with your game’s port, such as 5173.')}
   }
   action('close').onclick=()=>dialog.close()
-  action('demo').onclick=()=>{show({kind:'demo'});dialog.close()}
+  action('demo').onclick=()=>{manualSource=true;show({kind:'demo'});dialog.close()}
+  action('agent').onclick=()=>{if(agentPreview){manualSource=false;show({kind:'url',url:agentPreview.url,agent:true});dialog.close()}}
   action('refresh').onclick=()=>{show(spec);dialog.close()}
   action('window').onclick=async()=>{
    if(!navigator.mediaDevices?.getDisplayMedia)return showError('Window sharing is unavailable in this browser.')
@@ -135,10 +141,25 @@ export function sidecar(stage,choose,preview,redraw){
    finally{action('window').disabled=false}
   }
  }
+ function setAgentPreview(value,sessionId){
+  if(sessionId!==agentSession){agentSession=sessionId;manualSource=false;handledReload=-1}
+  const changed=agentPreview?.url!==value?.url
+  agentPreview=value?.url?value:null
+  if(changed&&!manualSource&&agentPreview)show({kind:'url',url:agentPreview.url,agent:true})
+ }
  window.addEventListener('pagehide',endCapture)
  show(spec)
  return {
-  update(stats,picked,events,snippets){agents(stats,picked,events,snippets)},
+  update(stats,picked,events,snippets,previewData,previewSessionId){
+   setAgentPreview(previewData,previewSessionId)
+   agents(stats,picked,events,snippets)
+   const latest=events.at(-1), latestIndex=events.length-1
+   if(latestIndex!==handledReload&&(latest?.kind==='reload'||latest?.kind==='file')&&spec.kind==='url'){
+    handledReload=latestIndex
+    clearTimeout(reloadTimer)
+    reloadTimer=setTimeout(()=>surface.show({kind:'url',url:spec.url}),800)
+   }
+  },
   race(next){clock=next;since=performance.now();surface.sync(clock);popup.sync();updateBadge()},
   dock(){float(false);popup.stop()},
   leave(){

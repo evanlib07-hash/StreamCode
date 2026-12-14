@@ -29,11 +29,12 @@ function terminal(el){
  <span class="crew-task">${icon('active')}<span></span></span>
  <span class="crew-numbers"></span>
  <span class="crew-context"><i></i><span></span></span>`
+ const shot=document.createElement('img');shot.className='crew-shot';shot.alt='';shot.hidden=true;el.append(shot)
  const $=s=>el.querySelector(s)
  const face=$('.crew-bot path'),role=$('b'),name=$('.crew-person span'),total=$('small')
  const mark=$('.crew-task path'),task=$('.crew-task span'),numbers=$('.crew-numbers')
  const context=$('.crew-context'),meter=$('i'),percent=$('.crew-context span')
- return {el,paint(a,i){
+ return {el,paint(a,i,latest){
   const primary=a.role==='Worker'?a.name:a.role
   const status=state(a)
   const text=a.task?(a.status==='active'?'':status+' · ')+a.task:status
@@ -52,6 +53,8 @@ function terminal(el){
    meter.style.setProperty('--fill',value)
    put(percent,value+' ctx')
   }
+  shot.hidden=!latest
+  if(latest)shot.src='/preview-shots/'+latest.file
   el.title=[a.name,a.role,status,a.task,a.total.toLocaleString()+' tokens',numbers.textContent].filter(Boolean).join(' · ')
   if(el.tagName==='BUTTON')el.setAttribute('aria-label','Inspect '+el.title)
  }}
@@ -129,6 +132,8 @@ export function crew(root,choose){
  const summary=terminal($('.crew-summary')),cards=new Map()
  let selected=null,lastLog
  list.onclick=e=>{
+  const shot=e.target.closest('.crew-shot')
+  if(shot){e.preventDefault();e.stopPropagation();window.open(shot.src,'_blank','noopener');return}
   const button=e.target.closest('[data-crew-id]')
   if(button)choose(button.dataset.crewId)
  }
@@ -165,7 +170,7 @@ export function crew(root,choose){
    }
    const card=cards.get(a.id)
    if(list.children[i]!==card.el)list.insertBefore(card.el,list.children[i]||null)
-   card.paint(a,i)
+   card.paint(a,i,events.findLast(e=>e.kind==='shot'&&e.id===a.id))
   }
   empty.hidden=agents.length>0
   list.hidden=!!focus||!agents.length

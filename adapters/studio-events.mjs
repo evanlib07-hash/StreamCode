@@ -44,7 +44,7 @@ function changes({path,kind,diff=''}){
 
 // One adapter per conversation. The caller routes only its own thread tree.
 // Resetting a turn never resets cumulative counters for the same Codex thread.
-export function studioEvents({emit,leadId='lead',clock,rootId,restore=[]}){
+export function studioEvents({emit,leadId='lead',clock,rootId,restore=[],onPreview}){
  const meter=makeMeter(),people=new Map(),active=new Set(),totals=new Map(),fills=new Map()
  const started=new Set(),completed=new Set(),delegated=new Set()
  const post=(id,kind,fields={})=>emit(meter({t:clock(),id,kind,...fields}))
@@ -131,12 +131,23 @@ export function studioEvents({emit,leadId='lead',clock,rootId,restore=[]}){
     const list=item.changes||[]
     tool('edit','Edit '+(list.length===1?file(list[0].path):'files'))
     if(done&&item.status==='completed')for(const change of list)post(id,'file',changes(change))
+   if(done&&item.status==='completed'&&list.length)post(id,'reload')
     break
    }
    case 'webSearch':tool('read','Search web');break
    case 'imageView':tool('read','View image');break
    case 'imageGeneration':tool('edit','Generate image');break
-   case 'dynamicToolCall':case 'mcpToolCall':tool(item.readOnlyHint?'read':'bash','Use connected tool');break
+   case 'dynamicToolCall':case 'mcpToolCall':
+    tool(item.readOnlyHint?'read':'bash','Use connected tool')
+    if(done&&item.status==='completed'&&item.server==='larp_preview'){
+     const result=item.result?.structuredContent
+     onPreview?.({id,item,result})
+     if(item.tool==='preview_screenshot'&&typeof result?.file==='string'){
+      const leaf=result.file.split(/[\\/]/).at(-1)
+      if(/^\d+-[0-9a-f]{6}\.png$/.test(leaf))post(id,'shot',{file:leaf})
+     }else if(item.tool==='preview_reload')post(id,'reload')
+    }
+    break
    case 'collabAgentToolCall':
     if(done&&item.status==='completed')collab(id,item)
     break
