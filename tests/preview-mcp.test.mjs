@@ -1,0 +1,128 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {spawn} from 'node:child_process'
+import {once} from 'node:events'
+import {mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {basename,dirname,join} from 'node:path'
+import {createInterface} from 'node:readline'
+import {fileURLToPath,pathToFileURL} from 'node:url'
+import {browserPath} from '../adapters/preview.mjs'
+import {studioEvents} from '../adapters/studio-events.mjs'
+
+const executablePath=browserPath()
+const entry=fileURLToPath(new URL('../adapters/preview-mcp.mjs',import.meta.url))
+
+// Use the actual newline-delimited MCP boundary, including shutdown on EOF.
+function fixture(t){
+ const root=mkdtempSync(join(tmpdir(),'larp-mcp-')),dir=join(root,'game','orbit')
+ mkdirSync(dir,{recursive:true})
+ const child=spawn(process.execPath,[entry],{windowsHide:true,timeout:40000,
+  env:{...process.env,LOCALAPPDATA:root,LARP_PREVIEW_BROWSER:executablePath||''}})
+ const closed=once(child,'close')
+ t.after(async()=>{
+  if(!child.stdin.writableEnded)child.stdin.end()
+  await closed
+  rmSync(root,{recursive:true,force:true,maxRetries:3})
+ })
+ const lines=createInterface({input:child.stdout})[Symbol.asyncIterator]()
+ let seq=0,stderr=''
+ child.stderr.setEncoding('utf8').on('data',s=>stderr+=s)
+ async function rpc(method,params={}){
+  const id=++seq
+  child.stdin.write(JSON.stringify({jsonrpc:'2.0',id,method,params})+'\n')
+  const line=await lines.next()
+  assert(!line.done,stderr||'Unexpected end of MCP output')
+  const reply=JSON.parse(line.value)
+  assert.equal(reply.id,id)
+  assert.equal(reply.error,undefined)
+  return reply.result
+ }
+ const events=[]
+ const tracker=studioEvents({rootId:'main',clock:()=>events.length,emit:e=>events.push(e)})
+ async function call(tool,args){
+  const result=await rpc('tools/call',{name:tool,arguments:args})
+  tracker.accept('item/completed',{threadId:'main',item:{type:'mcpToolCall',server:'larp_preview',
+   id:String(seq),tool,status:'completed',result}})
+  return result
+ }
+ async function end(){
+  child.stdin.end()
+  assert.deepEqual(await closed,[0,null],stderr)
+ }
+ return {root,dir,rpc,call,events,end}
+}
+
+test('MCP advertises the preview loop, validates targets and switches folders',async t=>{
+ const {dir,rpc,call,events,end}=fixture(t)
+ assert.equal((await rpc('initialize')).serverInfo.name,'larp_preview')
+ const {tools}=await rpc('tools/list')
+ const schemas=Object.fromEntries(tools.map(tool=>[tool.name,tool.inputSchema]))
+ for(const tool of ['start','focus','ship','screenshot','reload','errors'])assert(schemas['preview_'+tool])
+ assert.deepEqual(schemas.preview_ship.required,['note'])
+ assert(schemas.preview_ship.properties.focus.properties.selector)
+ assert.deepEqual(schemas.preview_focus.properties.rect.required,['x','y','w','h'])
+ assert((await call('preview_ship',{note:'No project yet'})).isError)
+ const rect={x:0,y:1,w:80,h:40}
+ for(const args of [{},{selector:' '},{selector:'#hud',rect},{rect:{...rect,w:0}},{rect,note:'\n'}]){
+  assert((await call('preview_focus',{note:'Target',...args})).isError)
+ }
+ assert((await call('preview_ship',{note:'Edit',focus:{}})).isError)
+ const outer=await call('preview_start',{dir:dirname(dir)})
+ writeFileSync(join(dir,'index.html'),'<title>Nested game</title>')
+ const {structuredContent:preview,content}=await call('preview_start',{dir})
+ assert.match(preview.url,/^http:\/\/127\.0\.0\.1:\d+\/$/)
+ assert.notEqual(preview.url,outer.structuredContent.url)
+ assert.match(await (await fetch(preview.url)).text(),/Nested game/)
+ assert.match(preview.stopKey,/^[a-f0-9]{32}$/)
+ assert(!JSON.stringify(content).includes(preview.stopKey))
+ assert.deepEqual(events.filter(e=>e.kind==='preview').map(e=>e.folder),['game/','orbit/'])
+ await call('preview_focus',{rect,note:'  Update\n\0score '})
+ const focus=events.filter(e=>e.kind==='focus')
+ assert.equal(focus.length,1)
+ assert.equal(focus[0].note,'Update score')
+ assert.deepEqual(focus[0].rect,rect)
+ assert.equal((await call('preview_reload',{})).structuredContent.url,preview.url)
+ await end()
+})
+
+test('MCP ship delivers one version with an image, a decodable demo clip and errors',{skip:!executablePath&&'no Chrome or Edge'},async t=>{
+ const {root,dir,call,events,end}=fixture(t)
+ writeFileSync(join(dir,'index.html'),'<p id="hud">Star</p><script>window.larpDemo=()=>{'+
+  'document.querySelector("#hud").animate({transform:["translateX(0)","translateX(50vw)"]},{duration:900,iterations:Infinity});'+
+  'console.error("demo check")}</script>')
+ const {structuredContent:{url,stopKey}}=await call('preview_start',{dir})
+ const focus={selector:'#hud'}
+ await call('preview_focus',{...focus,note:'Move star'})
+ const result=await call('preview_ship',{note:' Star\tmoves ',focus})
+ assert(!result.isError,result.content[0].text)
+ const {file,clip,errors}=result.structuredContent
+ assert.equal(dirname(file),join(root,'Larp Code','previews'))
+ assert.equal(clip,file.replace(/\.png$/,'.webm'))
+ const image=result.content.find(c=>c.type==='image')
+ assert.equal(image.mimeType,'image/png')
+ assert.equal(readFileSync(file,'base64'),image.data)
+ assert(errors.some(e=>e.message==='demo check'))
+ const versions=events.filter(e=>e.kind==='ship'||e.kind==='shot')
+ assert.equal(versions.length,1)
+ const [v]=versions
+ assert.equal(v.kind,'ship')
+ assert.equal(v.url,url)
+ assert.equal(v.note,'Star moves')
+ assert.deepEqual(v.focus,focus)
+ assert.equal(v.file,basename(file))
+ assert.equal(v.clip,basename(clip))
+ assert(v.errors.some(e=>e.message==='demo check'))
+ assert(!JSON.stringify(events).includes(stopKey))
+ await end()
+ const {chromium}=await import('playwright-core')
+ const browser=await chromium.launch({executablePath,headless:true})
+ try{
+  const page=await browser.newPage()
+  await page.goto(pathToFileURL(clip).href)
+  await page.waitForFunction(()=>{
+   const video=document.querySelector('video')
+   return video?.videoWidth>0&&video.readyState>=2
+  },null,{timeout:8000})
+ }finally{await browser.close()}
+})

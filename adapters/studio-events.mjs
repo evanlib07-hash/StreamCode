@@ -1,11 +1,17 @@
 import {createHash} from 'node:crypto'
+import {basename,isAbsolute,relative,resolve,sep} from 'node:path'
 import {makeMeter,redact} from '../shared/safe.js'
+import {focusTarget,previewText} from './preview-shapes.mjs'
 
 const colors=['#e8eeed','#57c7ff','#5af78e','#ffd166','#ff9f43','#ff6ac1','#ff686a','#c79cff']
 const workerId=thread=>'agent-'+createHash('sha256').update(thread).digest('hex').slice(0,12)
 const file=path=>redact(String(path||'').split(/[\\/]/).at(-1)).replace(/[\x00-\x1f]/g,'').slice(0,64)
 const label=(value,fallback)=>typeof value==='string'&&/^[\p{L}\p{N}_. -]{1,32}$/u.test(value)&&redact(value)===value?value:fallback
 const count=n=>Number.isSafeInteger(n)&&n>0?n:0
+const previewTasks=new Map([
+ ['preview_start','Start preview'],['preview_focus','Focus preview'],['preview_ship','Record demo'],
+ ['preview_errors','Check preview errors'],['preview_screenshot','Inspect preview'],['preview_reload','Reload preview']
+])
 
 // Inspect commands locally for categories only. Arguments, output, diffs, and
 // prompts must never be copied to the broadcast event feed.
@@ -26,7 +32,7 @@ function command(item){
  return {tool:'bash',task:'Run command'}
 }
 
-function changes({path,kind,diff=''}){
+function changes({path,kind,diff=''},cwd,previewRoot){
  const lines=diff.split('\n')
  if(!lines.at(-1))lines.pop()
  let added=0,removed=0
@@ -39,12 +45,38 @@ function changes({path,kind,diff=''}){
  // Keep same-named files in different folders distinct without broadcasting paths.
  const target=kind?.move_path||path
  const fileId=target?createHash('sha256').update(String(target).replaceAll('\\','/')).digest('hex').slice(0,16):undefined
- return {path:file(target)||'file',fileId,added,removed}
+ let previewPath=null
+ if(previewRoot&&typeof target==='string'&&target){
+  const local=relative(previewRoot,resolve(cwd,target))
+  const parts=local.split(sep)
+  if(local&&!isAbsolute(local)&&!parts.some(p=>/^(?:\.\.|\.larp|\.git|\.gitignore|\.env(?:\..*)?|node_modules)$/i.test(p)))previewPath=parts.join('/')
+ }
+ return {path:file(target)||'file',fileId,added,removed,previewPath}
+}
+
+function previewURL(value){
+ try{
+  const u=new URL(value)
+  if(u.protocol==='http:'&&['127.0.0.1','localhost'].includes(u.hostname)&&!u.username&&!u.password&&Number(u.port)>=1024)
+   return 'http://127.0.0.1:'+u.port+'/'
+ }catch{}
+}
+
+function previewErrors(errors){
+ if(!Array.isArray(errors))return []
+ return errors.slice(0,50).flatMap(error=>{
+  const message=previewText(typeof error==='string'?error:error?.message,500)
+  if(!message)return []
+  const source=file(typeof error.source==='string'?error.source.split(/[?#]/)[0]:'')
+  return [{message,...(source&&{source}),...(count(error.line)&&{line:error.line})}]
+ })
 }
 
 // One adapter per conversation. The caller routes only its own thread tree.
 // Resetting a turn never resets cumulative counters for the same Codex thread.
-export function studioEvents({emit,leadId='lead',clock,rootId,restore=[],onPreview}){
+export function studioEvents({emit,leadId='lead',clock,rootId,restore=[],onPreview,cwd=process.cwd()}){
+ let previewRoot,primaryURL
+ const previewURLs=new Set()
  const meter=makeMeter(),people=new Map(),active=new Set(),totals=new Map(),fills=new Map()
  const started=new Set(),completed=new Set(),delegated=new Set()
  const post=(id,kind,fields={})=>emit(meter({t:clock(),id,kind,...fields}))
@@ -110,6 +142,37 @@ export function studioEvents({emit,leadId='lead',clock,rootId,restore=[],onPrevi
    else if(status==='completed'||status==='shutdown'||item.tool==='closeAgent')stop(target)
   }
  }
+ function preview(id,item){
+  const result=item.result?.structuredContent
+  if(!result||item.result.isError)return
+  const url=previewURL(result.url)
+  if(item.tool==='preview_start'){
+   if(!url||result.dir!==undefined&&(typeof result.dir!=='string'||!isAbsolute(result.dir)))return
+   const root=resolve(result.dir||cwd)
+   // Workers can each have their own MCP process (and port) for the same
+   // directory. Keep a single playback surface until the directory changes.
+   const shared=!!(result.dir&&primaryURL&&relative(previewRoot,root)==='')
+   if(!shared){previewURLs.clear();primaryURL=url}
+   previewURLs.add(url)
+   previewRoot=root
+   const folder=previewText(basename(previewRoot))+'/'
+   onPreview?.({id,item,result:{...result,url},folder,primaryURL})
+   if(!shared)post(id,'preview',{url,folder})
+  }else if(item.tool==='preview_focus'){
+   const target=focusTarget(result),note=previewText(result.note)
+   if(target&&note)post(id,'focus',{...target,note})
+  }else if(item.tool==='preview_screenshot'||item.tool==='preview_ship'){
+   if(typeof result.file!=='string')return
+   const leaf=result.file.split(/[\\/]/).at(-1),note=previewText(result.note)
+   if(!/^\d+-[0-9a-f]{6}\.png$/.test(leaf))return
+   if(item.tool==='preview_screenshot')return post(id,'shot',{file:leaf,note})
+   const clip=typeof result.clip==='string'&&result.clip.split(/[\\/]/).at(-1)
+   if(!note||clip!==leaf.replace(/\.png$/,'.webm')||(result.url&&!url))return
+   const focus=focusTarget(result.focus)
+   post(id,'ship',{file:leaf,clip,note,errors:previewErrors(result.errors),url:previewURLs.has(url)?primaryURL:url,...(focus&&{focus})})
+  }else if(item.tool==='preview_errors')post(id,'errors',{errors:previewErrors(result.errors),url:previewURLs.has(url)?primaryURL:url})
+  else if(item.tool==='preview_reload')post(id,'reload')
+ }
  function itemUpdate(id,item,done){
   const key=id+':'+item.id
   if(completed.has(key))return
@@ -130,23 +193,15 @@ export function studioEvents({emit,leadId='lead',clock,rootId,restore=[],onPrevi
    case 'fileChange':{
     const list=item.changes||[]
     tool('edit','Edit '+(list.length===1?file(list[0].path):'files'))
-    if(done&&item.status==='completed')for(const change of list)post(id,'file',changes(change))
-   if(done&&item.status==='completed'&&list.length)post(id,'reload')
+    if(done&&item.status==='completed')for(const change of list)post(id,'file',changes(change,cwd,previewRoot))
     break
    }
    case 'webSearch':tool('read','Search web');break
    case 'imageView':tool('read','View image');break
    case 'imageGeneration':tool('edit','Generate image');break
    case 'dynamicToolCall':case 'mcpToolCall':
-    tool(item.readOnlyHint?'read':'bash','Use connected tool')
-    if(done&&item.status==='completed'&&item.server==='larp_preview'){
-     const result=item.result?.structuredContent
-     onPreview?.({id,item,result})
-     if(item.tool==='preview_screenshot'&&typeof result?.file==='string'){
-      const leaf=result.file.split(/[\\/]/).at(-1)
-      if(/^\d+-[0-9a-f]{6}\.png$/.test(leaf))post(id,'shot',{file:leaf,note:typeof result.note==='string'?result.note.replace(/[\u0000-\u001f\u007f]+/g,' ').trim().slice(0,80):''})
-     }else if(item.tool==='preview_reload')post(id,'reload')
-    }
+    tool(item.readOnlyHint?'read':'bash',item.server==='larp_preview'&&previewTasks.get(item.tool)||'Use connected tool')
+    if(done&&item.status==='completed'&&item.server==='larp_preview')preview(id,item)
     break
    case 'collabAgentToolCall':
     if(done&&item.status==='completed')collab(id,item)
@@ -193,5 +248,5 @@ export function studioEvents({emit,leadId='lead',clock,rootId,restore=[],onPrevi
   else if(method==='thread/status/changed'&&p.status?.type==='systemError')stop(id,'Session error')
   else if(method==='thread/closed')stop(id)
  }
- return {accept,idFor,resetTurn(){started.clear();completed.clear()}}
+ return {accept,idFor,resetTurn(){started.clear();completed.clear();primaryURL=undefined;previewURLs.clear()}}
 }

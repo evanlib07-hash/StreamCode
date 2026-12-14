@@ -1,30 +1,87 @@
-import {previewStart,previewScreenshot,previewErrors,previewReload} from './preview.mjs'
 import {createInterface} from 'node:readline'
+import {previewStart,previewScreenshot,previewErrors,previewReload,previewShip,closePreviews} from './preview.mjs'
+import {focusTarget,previewText} from './preview-shapes.mjs'
 
+const object=(properties,required=[])=>({type:'object',properties,required,additionalProperties:false})
+const number={type:'number'},size={type:'number',exclusiveMinimum:0}
+const url={type:'string',description:'Local HTTP URL. Defaults to the running preview.'}
+const note={type:'string',minLength:1,maxLength:80,description:'A short visible change, such as “Twin moons rise”.'}
+const target={
+  selector:{type:'string',minLength:1,maxLength:500,description:'CSS selector for the element to highlight.'},
+  rect:{...object({x:number,y:number,w:size,h:size},['x','y','w','h']),description:'Canvas area in page CSS pixels.'}
+}
+const focus={...object(target),oneOf:[{required:['selector']},{required:['rect']}]}
 const tools=[
-  {name:'preview_start',description:'Serve a project folder (static files, index.html) on 127.0.0.1 so you and the user can see it. Call this early when building anything visual, with the absolute project folder. Returns the URL; Larp Code shows it in Sidecar.',inputSchema:{type:'object',properties:{dir:{type:'string'},port:{type:'number'}},required:['dir']}},
-  {name:'preview_screenshot',description:'Take a screenshot of the running preview (default: the last started one) and return it as an image. Each screenshot becomes a numbered version in the Sidecar timeline, labelled with note. Take one after each milestone (for example "Title screen", "Start button starts the game", "Enemies chase the player") and before saying visual work is done.',inputSchema:{type:'object',properties:{note:{type:'string',description:'Short label for what this version adds or fixes, under 60 characters.'},url:{type:'string'},width:{type:'number'},height:{type:'number'},waitMs:{type:'number'}}}},
-  {name:'preview_errors',description:'Load the preview once and return uncaught errors, failed loads and console output. Use it when the preview is blank or looks wrong.',inputSchema:{type:'object',properties:{url:{type:'string'}}}},
-  {name:'preview_reload',description:'Tell Larp Code to reload the preview the user is watching, for example after changing assets that are not code files.',inputSchema:{type:'object',properties:{}}}
+  {name:'preview_start',description:'Call before writing features. Serve the exact absolute project folder on 127.0.0.1 and show it in Sidecar. Use a fresh named subfolder for a new project. Ship the first visible part within two minutes.',
+   inputSchema:object({dir:{type:'string'},port:{type:'integer',minimum:1024,maximum:65535}},['dir'])},
+  {name:'preview_focus',description:'Before each small edit, point your avatar at the area you are changing. Supply a selector or rect and a short note. Keep visible activity about 15 seconds apart.',
+   inputSchema:{...object({note,...target},['note']),oneOf:focus.oneOf}},
+  {name:'preview_ship',description:'Publish one small visible change to the Sidecar timeline with a note, screenshot, 3–5 second demo clip and errors. Extend the demo for each change. Each worker ships its own parts every 1–2 minutes. Fix reported errors before continuing.',
+   inputSchema:object({note,focus},['note'])},
+  {name:'preview_screenshot',description:'Inspect the page between ships. This check updates your thumbnail without adding a version.',
+   inputSchema:object({note,url,width:size,height:size,waitMs:{type:'number',minimum:0}})},
+  {name:'preview_errors',description:'Inspect errors and console output. Run before the lead’s final integration ship.',
+   inputSchema:object({url})},
+  {name:'preview_reload',description:'Explicitly refresh the preview if needed. File edits already update live.',
+   inputSchema:object({})}
 ]
+
 let last
-const noteText=value=>typeof value==='string'?value.replace(/[\u0000-\u001f\u007f]+/g,' ').trim().slice(0,80):''
-function result(value,text=JSON.stringify(value),extra=[]){return {structuredContent:value,content:[{type:'text',text},...extra]}}
+function result(value,description=value,data){
+  const content=[{type:'text',text:JSON.stringify(description)}]
+  if(data)content.push({type:'image',data,mimeType:'image/png'})
+  return {structuredContent:value,content}
+}
+function runningURL(){
+  if(!last?.server.listening)throw Error('Call preview_start first.')
+  return last.url
+}
 async function call(name,args={}){
-  if(name==='preview_start'){last=await previewStart(args.dir,args.port);return result({url:last.url,dir:last.dir})}
-  if(name==='preview_screenshot'){
-    const value=await previewScreenshot(args.url||last?.url,args)
-    const info={url:value.url,file:value.file,width:value.width,height:value.height,note:noteText(args.note)}
-    return result(info,JSON.stringify(info),[{type:'image',data:value.data,mimeType:'image/png'}])
+  if(name==='preview_start'){
+    last=await previewStart(args.dir,args.port)
+    const {url,dir,stopKey}=last
+    // The stop key travels only in the structured result for Studio.
+    return result({url,dir,stopKey},{url,dir})
   }
-  if(name==='preview_errors')return result(await previewErrors(args.url||last?.url))
-  if(name==='preview_reload')return result(previewReload(last?.url))
-  throw new Error('Unknown tool: '+name)
+  const note=previewText(args.note)
+  if(name==='preview_focus'||name==='preview_ship'){
+    if(!note)throw Error('A short note is required.')
+    const target=focusTarget(name==='preview_focus'?args:args.focus)
+    if(!target&&(name==='preview_focus'||args.focus!==undefined))throw Error('Supply exactly one selector or rect with positive width and height.')
+    if(name==='preview_focus')return result({note,...target})
+    const {data,...version}=await previewShip(runningURL())
+    const info={...version,note,...(target&&{focus:target})}
+    return result(info,info,data)
+  }
+  if(name==='preview_screenshot'){
+    const {data,...shot}=await previewScreenshot(args.url||runningURL(),args)
+    const info={...shot,note}
+    return result(info,info,data)
+  }
+  if(name==='preview_errors')return result(await previewErrors(args.url||runningURL()))
+  if(name==='preview_reload')return result(previewReload(runningURL()))
+  throw Error('Unknown tool: '+name)
 }
+
 const input=createInterface({input:process.stdin,crlfDelay:Infinity})
-for await(const line of input){if(!line.trim())continue;let request;try{request=JSON.parse(line)}catch{continue}if(request.method==='notifications/initialized')continue
-  if(request.method==='initialize')process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:request.id,result:{protocolVersion:'2024-11-05',capabilities:{tools:{}},serverInfo:{name:'larp_preview',version:'1.0.0'}}})+'\n')
-  else if(request.method==='tools/list')process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:request.id,result:{tools}})+'\n')
-  else if(request.method==='tools/call')try{process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:request.id,result:await call(request.params.name,request.params.arguments)})+'\n')}catch(error){process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:request.id,result:{isError:true,content:[{type:'text',text:error.message}]}})+'\n')}
-  else if(request.id!=null)process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:request.id,error:{code:-32601,message:'Unsupported request'}})+'\n')
-}
+for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>{
+  input.close()
+  process.stdin.destroy()
+  closePreviews()
+})
+try{
+  for await(const line of input){
+    let request
+    try{request=JSON.parse(line)}catch{continue}
+    if(request?.id==null)continue
+    const reply={jsonrpc:'2.0',id:request.id}
+    if(request.method==='initialize'){
+      reply.result={protocolVersion:'2024-11-05',capabilities:{tools:{}},serverInfo:{name:'larp_preview',version:'1.1.0'}}
+    }else if(request.method==='tools/list')reply.result={tools}
+    else if(request.method==='tools/call'){
+      try{reply.result=await call(request.params.name,request.params.arguments)}
+      catch(error){reply.result={isError:true,content:[{type:'text',text:error.message}]}}
+    }else reply.error={code:-32601,message:'Unsupported request'}
+    process.stdout.write(JSON.stringify(reply)+'\n')
+  }
+}finally{closePreviews()}

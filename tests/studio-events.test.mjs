@@ -1,14 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
+import {resolve} from 'node:path'
 import {studioEvents} from '../adapters/studio-events.mjs'
 import {timeline} from '../shared/state.js'
 import {projection} from '../public/stream/model.js'
 
 const secret='sk-proj-pretendSecretForTesting'
-function session(restore=[]){
+function session(restore=[],options={}){
  const events=[...restore]
- const {accept,resetTurn}=studioEvents({emit:e=>events.push(e),clock:()=>events.length,restore,rootId:'main'})
+ const {accept,resetTurn}=studioEvents({emit:e=>events.push(e),clock:()=>events.length,restore,rootId:'main',...options})
  const feed=(method,params={},threadId='main')=>accept(method,{threadId,...params})
  const item=(item,threadId='main',done=true)=>feed(done?'item/completed':'item/started',{item},threadId)
  const usage=(inputTokens,outputTokens,totalTokens,threadId)=>feed('thread/tokenUsage/updated',{tokenUsage:{
@@ -118,7 +119,86 @@ test('studio records preview shots and reload signals for lead and worker thread
  item({type:'mcpToolCall',server:'larp_preview',tool:'preview_reload',id:'p3',status:'completed',result:{structuredContent:{url:'http://127.0.0.1:5173/',reloadedAt:1}}},'child')
  item({type:'fileChange',id:'f',status:'completed',changes:[{kind:{type:'update'},path:'game.js',diff:'+x'}]})
  assert.deepEqual(of('shot').map(e=>[e.id,e.file]),[['agent-'+createHash('sha256').update('child').digest('hex').slice(0,12),'1710000000000-a1b2c3.png']])
- assert.equal(of('reload').length,2)
+ assert.equal(of('reload').length,1,'Only preview_reload requests an explicit reload')
+ assert.equal(of('file')[0].previewPath,'game.js')
  assert.equal(of('shot')[0].note,'Start button works')
  assert.equal(events.some(e=>e.file?.includes('/')),false)
+})
+
+const previewTool=(id,tool,structuredContent)=>({type:'mcpToolCall',server:'larp_preview',tool,id,status:'completed',result:{structuredContent}})
+
+test('multiple preview servers for the same folder share one timeline per turn',()=>{
+ const registered=[],dir=resolve('orbit')
+ const {item,of,resetTurn}=session([],{cwd:dir,onPreview:e=>registered.push(e.result.url)})
+ const url='http://127.0.0.1:5173/',worker='http://127.0.0.1:5174/'
+ item(previewTool('lead','preview_start',{url,dir}))
+ item(previewTool('worker','preview_start',{url:worker,dir}),'child')
+ assert.deepEqual(registered,[url,worker])
+ assert.equal(of('preview').length,1)
+ item({id:'scratch',type:'fileChange',status:'completed',changes:[{path:'.larp/temp.js'},{path:'.gitignore'}]})
+ assert.deepEqual(of('file').map(e=>e.previewPath),[null,null])
+ item(previewTool('v1','preview_ship',{url:worker,file:'123-abcdef.png',clip:'123-abcdef.webm',note:'Moons'}),'child')
+ assert.equal(of('ship')[0].url,url)
+ resetTurn()
+ item(previewTool('lead','preview_start',{url:worker,dir}))
+ assert.deepEqual(of('preview').map(e=>e.url),[url,worker])
+})
+
+test('preview starts switch exact roots and match only edits inside the latest root',()=>{
+ const starts=[],cwd=resolve('private','project'),dir=resolve(cwd,'games','orbit')
+ const {item,of,events,resetTurn}=session([],{cwd,onPreview:data=>starts.push(data.result)})
+ const edit=(id,path,move_path)=>item({id,type:'fileChange',status:'completed',changes:[{path,kind:{type:'update',move_path},diff:'+hello'}]})
+ item(previewTool('1','preview_start',{url:'http://localhost:5173',dir:cwd,stopKey:secret}))
+ edit('a','games/orbit/src/game.js')
+ item(previewTool('2','preview_start',{url:'http://127.0.0.1:5174/',dir,stopKey:secret}))
+ edit('b','index.html')
+ edit('c','games/orbit-plus/index.html')
+ edit('d',resolve(dir,'src','ship.js'))
+ resetTurn()
+ edit('e','games/orbit/../style.css')
+ edit('f','old.css','games/orbit/css/new.css')
+ item(previewTool('3','preview_start',{url:'http://127.0.0.1:5174@invalid.test/',dir:cwd}))
+ assert.deepEqual(of('preview').map(e=>[e.url,e.folder]),[['http://127.0.0.1:5173/','project/'],['http://127.0.0.1:5174/','orbit/']])
+ assert.deepEqual(of('file').map(e=>e.previewPath),['games/orbit/src/game.js',null,null,'src/ship.js',null,'css/new.css'])
+ assert.equal(starts.length,2)
+ assert.equal(starts[1].stopKey,secret)
+ assert.doesNotMatch(JSON.stringify(events),/private|stopKey|pretendSecret/)
+})
+
+test('worker focus and ship events carry safe, bounded structured data exactly once',()=>{
+ const {feed,item,of,events}=session()
+ feed('thread/started',{thread:{id:'child',parentThreadId:'main',agentNickname:'Scout'}})
+ const rect={x:12,y:40,w:85,h:100}
+ const focus=previewTool('f','preview_focus',{note:'\t Adjust\n\0HUD  ',rect:{...rect,private:secret}})
+ item(focus,'child',false)
+ item(focus,'child')
+ item(focus,'child')
+ item({...previewTool('css','preview_focus',{selector:' #meter ',note:' Tune\tcolor '}),type:'dynamicToolCall'})
+ item(previewTool('invalid','preview_focus',{selector:'body',rect,note:'both'}))
+ item(previewTool('bad','preview_focus',{rect:{...rect,h:0},note:'empty'}))
+ assert.equal(of('focus').length,2)
+ assert.deepEqual(of('focus')[0].rect,rect)
+ assert.equal(of('focus')[0].note,'Adjust HUD')
+ assert.equal(of('focus')[1].selector,'#meter')
+ const errors=[{message:'Missing \n'+secret,source:'http://127.0.0.1:5173/private/game.js?token=secret',line:42,extra:secret}]
+ const version={url:'http://127.0.0.1:5173/?demo=1',file:'C:\\private\\1-abcdef.png',clip:'/private/1-abcdef.webm',errors,focus:{selector:'#meter'},note:'  Meter\n\0is visible! '+'a '.repeat(45),data:secret}
+ const ship=previewTool('s','preview_ship',version)
+ item(ship,'child')
+ item(ship,'child')
+ item(previewTool('mismatch','preview_ship',{...version,clip:'2-abcdef.webm'}))
+ item({...ship,id:'wrong',server:'another_server'})
+ item({...ship,id:'failed',status:'failed'})
+ item(previewTool('e','preview_errors',{errors,console:[secret]}))
+ assert.equal(of('ship').length,1)
+ assert.equal(of('shot').length,0)
+ const v=of('ship')[0]
+ assert.equal(v.id,of('focus')[0].id)
+ assert.equal(v.file,'1-abcdef.png')
+ assert.equal(v.clip,'1-abcdef.webm')
+ assert.equal(v.url,'http://127.0.0.1:5173/')
+ assert.deepEqual(v.focus,{selector:'#meter'})
+ assert.equal(v.note,('Meter is visible! '+'a '.repeat(45)).slice(0,80).trim())
+ assert.deepEqual(v.errors,[{message:'Missing [REDACTED]',source:'game.js',line:42}])
+ assert.deepEqual(of('errors')[0].errors,v.errors)
+ assert.doesNotMatch(JSON.stringify(events),/private|pretendSecret/)
 })
