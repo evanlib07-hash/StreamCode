@@ -31,14 +31,14 @@ See [SETUP.md](SETUP.md) for the browser version on other systems, project setup
 - Drag the game badge to float the preview over the workspace. Resize from the bottom right or double-click the badge to dock. Use the diagonal arrow for a separate window with **Always on top** on Windows.
 - Drag the dividers to resize chat, game and agents. Double-click a divider to reset it. Press **F11** for full screen.
 - Select an agent card for details. During a live build, hover it to highlight that agent’s work and versions.
-- Use the microphone or **Ctrl+Shift+M** to dictate up to a minute of editable text. On Windows, recognition runs on your PC.
+- Use the microphone or **Ctrl+Shift+M** to dictate up to a minute of editable text. The first use offers a one-time download for local English recognition. Windows users can also select the installed Windows recognizer if the model is missing.
 - The shield under the prompt offers **Read only**, **Default permissions**, **Approve for me** and **Full access**. Full access permits changes outside the project without prompting and requires explicit confirmation.
 - To stream, capture the Larp Code window in OBS. Review the chat, agent labels, files and code excerpts before sharing.
 - Use the video button next to the paperclip to record a screen, use the camera or attach a clip. Review the sampled frames and optional audio before sending or queuing a prompt.
 
 ## Build and test
 
-The [desktop build guide](packaging/README.md) covers WebView2, NSIS, dependency checksums and the isolated installer test. Node 22 or newer runs the workspace without runtime packages. Install the development dependencies for the browser tests.
+The [desktop build guide](packaging/README.md) covers WebView2, NSIS, dependency checksums and the isolated installer test. Use Node 22 or newer. `npm ci` installs the browser test tools and optional `transcribe-cpp` native runtime. The server loads speech support on demand. See [local dictation](SETUP.md#dictate-a-prompt) for platform requirements.
 
 ```sh
 npm ci

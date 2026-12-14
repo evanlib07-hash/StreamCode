@@ -17,7 +17,7 @@ The build creates a locally signed WebKit app for this Mac. To keep an older cop
 
 You can check the controls without sending a prompt.
 
-- **Dictation** depends on WebKit speech recognition and microphone permission. If in-app recognition is unavailable, click the prompt field and use the Dictation shortcut configured in **System Settings → Keyboard**. Discard any sample draft.
+- **Dictation** requires microphone permission and the local model. Try the microphone, review the transcript and discard your draft.
 - **Attach files** opens the Mac file picker. Select a text file and an image, verify both appear as attachments and remove them.
 - **Pop out** opens the preview in a floating window. Close it or click **Dock here** to return. The separate window needs WebKit's BroadcastChannel support.
 - **Full screen** for the workspace uses **Control+Command+F**. The expand button over the preview uses WebKit's element full screen. Press **Escape** to leave it.
@@ -39,7 +39,9 @@ Drag the handle between chat and the game. Double-click it to reset the split. W
 
 Select the microphone or press **Ctrl+Shift+M**. Speak for up to a minute, then click the checkmark or press the shortcut again to turn speech into editable text. **Escape** discards the recording. Dictation inserts at the cursor or replaces a selection. Check the text and press **Enter** to send or queue it.
 
-Windows uses the installed speech recognizer on your PC. The local service processes the recording in memory. Only the text you choose to send reaches Codex. If recognition is unavailable, check microphone access and your installed speech language. Windows voice typing is another option with **Windows+H** in the prompt field. Other platforms ask before using browser speech recognition, which may use an online service.
+For a source checkout, run `npm ci` with optional packages enabled. English dictation uses `transcribe-cpp` 0.4.1. The first download installs Parakeet and Silero VAD (733 MB total) under `speech-models` in the [local data directory](#troubleshooting). Studio checks each file’s size and SHA-256 before use. Close the download sheet to keep working. After a network interruption, try again to restart the unfinished file. Remove the models in account settings. Dictation audio stays local. Review the text before sending it.
+
+The Windows x64 runtime requires the [Visual C++ 2015–2022 x64 Redistributable](https://aka.ms/vs/17/release/vc_redist.x64.exe) 14.40 or newer. If the model is missing you can explicitly choose Windows speech with an installed recognizer. If system policy blocks the native package, leave the policy in place. You can always type your prompt.
 
 ## Choose permissions
 

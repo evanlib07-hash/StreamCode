@@ -1,6 +1,6 @@
 # Main live build contract
 
-This supersedes preview-contract.md for the visual-preview branch. Node 22+, plain modules, no runtime packages. Only local HTTP on 127.0.0.1, on a separate port from Studio. Keep the iframe sandbox. Treat project content as untrusted.
+This supersedes preview-contract.md for the visual-preview branch. Node 22+, plain modules. The preview server runs without the optional speech runtime. Only local HTTP on 127.0.0.1, on a separate port from Studio. Keep the iframe sandbox. Treat project content as untrusted.
 
 ## MCP and storage
 

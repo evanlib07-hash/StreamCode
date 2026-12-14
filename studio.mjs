@@ -7,12 +7,12 @@ import {randomBytes} from 'node:crypto'
 import {execFile} from 'node:child_process'
 import {promisify} from 'node:util'
 import {createStudio} from './adapters/studio.mjs'
-import {transcribe} from './adapters/dictation.mjs'
+import {createSpeech} from './adapters/dictation.mjs'
 import {redact} from './shared/safe.js'
 
 const root=fileURLToPath(new URL('.',import.meta.url))
 const content={'.js':'text/javascript; charset=utf-8','.css':'text/css','.html':'text/html; charset=utf-8','.woff2':'font/woff2','.svg':'image/svg+xml'}
-const assets=/^\/(?:studio\/(?:(?:inter|geist|race)\.woff2|(?:app|model-picker|composer|resize|board|markdown|ui|lab|style|mark|index|video|frames|audio|larp|cast|stream|stream-ui|stream-demo|preview|crew|sidecar|timeline|presence|player|float|race|replay)\.(?:html|js|css|svg))|stream\/(?:agents\.(?:js|css)|model\.js|fonts\/(?:figtree|jetbrains-mono)-[4-9]00\.woff2)|shared\/(?:state|chat|stream-stats)\.js)$/
+const assets=/^\/(?:studio\/(?:(?:inter|geist|race)\.woff2|(?:app|model-picker|composer|speech|resize|board|markdown|ui|lab|style|mark|index|video|frames|audio|larp|cast|stream|stream-ui|stream-demo|preview|crew|sidecar|timeline|presence|player|float|race|replay)\.(?:html|js|css|svg))|stream\/(?:agents\.(?:js|css)|model\.js|fonts\/(?:figtree|jetbrains-mono)-[4-9]00\.woff2)|shared\/(?:state|chat|stream-stats)\.js)$/
 // WebKit uses range requests even to start a short clip. Stream only the
 // requested bytes so hovering a chip never buffers every clip on the server.
 function serveClip(req,res,file,size){
@@ -68,7 +68,9 @@ export async function serveStudio({port=0,home,projectsDir,transport}={}){
  }
  const local=process.env.LOCALAPPDATA||join(homedir(),'.local','share')
  projectsDir??=existsSync(join(root,'Larp Code.exe'))?join(local,'Larp Code','Projects'):join(root,'Projects')
- const studio=createStudio({home:home||join(local,'Larp Code','Studio'),projectsDir,transport})
+ home??=join(local,'Larp Code','Studio')
+ const studio=createStudio({home,projectsDir,transport})
+ const speech=createSpeech(join(home,'..','speech-models'))
  const nonce=key()
  // The desktop launchers can share a detached Studio. Track workspace
  // connections separately so closing one window or refreshing is harmless.
@@ -109,14 +111,15 @@ export async function serveStudio({port=0,home,projectsDir,transport}={}){
      })
      return
     }
-    if(method==='dictate')return send(200,{text:await transcribe(body.data)})
+    if(method==='speech')return send(200,await speech.action(body.action))
+    if(method==='dictate')return send(200,{text:await speech.transcribe(body.data,body.windows===true)})
     if(method==='browse'&&process.platform==='win32')return send(200,await chooseFolder())
     return send(200,await studio.action(method,body))
    }
    if((req.method==='GET'||req.method==='HEAD')&&route.startsWith('/preview-shots/')){
     const name=route.slice('/preview-shots/'.length)
     if(!/^\d+-[0-9a-f]{6}\.(?:png|webm)$/.test(name))return send(404,{error:'Not found'})
-    const file=join((home||join(local,'Larp Code','Studio')),'..','previews',name)
+    const file=join(home,'..','previews',name)
     const stat=statSync(file,{throwIfNoEntry:false})
     if(!stat?.isFile())return send(404,{error:'Not found'})
     if(name.endsWith('.webm'))return serveClip(req,res,file,stat.size)
@@ -138,7 +141,7 @@ export async function serveStudio({port=0,home,projectsDir,transport}={}){
  return {ready,url:'http://127.0.0.1:'+app.address().port,close(){
   closing=true;clearTimeout(releaseTimer)
   app.close();app.closeAllConnections()
-  return studio.close()
+  return Promise.all([studio.close(),speech.close()])
  }}
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){

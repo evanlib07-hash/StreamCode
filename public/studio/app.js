@@ -123,6 +123,7 @@ $('#themes').onclick=appearance
 function accountDialog(){
  openSheet('ChatGPT subscription')
  if(lab){content.append(node('p','The style preview uses sample conversations and never sends your prompts to Codex.'));return}
+ voice.settings(content)
  const a=data.account
  const label={ready:'Connected through Codex using ChatGPT '+(a?.plan||'')+'.',offline:a?.error,other:'Codex is configured for a different sign-in method. Use codex login to sign in through ChatGPT, then reconnect.',signedOut:'Sign in with your ChatGPT account to use Codex.',connecting:'Connecting to Codex…'}
  content.append(node('p',label[a?.state]||'Start the Larp Code server to connect.'))

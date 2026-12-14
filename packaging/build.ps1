@@ -59,7 +59,7 @@ $required = @('Start Larp Code.cmd','setup.mjs','studio.mjs','SETUP.md','Sidecar
     'adapters\studio.mjs','adapters\studio-rpc.mjs','adapters\studio-events.mjs',
     'adapters\preview.mjs','adapters\preview-mcp.mjs','adapters\preview-capture.mjs',
     'adapters\preview-shapes.mjs','adapters\live.js',
-    'adapters\dictation.mjs','adapters\snippets.mjs',
+    'adapters\dictation.mjs','adapters\speech-models.mjs','adapters\snippets.mjs',
     'shared\state.js','shared\chat.js','shared\safe.js','shared\stream-stats.js',
     'public\stream\agents.js','public\stream\agents.css','public\stream\model.js',
     'public\stream\fonts\jetbrains-mono-400.woff2','public\stream\fonts\jetbrains-mono.LICENSE')
@@ -69,10 +69,27 @@ $studio = @('app.js','audio.js','board.css','board.js','cast.css','composer.js',
     'mark.svg','markdown.css','markdown.js','model-picker.js','player.html','player.js','preview.js',
     'presence.js','presence.css','timeline.css',
     'race.js','Race.LICENSE','race.woff2','replay.css','resize.js','sidecar.css','sidecar.js',
-    'stream-demo.js','stream-ui.js',
+    'speech.js','speech.css','stream-demo.js','stream-ui.js',
     'stream.html','style.css','T3-Code.LICENSE','timeline.js','ui.js','video.js')
 foreach ($name in $studio) { $required += "public\studio\$name" }
 foreach ($file in $required) { Copy-LarpRuntimeFile (Join-Path $root $file) $file }
+# Package only the pinned speech runtime for Windows x64. Keep the optional
+# native modules at their npm paths. The models are downloaded on first use.
+$speech = @(
+    'transcribe-cpp\package.json','transcribe-cpp\LICENSE','transcribe-cpp\dist',
+    '@transcribe-cpp\win32-x64-cpu-vulkan','@koromix\koffi-win32-x64',
+    'koffi\package.json','koffi\LICENSE.txt','koffi\index.js','koffi\index.cjs',
+    'koffi\src\koffi\index.js','koffi\src\koffi\index.cjs',
+    'koffi\src\koffi\src\static.js','koffi\src\koffi\src\static.cjs'
+)
+foreach ($entry in $speech) {
+    $relative = Join-Path 'node_modules' $entry
+    $source = Join-Path $root $relative
+    if (!(Test-Path -LiteralPath $source)) { throw "Missing $relative. Run npm ci with optional dependencies on Windows x64." }
+    $target = Join-Path $files $relative
+    $null = [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($target))
+    Copy-Item -LiteralPath $source -Destination $target -Recurse
+}
 # Check both server imports and client assets before assembling the installer.
 foreach ($name in $required) {
     if ($name -notmatch '\.(m?js|css|html)$' -or $name -eq 'Sidecar.html') { continue }
