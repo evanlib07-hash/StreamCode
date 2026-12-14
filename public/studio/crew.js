@@ -29,6 +29,7 @@ function terminal(el){
  <span class="crew-task">${icon('active')}<span></span></span>
  <span class="crew-numbers"></span>
  <span class="crew-context"><i></i><span></span></span>`
+ const shot=document.createElement('img');shot.className='crew-shot';shot.alt='';shot.hidden=true;el.append(shot)
  const $=s=>el.querySelector(s)
  const face=$('.crew-bot path'),role=$('b'),name=$('.crew-person span'),total=$('small')
  const mark=$('.crew-task path'),task=$('.crew-task span'),numbers=$('.crew-numbers')
@@ -52,6 +53,9 @@ function terminal(el){
    meter.style.setProperty('--fill',value)
    put(percent,value+' ctx')
   }
+  const latest=eventsForAgent?.(a.id)
+  shot.hidden=!latest
+  if(latest)shot.src='/preview-shots/'+latest.file
   el.title=[a.name,a.role,status,a.task,a.total.toLocaleString()+' tokens',numbers.textContent].filter(Boolean).join(' · ')
   if(el.tagName==='BUTTON')el.setAttribute('aria-label','Inspect '+el.title)
  }}
@@ -128,7 +132,10 @@ export function crew(root,choose){
  const list=$('.crew-cards'),empty=$('.crew-empty'),detail=$('.crew-detail'),log=$('.crew-log')
  const summary=terminal($('.crew-summary')),cards=new Map()
  let selected=null,lastLog
+ let eventsForAgent=()=>null
  list.onclick=e=>{
+  const shot=e.target.closest('.crew-shot')
+  if(shot){e.preventDefault();e.stopPropagation();window.open(shot.src,'_blank','noopener');return}
   const button=e.target.closest('[data-crew-id]')
   if(button)choose(button.dataset.crewId)
  }
@@ -140,6 +147,7 @@ export function crew(root,choose){
   }
  }
  return (stats,picked,events=[],snippets={})=>{
+  eventsForAgent=id=>events.findLast(e=>e.kind==='shot'&&e.id===id)
   const agents=stats.agents.length>1?stats.agents.slice(1):stats.agents
   const focus=stats.agents.find(a=>a.id===picked)
   const working=agents.filter(a=>a.status==='active').length

@@ -109,7 +109,7 @@ export function cast({header,stage,wrapper,preview=false,display=false,exit}){
   $('.lc-lead').setAttribute('aria-pressed',String(!!agent&&agent===stats.agents[0]))
   if(!agent)picked=null
   if(game&&stage.classList.contains('sc-active')&&!stage.classList.contains('sc-away')){
-   game.update(stats,picked,events,snippets)
+   game.update(stats,picked,events,snippets,previewData,previewSessionId||sessionId)
    return
   }
   if(!stats.agents.length){
@@ -141,9 +141,9 @@ export function cast({header,stage,wrapper,preview=false,display=false,exit}){
   $('.lc-task').textContent=task
   feed.querySelector('small').textContent=fmt(stats.input)+' in  /  '+fmt(stats.output)+' out'
  }
- function update(source,now,status='running',sessionId='preview',code={}){
+ function update(source,now,status='running',sessionId='preview',code={},previewData,previewSessionId){
   if(session!==sessionId){session=sessionId;picked=null;last=null;stats=null;resetView()}
-  const key=[source.length,source.at(-1)?.t,Math.floor(now),status,JSON.stringify(code)].join('-')
+  const key=[source.length,source.at(-1)?.t,Math.floor(now),status,JSON.stringify(code),JSON.stringify(previewData)].join('-')
   if(last===key)return stats
   last=key;events=source;state=status;snippets=code
   const live=state==='running'||state==='stopping'
