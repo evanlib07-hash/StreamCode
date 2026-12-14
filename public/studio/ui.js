@@ -72,15 +72,24 @@ export function since(t){
 }
 export function filesChanged(text){
  let active
- const rows=[]
- for(const line of (text||'').split('\n')){
+ // Studio can receive one patch per edit before the cumulative diff arrives.
+ // Summarize those in first-seen order without discarding any hunks.
+ const rows=new Map()
+ const lines=(text||'').split(/\r?\n/)
+ for(const [i,line] of lines.entries()){
   if(line.startsWith('diff --git ')){
-   active={path:line.split(' b/').at(-1),add:0,del:0}
-   rows.push(active)
+   let path=line.split(' b/').at(-1)
+   // The separate headers disambiguate paths containing a literal " b/".
+   if(lines[i+1]?.startsWith('--- ')&&lines[i+2]?.startsWith('+++ ')){
+    const header=lines[i+2]==='+++ /dev/null'?lines[i+1]:lines[i+2]
+    path=header.slice(4).split('\t')[0].replace(/^[ab]\//,'')
+   }
+   active=rows.get(path)
+   if(!active){active={path,add:0,del:0};rows.set(path,active)}
   }else if(active&&line.startsWith('+')&&!line.startsWith('+++ '))active.add++
   else if(active&&line.startsWith('-')&&!line.startsWith('--- '))active.del++
  }
- return rows
+ return [...rows.values()]
 }
 export function workLog(session,record,events,running){
  const details=document.createElement('details')
