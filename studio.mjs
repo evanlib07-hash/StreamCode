@@ -1,6 +1,6 @@
 import {createServer} from 'node:http'
 import {fileURLToPath} from 'node:url'
-import {readFileSync,existsSync} from 'node:fs'
+import {readFileSync,existsSync,statSync} from 'node:fs'
 import {resolve,join,extname} from 'node:path'
 import {homedir} from 'node:os'
 import {randomBytes} from 'node:crypto'
@@ -73,7 +73,7 @@ export async function serveStudio({port=0,home,projectsDir,transport}={}){
      const result=await studio.action('state',body)
      const s=result.session
      // Only the explicitly selected chat, never operator controls or patches.
-     return send(200,{version:result.version,session:s?{id:s.id,status:s.status,model:s.model,createdAt:s.createdAt,updatedAt:s.updatedAt,events:s.events,diff:'',
+     return send(200,{version:result.version,session:s?{id:s.id,status:s.status,model:s.model,createdAt:s.createdAt,updatedAt:s.updatedAt,events:s.events.filter(e=>!['shot','reload'].includes(e.kind)),diff:'',
       ...(body.showCode===true?{snippets:displaySnippets(s.snippets)}:{}),
       messages:body.agentsOnly===true?[]:s.messages.filter(m=>m.role!=='notice').map(m=>({role:m.role,text:redact(m.text)}))}:undefined})
     }
@@ -81,6 +81,13 @@ export async function serveStudio({port=0,home,projectsDir,transport}={}){
    }
    if(req.method!=='GET')return denied()
    if(route==='/health')return send(200,{app:'larp-code',version:2})
+   if(req.method==='GET'&&route.startsWith('/preview-shots/')){
+    const name=route.slice('/preview-shots/'.length)
+    if(!/^\d+-[0-9a-f]{6}\.png$/.test(name))return send(404,{error:'Not found'})
+    const file=join((home||join(local,'Larp Code','Studio')),'..','previews',name)
+    if(!existsSync(file)||!statSync(file).isFile())return send(404,{error:'Not found'})
+    return send(200,readFileSync(file),'image/png')
+   }
    const path=route==='/preview'?'/studio/player.html':['/styles','/stream-lab'].includes(route)?'/studio/stream.html':['/','/display','/chat-styles'].includes(route)?'/studio/index.html':route
    if(!assets.test(path))return send(404,{error:'Not found'})
    const file=join(root,path.startsWith('/shared/')?'':'public',path)

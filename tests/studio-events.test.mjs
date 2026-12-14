@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {createHash} from 'node:crypto'
 import {studioEvents} from '../adapters/studio-events.mjs'
 import {timeline} from '../shared/state.js'
 import {projection} from '../public/stream/model.js'
@@ -104,4 +105,19 @@ test('studio merges parallel worker notifications, nested handoffs and independe
  assert.equal(m.agents[2].status,'crashed')
  assert.equal(m.agents[2].tokens,57)
  assert(!JSON.stringify(events).includes(secret))
+})
+
+test('studio records preview shots and reload signals for lead and worker threads',()=>{
+ const {feed,item,of,events}=session()
+ feed('turn/started')
+ const start={type:'mcpToolCall',server:'larp_preview',tool:'preview_start',id:'p1',status:'completed',result:{structuredContent:{url:'http://127.0.0.1:5173/'}}}
+ item(start)
+ feed('thread/started',{thread:{id:'child',parentThreadId:'main',agentNickname:'Painter'}})
+ feed('turn/started',{},'child')
+ item({type:'mcpToolCall',server:'larp_preview',tool:'preview_screenshot',id:'p2',status:'completed',result:{structuredContent:{file:'/tmp/1710000000000-a1b2c3.png'}}},'child')
+ item({type:'mcpToolCall',server:'larp_preview',tool:'preview_reload',id:'p3',status:'completed',result:{structuredContent:{url:'http://127.0.0.1:5173/',reloadedAt:1}}},'child')
+ item({type:'fileChange',id:'f',status:'completed',changes:[{kind:{type:'update'},path:'game.js',diff:'+x'}]})
+ assert.deepEqual(of('shot').map(e=>[e.id,e.file]),[['agent-'+createHash('sha256').update('child').digest('hex').slice(0,12),'1710000000000-a1b2c3.png']])
+ assert.equal(of('reload').length,2)
+ assert.equal(events.some(e=>e.file?.includes('/')),false)
 })

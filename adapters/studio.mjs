@@ -404,7 +404,11 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
    requireThat(acceptsPermissions(s.mode,response)&&response.thread?.id&&(!s.threadId||response.thread.id===s.threadId),permissionError)
    s.threadId=response.thread.id
    owners.set(s.threadId,s)
-   const tracker=studioEvents({rootId:s.threadId,restore:s.events.slice(),clock:()=>Math.max(0,(Date.now()-s.createdAt)/1000),emit:event=>{s.events.push(event);changed(s)}})
+   const tracker=studioEvents({rootId:s.threadId,restore:s.events.slice(),clock:()=>Math.max(0,(Date.now()-s.createdAt)/1000),emit:event=>{s.events.push(event);changed(s)},onPreview:({item,result})=>{
+    if(item.tool==='preview_start'&&typeof result?.url==='string'&&/^https?:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?(?:\/|$)/.test(result.url)){
+     s.preview={url:result.url};changed(s)
+    }
+   }})
    rt={tracker,completed:new Set(),patches:new Map()};runtime.set(s.id,rt);changed(s)
   }
   if(s.status==='stopping'){finishTurn(s);holdQueue(s);s.status='idle';s.messages.push({role:'notice',text:'Stopped before sending.'});changed(s);return}
@@ -424,7 +428,7 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
   if(since===version)return {version}
   const s=sessions.get(id)
   const queued=queues.get(id),pending=queued?.prompt
-  const session=s?{...summary(s),createdAt:s.createdAt,messages:s.messages,events:s.events,diff:s.diff,snippets:s.snippets||{},draft:s.draft,draftAttachments:s.draftAttachments,queued:pending?.text||pending?.labels[0].name,queuedMode:queued?.mode,queuedAttachments:pending?.labels,request:[...requests.values()].find(r=>r.s===s)?.request}:null
+  const session=s?{...summary(s),createdAt:s.createdAt,messages:s.messages,events:s.events,diff:s.diff,preview:s.preview,snippets:s.snippets||{},draft:s.draft,draftAttachments:s.draftAttachments,queued:pending?.text||pending?.labels[0].name,queuedMode:queued?.mode,queuedAttachments:pending?.labels,request:[...requests.values()].find(r=>r.s===s)?.request}:null
   const waiting=new Set([...requests.values()].map(r=>r.s))
   return {version,account,models,limits,projects,session,storageError,chats:[...sessions.values()].map(s=>({...summary(s),pendingApproval:waiting.has(s)})).sort((a,b)=>b.updatedAt-a.updatedAt)}
  }
