@@ -91,3 +91,43 @@ test('preview screenshots and reads errors through a real browser',{skip:!browse
   assert.ok(errors.some(e=>/^Uncaught TypeError/.test(e.message)))
   assert.ok(log.some(e=>e.message==='hello'))
 })
+
+test('the live frame drives canvas and DOM demos, reloads HTML, and hands query demos to the user',{skip:!browser&&'no Chrome or Edge found'},async t=>{
+  const {chromium}=await import('playwright-core')
+  const root=mkdtempSync(join(tmpdir(),'larp-demo-')),dir=join(root,'game')
+  let game,host,chrome
+  t.after(async()=>{
+    await chrome?.close()
+    game?.close();host?.close()
+    rmSync(root,{recursive:true,force:true,maxRetries:3})
+  })
+  mkdirSync(dir)
+  game=await previewStart(dir)
+  host=await previewStart(root)
+  const index=join(dir,'index.html')
+  writeFileSync(index,'<canvas></canvas><script>onkeydown=()=>window.key=true;onmousemove=()=>window.moved=true</script>')
+  const origin=new URL(game.url).origin
+  writeFileSync(join(root,'index.html'),'<script>'+
+    'window.demo=true; window.send=larp=>frames[0].postMessage({larp,demo},'+JSON.stringify(origin)+');'+
+    'onmessage=({data})=>{if(data.larp==="mode")demo=data.demo;if(data.larp==="ready")window.ready=data.connected}'+
+    '</script><iframe src="'+game.url+'?demo=1" onload="send(\'hello\')"></iframe>')
+  chrome=await chromium.launch({executablePath:browser,headless:true})
+  const page=await chrome.newPage()
+  page.setDefaultTimeout(8000)
+  await page.goto(host.url)
+  const frame=page.frames()[1]
+  await page.waitForFunction(()=>window.ready)
+  await frame.waitForFunction(()=>window.key&&window.moved)
+
+  writeFileSync(index,'<body style="height:200vh"><button onmouseover="window.hovered=true">Play</button>')
+  await frame.waitForFunction(()=>window.hovered&&scrollY>0)
+  writeFileSync(index,'<canvas></canvas><script>window.larpDemo=true;onkeydown=()=>window.unwanted=true</script>')
+  await frame.waitForFunction(()=>window.larpDemo===true)
+  await page.waitForTimeout(200)
+  assert.equal(await frame.evaluate(()=>!!window.unwanted),false)
+  await frame.locator('canvas').click()
+  await frame.waitForURL(game.url)
+  assert.equal(await page.evaluate(()=>window.demo),false)
+  await page.evaluate(()=>{window.demo=true;window.send('demo')})
+  await frame.waitForURL(game.url+'?demo=1')
+})
