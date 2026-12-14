@@ -33,7 +33,7 @@ export function sidecar(stage,choose,preview,redraw){
  const mini=btn('mini'),pop=btn('pop'),max=btn('max'),sourceButton=btn('source')
  const note=btn('message'),surface=gamePlayer(media)
  const agents=crew($('crew'),choose)
- let spec={kind:'demo'},stream,scope,noticeTimer,agentPreview=null,agentSession=null,manualSource=false,reloadTimer,clock={time:576,rate:1,playing:!matchMedia('(prefers-reduced-motion:reduce)').matches,stage:4},since=performance.now()
+ let spec={kind:'demo'},stream,scope,noticeTimer,agentPreview=null,agentSession=null,manualSource=false,reloadTimer,handledReload=-1,clock={time:576,rate:1,playing:!matchMedia('(prefers-reduced-motion:reduce)').matches,stage:4},since=performance.now()
  const say=text=>{clearTimeout(noticeTimer);note.hidden=false;note.textContent=text;noticeTimer=setTimeout(()=>note.hidden=true,4500)}
  function updateBadge(){
   badge.querySelector('b').textContent=spec.agent?'Agent preview':spec.kind==='demo'?(preview?'Preview':'Demo'):'Live'
@@ -142,7 +142,7 @@ export function sidecar(stage,choose,preview,redraw){
   }
  }
  function setAgentPreview(value,sessionId){
-  if(sessionId!==agentSession){agentSession=sessionId;manualSource=false}
+  if(sessionId!==agentSession){agentSession=sessionId;manualSource=false;handledReload=-1}
   const changed=agentPreview?.url!==value?.url
   agentPreview=value?.url?value:null
   if(changed&&!manualSource&&agentPreview)show({kind:'url',url:agentPreview.url,agent:true})
@@ -153,8 +153,9 @@ export function sidecar(stage,choose,preview,redraw){
   update(stats,picked,events,snippets,previewData,previewSessionId){
    setAgentPreview(previewData,previewSessionId)
    agents(stats,picked,events,snippets)
-   const latest=events.at(-1)
-   if((latest?.kind==='reload'||latest?.kind==='file')&&spec.kind==='url'){
+   const latest=events.at(-1), latestIndex=events.length-1
+   if(latestIndex!==handledReload&&(latest?.kind==='reload'||latest?.kind==='file')&&spec.kind==='url'){
+    handledReload=latestIndex
     clearTimeout(reloadTimer)
     reloadTimer=setTimeout(()=>surface.show({kind:'url',url:spec.url}),800)
    }
