@@ -1,6 +1,6 @@
 import {createServer} from 'node:http'
 import {fileURLToPath} from 'node:url'
-import {readFileSync,existsSync,statSync} from 'node:fs'
+import {createReadStream,readFileSync,existsSync,statSync} from 'node:fs'
 import {resolve,join,extname} from 'node:path'
 import {homedir} from 'node:os'
 import {randomBytes} from 'node:crypto'
@@ -13,7 +13,35 @@ import {redact} from './shared/safe.js'
 
 const root=fileURLToPath(new URL('.',import.meta.url))
 const content={'.js':'text/javascript; charset=utf-8','.css':'text/css','.html':'text/html; charset=utf-8','.woff2':'font/woff2','.svg':'image/svg+xml'}
-const assets=/^\/(?:studio\/(?:(?:inter|race)\.woff2|(?:app|composer|resize|board|markdown|ui|lab|style|mark|index|video|frames|audio|larp|cast|stream|stream-ui|stream-demo|preview|stack|crew|sidecar|timeline|player|float|race|replay)\.(?:html|js|css|svg))|stream\/(?:agents\.(?:js|css)|model\.js|fonts\/(?:figtree|jetbrains-mono)-[4-9]00\.woff2)|shared\/(?:state|chat|stream-stats)\.js)$/
+const assets=/^\/(?:studio\/(?:(?:inter|race)\.woff2|(?:app|composer|resize|board|markdown|ui|lab|style|mark|index|video|frames|audio|larp|cast|stream|stream-ui|stream-demo|preview|stack|crew|sidecar|timeline|presence|player|float|race|replay)\.(?:html|js|css|svg))|stream\/(?:agents\.(?:js|css)|model\.js|fonts\/(?:figtree|jetbrains-mono)-[4-9]00\.woff2)|shared\/(?:state|chat|stream-stats)\.js)$/
+const privateEvents=new Set(['shot','reload','ship','focus','preview','errors'])
+function broadcast(events){
+ return events.filter(e=>!privateEvents.has(e.kind)).map(({previewPath,...event})=>event)
+}
+// WebKit uses range requests even to start a short clip. Stream only the
+// requested bytes so hovering a chip never buffers every clip on the server.
+function serveClip(req,res,file,size){
+ const headers={'Content-Type':'video/webm','Accept-Ranges':'bytes'}
+ let start=0,end=size-1
+ const range=req.headers.range
+ if(range){
+  const match=/^bytes=(\d*)-(\d*)$/.exec(range)
+  if(match){
+   start=match[1]?Number(match[1]):Math.max(0,size-Number(match[2]))
+   if(match[1]&&match[2])end=Math.min(end,Number(match[2]))
+  }
+  if(!match||start>end){
+   res.writeHead(416,{'Content-Range':'bytes */'+size})
+   return res.end()
+  }
+  headers['Content-Range']='bytes '+start+'-'+end+'/'+size
+ }
+ res.writeHead(range?206:200,{...headers,'Content-Length':end-start+1})
+ if(req.method==='HEAD'||!size)return res.end()
+ const stream=createReadStream(file,{start,end})
+ res.once('close',()=>stream.destroy())
+ stream.once('error',()=>res.destroy()).pipe(res)
+}
 const key=()=>randomBytes(24).toString('hex')
 // Only invoked by the user's Browse button. The command contains no user input.
 async function chooseFolder(){
@@ -48,7 +76,7 @@ export async function serveStudio({port=0,home,projectsDir,transport}={}){
   res.setHeader('Cross-Origin-Resource-Policy','same-origin')
   res.setHeader('Referrer-Policy','no-referrer')
   res.setHeader('X-Frame-Options','DENY')
-  res.setHeader('Content-Security-Policy',"default-src 'self'; frame-src http://127.0.0.1:* http://localhost:*; img-src 'self' data:; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; style-src 'self' 'unsafe-inline'")
+  res.setHeader('Content-Security-Policy',"default-src 'self'; frame-src http://127.0.0.1:*; img-src 'self' data:; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; style-src 'self' 'unsafe-inline'")
   function send(status,data,type='application/json'){
    res.writeHead(status,{'Content-Type':type})
    res.end(type==='application/json'?JSON.stringify(data):data)
@@ -73,21 +101,23 @@ export async function serveStudio({port=0,home,projectsDir,transport}={}){
      const result=await studio.action('state',body)
      const s=result.session
      // Only the explicitly selected chat, never operator controls or patches.
-     return send(200,{version:result.version,session:s?{id:s.id,status:s.status,model:s.model,createdAt:s.createdAt,updatedAt:s.updatedAt,events:s.events.filter(e=>!['shot','reload'].includes(e.kind)),diff:'',
+     return send(200,{version:result.version,session:s?{id:s.id,status:s.status,model:s.model,createdAt:s.createdAt,updatedAt:s.updatedAt,events:broadcast(s.events),diff:'',
       ...(body.showCode===true?{snippets:displaySnippets(s.snippets)}:{}),
       messages:body.agentsOnly===true?[]:s.messages.filter(m=>m.role!=='notice').map(m=>({role:m.role,text:redact(m.text)}))}:undefined})
     }
     return send(200,await studio.action(method,body))
    }
-   if(req.method!=='GET')return denied()
-   if(route==='/health')return send(200,{app:'larp-code',version:2})
-   if(req.method==='GET'&&route.startsWith('/preview-shots/')){
+   if((req.method==='GET'||req.method==='HEAD')&&route.startsWith('/preview-shots/')){
     const name=route.slice('/preview-shots/'.length)
-    if(!/^\d+-[0-9a-f]{6}\.png$/.test(name))return send(404,{error:'Not found'})
+    if(!/^\d+-[0-9a-f]{6}\.(?:png|webm)$/.test(name))return send(404,{error:'Not found'})
     const file=join((home||join(local,'Larp Code','Studio')),'..','previews',name)
-    if(!existsSync(file)||!statSync(file).isFile())return send(404,{error:'Not found'})
+    const stat=statSync(file,{throwIfNoEntry:false})
+    if(!stat?.isFile())return send(404,{error:'Not found'})
+    if(name.endsWith('.webm'))return serveClip(req,res,file,stat.size)
     return send(200,readFileSync(file),'image/png')
    }
+   if(req.method!=='GET')return denied()
+   if(route==='/health')return send(200,{app:'larp-code',version:2})
    const path=route==='/preview'?'/studio/player.html':['/styles','/stream-lab'].includes(route)?'/studio/stream.html':['/','/display','/chat-styles'].includes(route)?'/studio/index.html':route
    if(!assets.test(path))return send(404,{error:'Not found'})
    const file=join(root,path.startsWith('/shared/')?'':'public',path)
