@@ -47,8 +47,8 @@ function separate(x,y,w,h,occupied,bubble){
    if(i<64&&room<Math.min(104,w/2))continue
    const extent=Math.min(bubble+36,room)
    const left=px-(mirror?extent:27),right=px+(mirror?27:extent)
-   if(i===64||occupied.every(p=>Math.abs(py-p.y)>(p.label?40:62)||left>p.right||right<p.left)){
-    occupied.push({left,right,y:py})
+   if(i===64||occupied.every(p=>Math.abs(py-p.y)>p.clearance||left>p.right||right<p.left)){
+    occupied.push({left,right,y:py,clearance:62})
     return {x:px,y:py,mirror,room}
    }
   }
@@ -57,6 +57,7 @@ function separate(x,y,w,h,occupied,bubble){
 
 export function presence(layout){
  const game=layout.querySelector('.sc-game'),media=game.querySelector('.sc-media')
+ const feed=game.querySelector('.sc-feed')
  const frame=media.querySelector('iframe'),overflow=layout.querySelector('.crew-overflow')
  const layer=document.createElement('div')
  layer.className='sc-presence'
@@ -244,6 +245,13 @@ export function presence(layout){
   const w=box.width,h=box.height,occupied=[],labels=[]
   if(!w||!h)return
   const controls=game.querySelector('.sc-overlay')?.offsetHeight||0
+  // The feed grows upward as edits arrive. Keep sprites and code bubbles
+  // clear of it, then let them settle closer to their chips when it empties.
+  const edits=feed?.getBoundingClientRect()
+  if(edits?.height)occupied.push({
+   left:edits.left-origin.left,right:edits.right-origin.left,
+   y:edits.top-origin.top+edits.height/2,clearance:edits.height/2+33
+  })
   for(const a of team.values()){
    if(a.returning)continue
    if(!a.avatar)continue
@@ -271,7 +279,7 @@ export function presence(layout){
      tag.classList.toggle('sc-shared',shared)
      if(!a.focus.hidden&&!shared){
       labels.push({x:tx,y:ty})
-      occupied.push({left:tx,right:tx+tag.offsetWidth,y:ty+10,label:true})
+      occupied.push({left:tx,right:tx+tag.offsetWidth,y:ty+10,clearance:40})
      }
     }
    }
@@ -294,7 +302,9 @@ export function presence(layout){
   layer.hidden=game.matches('.sc-viewing,.sc-detached')
   schedule()
  }
- new ResizeObserver(schedule).observe(media)
+ const resize=new ResizeObserver(schedule)
+ resize.observe(media)
+ if(feed)resize.observe(feed)
  new MutationObserver(mount).observe(game,{attributes:true,attributeFilter:['class']})
  reduced.addEventListener('change',()=>{
   if(reduced.matches)for(const a of team.values())if(a.flight?.playState==='running')a.flight.finish()

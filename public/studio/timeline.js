@@ -161,7 +161,8 @@ function differences(before,after){
 }
 
 function describe(task=''){
- const verbs={Read:'reading',Edit:'editing',Run:'running',List:'listing',Search:'searching',Use:'using',Generate:'generating',View:'viewing'}
+ const verbs={Read:'reading',Edit:'editing',Run:'running',List:'listing',Search:'searching',Use:'using',Generate:'generating',View:'viewing',
+  Start:'starting',Focus:'focusing',Record:'recording',Check:'checking',Inspect:'inspecting',Reload:'reloading'}
  const [verb,...rest]=task.split(' ')
  return verbs[verb]?[verbs[verb],...rest].join(' '):'working'
 }
@@ -171,7 +172,7 @@ export function timeline(game){
  effects.setAttribute('aria-live','polite')
  game.append(effects,feed)
  const reduced=matchMedia('(prefers-reduced-motion:reduce)')
- let session,seen=null,source,working,activityTimer,latestShip
+ let session,seen=null,source,folder,working,activityTimer,latestShip
  function flash(node,ms){
   effects.append(node)
   setTimeout(()=>node.remove(),ms)
@@ -244,8 +245,8 @@ export function timeline(game){
    for(let i=initial?0:seen;i<events.length;i++){
     const e=events[i]
     if(e.kind==='preview'){
-     if(e.url!==source)strip.clear()
-     source=e.url
+     if(e.url!==source||e.folder!==folder)strip.clear()
+     source=e.url;folder=e.folder
      if(i>=fresh){reset();visible=true}
      continue
     }

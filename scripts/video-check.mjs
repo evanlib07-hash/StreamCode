@@ -3,11 +3,13 @@ import assert from 'node:assert/strict'
 import {mkdtempSync,mkdirSync,readFileSync} from 'node:fs'
 import {join,resolve} from 'node:path'
 import {execFileSync} from 'node:child_process'
+import {createRequire} from 'node:module'
 import {serveStudio} from '../studio.mjs'
 import {browser} from './browser.mjs'
 mkdirSync('.tmp',{recursive:true})
 const root=mkdtempSync(resolve('.tmp/video-check-')),home=join(root,'data'),projectsDir=join(root,'projects')
-const ff=process.env.FFMPEG||'node_modules/@ffmpeg-installer/win32-x64/ffmpeg.exe'
+const ff=process.env.FFMPEG||(process.platform==='win32'
+ ?createRequire(import.meta.url).resolve('@ffmpeg-installer/win32-x64/ffmpeg.exe'):'ffmpeg')
 const video=join(root,'sample.webm')
 execFileSync(ff,['-hide_banner','-loglevel','error','-f','lavfi','-i','color=c=blue:s=640x360:d=1:r=24','-f','lavfi','-i','color=c=yellow:s=640x360:d=1:r=24','-f','lavfi','-i','sine=frequency=520:duration=2','-filter_complex','[0:v][1:v]concat=n=2:v=1:a=0[out]','-map','[out]','-map','2:a','-c:v','libvpx','-c:a','libopus',video],{windowsHide:true})
 let turn

@@ -60,6 +60,7 @@ export function videoDialog({sheet,content,node,appendButton,icon,save,model,wit
   audioLabel.textContent=model?.audio?'Record microphone':withAudio?'Select '+withAudio.name+' for audio':'This model accepts video frames only'
   setNote()
   for(const [type,label] of Object.entries(picks)){
+   if(type==='screen'&&!navigator.mediaDevices?.getDisplayMedia)continue
    const b=action(label,()=>type==='upload'?picker.click():capture(type))
    b.prepend(icon(type))
    if(type!=='upload'&&(!window.MediaRecorder||!navigator.mediaDevices?.[type==='screen'?'getDisplayMedia':'getUserMedia'])){
