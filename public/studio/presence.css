@@ -1,96 +1,78 @@
 /* Host layer spans the preview and the crew. Nothing intercepts game input
-   except a focus label, which can be hovered to light up its agent. */
+   except a focus title, which can be hovered to light up its agent.
+   Terminal palette: bg #0b0c0b, ink #d7dad5, dim #6b706a, line #262a25. */
+.sc-layout,.sc-game{
+ --tm-bg:#0b0c0b;--tm-ink:#d7dad5;--tm-dim:#6b706a;--tm-line:#262a25;--tm-add:#79d18a;--tm-del:#e06c6c;--tm-sel:#1c211b;
+ --tm-font:JetLC,ui-monospace,'SF Mono',SFMono-Regular,Menlo,Consolas,monospace
+}
 .sc-presence{
  position:absolute;inset:0;z-index:5;pointer-events:none;user-select:none;overflow:hidden;
- font:600 11px/1.35 InterLC,system-ui,sans-serif
+ font:400 10px/16px var(--tm-font);color:var(--tm-ink)
 }
 .sc-presence [hidden]{display:none!important}
+.sc-presence.sc-collapsed :is(.sc-focus,.sc-avatar){display:none}
+
+/* A 1px box in the agent color with a faint tint and an inset title. */
 .sc-presence .sc-focus{
- position:absolute;border:1.5px solid var(--sc-ink);border-radius:7px;
- background:color-mix(in srgb,var(--sc-ink) 4%,transparent);
- box-shadow:0 0 0 1px #0507108a,inset 0 0 0 1px #05071065;
+ position:absolute;border:1px solid var(--sc-ink);
+ background:color-mix(in srgb,var(--sc-ink) 7%,transparent);
  animation:sc-focus-out .35s 11.65s both
 }
 .sc-focus span{
- position:absolute;pointer-events:auto;cursor:default;width:max-content;max-width:204px;
- overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:-.01em;
- padding:3px 7px;border-radius:5px;background:var(--sc-ink);color:#090d12;
- box-shadow:0 1px 6px #0006;font-weight:680
+ position:absolute;top:-9px;left:6px;pointer-events:auto;cursor:default;
+ width:max-content;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+ padding:0 4px;line-height:16px;background:var(--tm-bg);color:var(--sc-ink)
 }
 .sc-focus:not(.sc-linked) .sc-shared{visibility:hidden}
 @keyframes sc-focus-out{from{opacity:1}to{opacity:0}}
 
-/* The sprite is a copy of the 9×8 crew icon, with each pixel rendered at 4×. */
-.sc-avatar{
- position:absolute;left:-18px;top:-16px;width:36px;height:32px;
- color:var(--sc-ink);z-index:1;will-change:transform
+/* A named block cursor. The avatar is a 1px anchor at the box corner. */
+.sc-avatar{position:absolute;left:0;top:0;width:1px;height:1px;z-index:1;will-change:transform;transition:opacity .15s linear}
+.sc-avatar.sc-arriving{visibility:hidden}
+.sc-avatar.sc-returning{opacity:0}
+.sc-cursor{
+ position:absolute;right:0;top:2px;white-space:nowrap;padding:0 5px;
+ background:var(--sc-ink);color:#0b0c0b;font-weight:700;line-height:16px
 }
-.sc-bot{position:relative;width:100%;height:100%;animation:sc-bob 2.2s ease-in-out infinite}
-.sc-bot .crew-bot{
- display:block;width:100%;height:100%;fill:currentColor;shape-rendering:crispEdges;
- filter:drop-shadow(0 2px 0 #080b15) drop-shadow(0 -1px 2px #080b15) drop-shadow(0 0 7px color-mix(in srgb,var(--sc-ink) 42%,transparent))
-}
-.sc-keys{
- position:absolute;left:7px;bottom:-3px;width:22px;height:5px;
- background:#0b0d16;border:1px solid currentColor;border-radius:2px
-}
-.sc-keys i{
- position:absolute;left:-3px;top:-5px;width:7px;height:5px;background:currentColor;
- box-shadow:0 0 0 1px #0b0d16;animation:sc-type .36s steps(2) alternate infinite
-}
-.sc-keys i+i{left:auto;right:-3px;animation-delay:-.36s}
-.sc-spark{
- position:absolute;bottom:2px;left:0;font:700 11px var(--mono,monospace);opacity:0;
- text-shadow:0 1px 3px #080910;animation:sc-sparkle 1.8s ease-out infinite
-}
-.sc-spark+.sc-spark{left:30px;animation-delay:-.6s;--spark-x:15px}
-.sc-spark:last-child{left:14px;animation-delay:-1.2s;--spark-x:3px}
+.sc-cursor b{font-weight:inherit;text-transform:lowercase}
+.sc-cursor::after{content:"▌";margin-left:2px;animation:sc-blink 1s steps(1) infinite}
+@keyframes sc-blink{50%{opacity:0}}
+
+/* The last two changed lines as a real diff. */
 .sc-bubble{
- position:absolute;left:calc(100% + 11px);top:50%;transform:translateY(-50%);
- width:max-content;max-width:min(180px,var(--sc-room,180px));border-radius:7px;padding:4px 7px;
- border:1px solid color-mix(in srgb,var(--sc-ink) 48%,transparent);
- background:#090d17ed;box-shadow:0 3px 9px #0004;transition:opacity .2s
+ position:absolute;left:6px;top:2px;width:max-content;max-width:320px;
+ padding:3px 8px;background:#0b0c0bee;border-left:2px solid var(--sc-ink)
 }
-.sc-mirror .sc-bubble{left:auto;right:calc(100% + 11px)}
-.sc-bubble b,.sc-bubble code{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sc-bubble b{font-weight:680;line-height:16px}
-.sc-bubble code{margin:2px 0 0;color:#e5e9f6;font:500 10px/1.45 var(--mono,monospace);white-space:pre}
-.sc-bubble code:empty,.sc-celebrating .sc-bubble code{display:none}
-.sc-avatar.sc-flying .sc-bubble,.sc-avatar.sc-returning .sc-bubble{opacity:0}
-.sc-avatar:is(.sc-flying,.sc-returning,.sc-celebrating) :is(.sc-keys,.sc-spark){display:none}
-.sc-avatar.sc-placing .sc-bot{animation:sc-place .65s ease-in-out}
-.sc-avatar.sc-placing::after{
- content:"";position:absolute;inset:0;border:2px solid currentColor;border-radius:50%;
- opacity:0;animation:sc-land .44s .17s ease-out
-}
-.sc-avatar.sc-celebrating .sc-bot{animation:sc-cheer .65s .5s ease-out}
-.sc-avatar.sc-celebrating .sc-bubble b::after{content:" ✓"}
-@keyframes sc-bob{50%{transform:translateY(-4px)}}
-@keyframes sc-type{to{transform:translateY(3px)}}
-@keyframes sc-sparkle{
- 0%,70%{opacity:0}
- 15%{opacity:1}
- 70%,100%{transform:translate(var(--spark-x,-15px),-39px)}
-}
-@keyframes sc-place{
- 16%{transform:translateY(-7px) scale(.94,1.07)}
- 38%{transform:translateY(9px) scale(1.14,.82)}
- 66%{transform:translateY(-3px)}
-}
-@keyframes sc-land{from{opacity:.95;transform:scale(.5)}to{opacity:0;transform:scale(2.2)}}
-@keyframes sc-cheer{
- 30%{transform:translateY(-16px) rotate(-10deg)}
- 52%{transform:translateY(-12px) rotate(10deg)}
- 78%{transform:translateY(2px) scale(1.08,.93)}
-}
+.sc-mirror .sc-bubble{left:auto;right:0;top:20px}
+.sc-bubble code{display:block;font:inherit;white-space:pre;overflow:hidden}
+.sc-bubble code span{display:block;overflow:hidden;text-overflow:ellipsis}
+.sc-bubble .sc-add{color:var(--tm-add)}
+.sc-bubble .sc-del{color:var(--tm-del)}
+.sc-avatar.sc-placing .sc-bubble{animation:sc-edit-flash .6s steps(2) 1}
+@keyframes sc-edit-flash{from{background:color-mix(in srgb,var(--sc-ink) 22%,#0b0c0b)}}
 
 .sc-presence .sc-linked{z-index:3}
-.sc-focus.sc-linked,.sc-avatar.sc-linked .sc-bubble{box-shadow:0 0 0 2px var(--sc-ink),0 0 15px color-mix(in srgb,var(--sc-ink) 40%,transparent)}
-.sc-crew .crew-card.sc-linked,.sc-game :is(.sc-version,.sc-edit).sc-linked{
- border-color:var(--sc-ink);box-shadow:inset 0 0 0 1px var(--sc-ink);
- background:color-mix(in srgb,var(--sc-ink) 13%,#10131e)
+.sc-focus.sc-linked{outline:1px solid var(--sc-ink);outline-offset:2px}
+.sc-avatar.sc-linked .sc-bubble{background:color-mix(in srgb,var(--sc-ink) 12%,#0b0c0b)}
+
+/* Play mode: one status line, and o brings the boxes back. */
+.sc-status{
+ position:absolute;left:0;right:0;bottom:0;z-index:6;display:flex;align-items:center;gap:14px;
+ padding:3px 10px;background:#0b0c0bd9;border-top:1px solid var(--tm-line);
+ font:400 11px/18px var(--tm-font);color:var(--tm-dim);white-space:nowrap;overflow:hidden
 }
+.sc-status-crew{display:flex;gap:8px;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.sc-status-crew b{font-weight:500;text-transform:lowercase}
+.sc-status-crew i{font-style:normal;margin:0 2px}
+.sc-game .sc-status button{
+ margin-left:auto;flex:none;padding:0 5px;height:18px;border:1px solid var(--tm-line);border-radius:0;
+ background:transparent;color:var(--tm-dim);font:inherit;cursor:pointer
+}
+.sc-game .sc-status button:hover,.sc-game .sc-status button[aria-pressed=true]{color:var(--tm-ink);border-color:var(--tm-dim)}
+
 @media(prefers-reduced-motion:reduce){
  .sc-presence *,.sc-presence *::after{animation:none!important;transition:none!important}
- .sc-spark,.sc-avatar.sc-placing::after{display:none}
 }
+
+/* Terminal focus ring, quieter than the app-wide accent ring. */
+:is(.sc-layout,.sc-game) button:focus-visible{outline:1px solid var(--crew-ink,var(--author,var(--tm-dim)))!important;outline-offset:-1px!important}

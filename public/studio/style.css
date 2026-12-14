@@ -202,12 +202,6 @@ button.popup:enabled:hover,#decision button:hover{border-color:var(--dim)}
 .compare{display:block;margin:12px 10px 0;font-size:13px;text-decoration:none}
 #toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:20;padding:10px 15px;background:var(--raised);border:1px solid var(--edge);border-radius:10px;color:var(--fg)}
 
-/* The empty sidecar is a prepared grid, not missing content. */
-.sc-crew .crew-empty{position:relative;isolation:isolate;overflow:hidden;border-radius:10px;color:#aab3c0}
-.sc-crew .crew-ghost{position:absolute;inset:18% 0;z-index:-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--crew-gap);pointer-events:none}
-.sc-crew .crew-ghost i{display:block;border:1px solid #ffffff0b;border-radius:9px;box-shadow:inset 0 0 0 1px #0005;background:#ffffff02}
-.sc-crew .crew-empty>span{position:relative;z-index:1;padding:6px 14px;border:1px solid #ffffff12;border-radius:999px;background:#0d0e12;font:500 13px/1.5 var(--sans,Inter,system-ui,sans-serif)}
-
 /* Layout presets and shared inspector */
 #board{overflow:hidden;min-height:0}
 #studio:not(.display) #board{--sb-border:var(--line);--sb-faint:var(--dim);--ink:var(--fg);--g:var(--green);--c:var(--accent);--r:var(--red);background:var(--surface);border-left:1px solid var(--line);color:var(--fg)}

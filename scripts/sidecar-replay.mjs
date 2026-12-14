@@ -12,27 +12,28 @@ const {title,agents,ships}=JSON.parse(readFileSync(join(fixture,'session.json'),
 const docs=resolve('docs/refinement/video-preview')
 
 // Observe what actually paints, independently of when an RPC item was sent.
-// Sample flight positions as well as each distinct caption, edit and effect.
+// Sample cursor positions as well as each distinct title, edit and effect.
 function observeReplay(){
  const start=performance.now(),log=[],positions=new Map()
  let previous=new Set()
  const elapsed=()=>Math.round(performance.now()-start)
  const sample=()=>{
   const visible=new Set()
-  for(const node of document.querySelectorAll('.sc-avatar,.sc-focus,.sc-wipe,.sc-caption,.sc-change,.sc-pulse,.sc-edit,.sc-activity,.sc-snapshot figcaption span,.sc-mode,.sc-errors,.sc-wait span')){
-   const box=node.getBoundingClientRect()
+  for(const node of document.querySelectorAll('.sc-avatar,.sc-focus,.sc-change,.sc-version.sc-fresh,.sc-edit,.sc-activity,.sc-clip-title,.sc-status-crew,.sc-mode,.sc-errors,.sc-wait span')){
+   // A cursor is a zero-size anchor. Its visible tag is the named block.
+   const box=(node.matches('.sc-avatar')?node.querySelector('.sc-cursor'):node).getBoundingClientRect()
    if(!box.width||!box.height||!node.checkVisibility({opacityProperty:true,visibilityProperty:true}))continue
    const id=node.dataset.agent||''
    if(node.matches('.sc-avatar')){
     const x=Math.round(box.left+box.width/2),y=Math.round(box.top+box.height/2)
-    const state=['returning','placing','celebrating','flying'].find(s=>node.classList.contains('sc-'+s))||'working'
+    const state=['returning','placing','flying'].find(s=>node.classList.contains('sc-'+s))||'working'
     const old=positions.get(id)
     if(!old||old.state!==state||Math.hypot(old.x-x,old.y-y)>20){
      const point={ms:elapsed(),event:'avatar',id,state,x,y}
      log.push(point);positions.set(id,point)
     }
    }else{
-    const event=node.classList[0]||(node.closest('.sc-snapshot')?'clip':'waiting')
+    const event=node.classList[0]||'waiting'
     const label=node.textContent.trim(),key=[id,event,label].join('|')
     if(!previous.has(key))log.push({ms:elapsed(),event,id,label})
     visible.add(key)
@@ -53,25 +54,51 @@ function saveVideo(frames){
   {windowsHide:true,input:Buffer.concat(frames)})
 }
 
-async function checkPlayback(p,clips){
+async function checkPlayback(p,clips,screenshot){
  const q=selector=>p.locator(selector)
  const playing=(selector,name)=>p.waitForFunction(([selector,name])=>{
   const video=document.querySelector(selector)
   return video?.currentSrc.endsWith('/'+name)&&!video.paused&&video.currentTime>.08&&video.videoWidth>0
  },[selector,name])
- const chip=q('.sc-version[data-version="1"]')
- await chip.hover()
- await playing('.sc-version video',clips[0])
+ // Hovering a log row only links its agent. Selecting it plays the clip.
+ const row=n=>q('.sc-version[data-version="'+n+'"]')
+ await row(1).hover()
  await q('.crew-card.sc-linked').filter({hasText:'Scout'}).waitFor()
- await chip.click()
+ assert.equal(await q('.sc-version video').count(),0,'Hover must not play a clip')
+ assert(await q('.sc-snapshot').isHidden())
+ await row(1).click()
  await playing('.sc-snapshot video',clips[0])
- assert.match(await q('.sc-snapshot figcaption span').textContent(),/v1 · Skiff enters orbit · Scout/)
- await q('.sc-snapshot button').click()
+ assert.equal(await row(1).getAttribute('aria-pressed'),'true')
+ assert.match(await q('.sc-clip-title').textContent(),/^v1 [0-9a-f]{4} {2}scout · Skiff enters orbit$/)
+ assert.equal(await q('.sc-clipbar b').textContent(),'▶ clip')
+ await p.waitForFunction(()=>/^\d\d:\d\d \/ \d\d:\d\d$/.test(document.querySelector('.sc-clipbar time').textContent)
+  &&parseFloat(document.querySelector('.sc-progress i').style.width)>0)
+ assert(await q('.sc-presence').isHidden(),'Live boxes stay visible while reviewing')
+ // Arrow keys step between versions. The second one outlines its change.
+ await p.keyboard.press('ArrowRight')
+ await playing('.sc-snapshot video',clips[1])
+ assert.equal(await row(2).getAttribute('aria-pressed'),'true')
+ assert.equal(await row(1).getAttribute('aria-pressed'),'false')
+ await q('.sc-snapshot .sc-change span').filter({hasText:'changed · moons.css +2 -1'}).waitFor()
+ await q('.sc-diffpane').filter({hasText:'diff v1..v2  moons.css'}).waitFor()
+ assert(await q('.sc-crew').isHidden(),'Agent table should give way to the version diff')
+ await p.mouse.move(0,0)
+ await screenshot('review')
+ await p.keyboard.press('ArrowLeft')
+ await playing('.sc-snapshot video',clips[0])
+ await p.keyboard.press('Escape')
+ await q('.sc-snapshot').waitFor({state:'hidden'})
+ assert(await q('.sc-crew').isVisible())
+ assert(await q('.sc-presence').isVisible())
+ await row(3).click()
+ await playing('.sc-snapshot video',clips[2])
+ await q('.sc-live').click()
  await q('.sc-snapshot').waitFor({state:'hidden'})
  await q('.sc-play-build').click()
  for(const [i,file] of clips.entries()){
   await playing('.sc-snapshot video',file)
-  assert((await q('.sc-snapshot figcaption span').textContent()).includes(ships[i].note))
+  assert((await q('.sc-clip-title').textContent()).includes(ships[i].note))
+  assert.equal(await q('.sc-clipbar b').textContent(),'▶ build '+(i+1)+'/'+clips.length)
  }
  await q('.sc-snapshot').waitFor({state:'hidden'})
 }
@@ -89,7 +116,8 @@ export async function replayBuild(options){
  }
 }
 
-async function run({p,root,origins,studio,notify,errors,record}){
+async function run(options){
+ const {p,root,origins,studio,notify,errors,record}=options
  const q=selector=>p.locator(selector)
  const screenshot=name=>p.screenshot({path:join(record?docs:root,name+'.png')})
  const frames=[]
@@ -136,11 +164,16 @@ async function run({p,root,origins,studio,notify,errors,record}){
   assert.deepEqual(errors,[])
   clips.push(basename(clip))
   tool(agent,'preview_ship',{url,file,clip,errors,note})
+  // The new row lands on top of the log and flashes once. The cursor clears.
   await by('.sc-version.sc-latest',agent).waitFor()
   assert.equal(await q('.sc-version').count(),n)
-  await q('.sc-caption').filter({hasText:note}).waitFor()
-  if(n>1)await q('.sc-wipe').waitFor()
-  if(n===2)await q('.sc-change').first().waitFor()
+  const top=q('.sc-chips .sc-version').first()
+  assert.equal(await top.getAttribute('data-version'),String(n))
+  const name=agents.find(a=>a.id===agent).name
+  assert.deepEqual(await top.evaluate(el=>[...el.children].slice(0,4).map(c=>c.textContent)),['v'+n,basename(file).slice(-10,-6),name,note])
+  await by('.sc-version.sc-fresh',agent).waitFor({timeout:1200})
+  await by('.sc-avatar',agent).waitFor({state:'detached'})
+  if(n===2)await q('.sc-effects .sc-change').first().waitFor()
  }
 
  await p.evaluate(observeReplay)
@@ -166,26 +199,29 @@ async function run({p,root,origins,studio,notify,errors,record}){
  await p.waitForTimeout(500)
  await ship(1,first)
  await frame.locator('#game[data-demo=on]').waitFor()
- await q('.sc-mode').filter({hasText:'Demo'}).waitFor()
+ await q('.sc-mode').filter({hasText:'[demo]'}).waitFor()
  assert.equal(await q('.sc-badge b').textContent(),'Agent preview')
  assert.equal(await q('.sc-badge span').textContent(),'orbit/')
  const initial=await canvas.getAttribute('data-ticks')
  const nav=[]
  p.on('framenavigated',f=>{if(f.parentFrame())nav.push(f.url())})
- const game=await canvas.boundingBox()
+ const game=await canvas.boundingBox(),foot=await q('.sc-foot').boundingBox()
  const [x,y,w,h]=ships[1].rect
  const rect={x:x*game.width,y:y*game.height,w:w*game.width,h:h*game.height}
  tool('sky','preview_focus',{rect,note:ships[1].focus})
  await by('.sc-focus','sky').waitFor()
  tool('stars','preview_focus',{selector:ships[2].selector,note:ships[2].focus})
  await by('.sc-focus','stars').waitFor()
+ assert.match(await by('.sc-focus','sky').locator('span').textContent(),/^nova: canvas \d+,\d+ \d+×\d+$/)
+ assert.equal(await by('.sc-focus','stars').locator('span').textContent(),'atlas: #hud')
  async function verifySpot(agent,target){
-  await by('.sc-avatar:not(.sc-flying)',agent).waitFor()
+  await by('.sc-avatar:not(.sc-flying):not(.sc-arriving)',agent).locator('.sc-cursor').waitFor()
   assert(await card(agent).evaluate(el=>el.classList.contains('crew-away')))
   const area=await by('.sc-focus',agent).boundingBox()
-  for(const k of ['x','y','width','height'])assert(Math.abs(area[k]-target[k])<4,agent+' focus '+k+' off target')
-  const bot=await by('.sc-avatar',agent).boundingBox()
-  assert(Math.hypot(bot.x+bot.width/2-area.x-area.width,bot.y+bot.height/2-area.y-area.height)<25,agent+' missed target')
+  for(const k of ['x','y','width','height'])assert(Math.abs(area[k]-target[k])<4,agent+' focus '+k+' off target ('+area[k].toFixed(1)+' vs '+target[k].toFixed(1)+')')
+  // The named cursor hangs from the box's bottom-right corner.
+  const tag=await by('.sc-avatar',agent).locator('.sc-cursor').boundingBox()
+  assert(Math.hypot(tag.x+tag.width-area.x-area.width,tag.y-area.y-area.height)<30,agent+' missed target')
  }
  await verifySpot('sky',{x:game.x+rect.x,y:game.y+rect.y,width:rect.w,height:rect.h})
  await verifySpot('stars',await frame.locator('#hud').boundingBox())
@@ -198,9 +234,10 @@ async function run({p,root,origins,studio,notify,errors,record}){
   writeFileSync(css,change)
   edit(agent,css,'@@\n-'+previous+'\n+'+change.replace('\n','\n+'))
   await by('.sc-avatar.sc-placing',agent).waitFor()
-  await by('.sc-pulse',agent).filter({hasText:path}).waitFor()
+  // The cursor's diff keeps the last two changed lines, colored by sign.
+  await by('.sc-avatar',agent).locator('.sc-bubble .sc-add').filter({hasText:'--build: '+n}).waitFor()
   const line=by('.sc-edit',agent)
-  assert.match(await line.innerText(),/\.css\s*\+2\s*−1/)
+  assert.match(await line.innerText(),/\.css\s*\+2\s*-1/)
   await canvas.evaluate((canvas,n)=>new Promise((resolve,reject)=>{
    const limit=performance.now()+4000
    function check(){
@@ -215,6 +252,7 @@ async function run({p,root,origins,studio,notify,errors,record}){
   await by('.sc-focus.sc-linked',agent).waitFor()
   await p.mouse.move(0,0)
   if(n===2)await screenshot('placing')
+  if(n===2&&options.shots)await p.screenshot({path:join(options.shots,'building.png')})
   await ship(n)
   if(n===2)message('The skiff now circles the planet beneath two moons. Next up, collecting stars.')
   assert.deepEqual(nav,[],'A stylesheet edit reloaded the iframe')
@@ -222,7 +260,7 @@ async function run({p,root,origins,studio,notify,errors,record}){
  await p.waitForTimeout(1000)
  await screenshot('shipped')
  if(record)await p.screencast.stop()
- assert.deepEqual(await q('.sc-version').evaluateAll(nodes=>nodes.map(el=>el.dataset.agent)),ships.map(s=>identities[s.agent]))
+ assert.deepEqual(await q('.sc-version').evaluateAll(nodes=>nodes.map(el=>el.dataset.agent)),ships.map(s=>identities[s.agent]).reverse())
 
  // Leave one avatar working while checking the real idle timer. A long tool
  // call must produce an activity line before twenty seconds elapse.
@@ -234,17 +272,36 @@ async function run({p,root,origins,studio,notify,errors,record}){
  await frame.locator('#game[data-demo=off]:focus').waitFor()
  assert(await q('.sc-media iframe').evaluate(el=>el===document.activeElement))
  const paused=await canvas.getAttribute('data-ticks')
- await q('.sc-mode').filter({hasText:"You're playing"}).waitFor()
+ await q('.sc-mode').filter({hasText:'[manual]'}).waitFor()
+ // Playing collapses the overlay to a single status line. o brings it back.
+ await q('.sc-status').waitFor()
+ assert(await by('.sc-focus','stars').isHidden())
+ assert(await by('.sc-avatar','stars').locator('.sc-cursor').isHidden())
+ assert.match(await q('.sc-status-crew').textContent(),/Atlas/)
+ assert.equal(await q('.sc-overlay-toggle').textContent(),'overlay hidden · o')
  await p.waitForTimeout(200)
  assert.equal(await canvas.getAttribute('data-ticks'),paused)
+ await p.mouse.move(0,0)
+ await screenshot('play')
+ if(options.shots)await p.screenshot({path:join(options.shots,'play.png')})
+ await q('.sc-overlay-toggle').click()
+ await by('.sc-focus','stars').waitFor()
+ assert.equal(await q('.sc-overlay-toggle').textContent(),'overlay on · o')
+ if(options.shots)await p.screenshot({path:join(options.shots,'play-overlay.png')})
+ await p.keyboard.press('o')
+ await by('.sc-focus','stars').waitFor({state:'hidden'})
  await q('.sc-watch-demo').click()
  await frame.locator('#game[data-demo=on]').waitFor()
+ await q('.sc-status').waitFor({state:'hidden'})
+ await by('.sc-focus','stars').waitFor()
  await by('.sc-activity','stars').filter({hasText:'main.js'}).waitFor({timeout:14000})
- await by('.sc-avatar.sc-returning','stars').waitFor({timeout:13000})
- await by('.sc-avatar','stars').waitFor({state:'detached'})
+ await by('.sc-avatar','stars').waitFor({state:'detached',timeout:14000})
  assert(performance.now()-quiet>19000,'Avatar returned before the idle threshold')
  assert(!(await card('stars').evaluate(el=>el.classList.contains('crew-away'))))
- await checkPlayback(p,clips)
+ await checkPlayback(p,clips,async name=>{
+  await screenshot(name)
+  if(options.shots)await p.screenshot({path:join(options.shots,name+'.png')})
+ })
 
  // A reduced-motion user still gets the outlines. Verify the live selector
  // updates after resizing, without starting a flight or an animated bot.
@@ -284,12 +341,12 @@ async function run({p,root,origins,studio,notify,errors,record}){
  writeFileSync(join(record?docs:root,'events.json'),trace)
  if(record)saveVideo(frames)
  for(const agent of ['sky','stars']){
+  // Cursors appear in the preview, never fly in from the agent table.
   const path=log.filter(e=>e.event==='avatar'&&e.id===identities[agent])
-  const flight=path.slice(0,path.findIndex(e=>e.state==='placing')).filter(e=>e.state==='flying')
-  assert(flight.length>1&&flight[0].y-flight.at(-1).y>150,agent+' did not travel from crew to preview')
-  assert(path.some(e=>e.state==='placing')&&path.some(e=>e.state==='celebrating'))
-  const back=path.filter(e=>e.state==='returning')
-  assert(back.length>1&&back.at(-1).y>back[0].y+40,agent+' did not fly home')
+  assert(path.length&&path[0].y<foot.y,agent+' cursor did not appear in the preview')
+  assert(path.some(e=>e.state==='placing'),agent+' never edited')
+  assert(!path.some(e=>e.state==='celebrating'))
+  assert(log.some(e=>e.event==='sc-version'&&e.id===identities[agent]),agent+' log row did not flash')
  }
  assert(longest<15000,'Too long between visible changes: '+longest+' ms')
  await q('.sc-source').click()
@@ -297,5 +354,5 @@ async function run({p,root,origins,studio,notify,errors,record}){
  await p.setViewportSize({width:900,height:900})
  await p.screenshot({path:join(root,'agent-preview-900x900.png')})
  assert.deepEqual(errors,['Star counter test'])
- console.log('Passed live preview, 3 ships, clips, montage, demo controls, focus geometry, avatar round-trips, CSS swap, errors and subfolder switch. Longest visible gap:',longest,'ms.')
+ console.log('Passed live preview, 3 ships, clips, montage, demo controls, focus geometry, cursors, play mode, log review, CSS swap, errors and subfolder switch. Longest visible gap:',longest,'ms.')
 }

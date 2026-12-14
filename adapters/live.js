@@ -76,21 +76,43 @@
   }
 
   // Return viewport coordinates. The parent owns all overlay rendering.
+  // Elements can change size on their own (a score gaining digits, a font
+  // loading), so watch the matched elements and the DOM as well as the window.
+  const sizes=window.ResizeObserver?new ResizeObserver(()=>measure()):null
+  let watched=new Set(),pending=0
+  function watch(elements){
+    if(!sizes)return
+    for(const el of watched)if(!elements.has(el))sizes.unobserve(el)
+    for(const el of elements)if(!watched.has(el))sizes.observe(el)
+    watched=elements
+  }
+  function later(){
+    if(!pending&&targets.size)pending=requestAnimationFrame(()=>{pending=0;measure()})
+  }
+  if(window.MutationObserver)new MutationObserver(later).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style','hidden'],characterData:true})
   function measure(){
+    const elements=new Set()
     for(const [id,target] of targets){
       let rect
       if(target.selector){
         let el
         try{el=document.querySelector(target.selector)}catch{continue}
         if(!el)continue
+        elements.add(el)
         const {left,top,width,height}=el.getBoundingClientRect()
         rect={x:left,y:top,w:width,h:height}
       }else if(target.rect){
         const {x,y,w,h}=target.rect
         rect={x:x-scrollX,y:y-scrollY,w,h}
       }
-      if(rect)send('rect',{id,rect,width:innerWidth,height:innerHeight})
+      if(!rect)continue
+      // Skip unchanged geometry so DOM churn in a game loop stays quiet.
+      const key=[rect.x,rect.y,rect.w,rect.h,innerWidth,innerHeight].join()
+      if(target.sent===key)continue
+      target.sent=key
+      send('rect',{id,rect,width:innerWidth,height:innerHeight})
     }
+    watch(elements)
   }
   addEventListener('resize',measure)
   addEventListener('scroll',measure,true)
@@ -185,7 +207,8 @@
       if(data.larp==='hello'){ready();send('errors',{errors})}
     }else if(data.larp==='focus'&&typeof data.id==='string'){
       if(data.clear)targets.delete(data.id)
-      else{targets.set(data.id,data);measure()}
+      else{targets.set(data.id,{selector:data.selector,rect:data.rect});measure()}
+      if(!targets.size)watch(new Set())
     }
   })
 })()

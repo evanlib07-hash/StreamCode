@@ -1,59 +1,47 @@
 // The entire crew shares a layer in the host document. A preview can report
 // geometry, but never supplies markup, colors, code, names or agent identities.
-const LIMIT=8, FOCUS_MS=12000, IDLE_MS=20000
+const LIMIT=8, IDLE_MS=20000, MOVE_MS=160
 const clamp=(n,lo,hi)=>Math.max(lo,Math.min(n,hi))
-const center=(el,origin)=>{
- const box=el.getBoundingClientRect()
- return {x:box.left-origin.left+box.width/2,y:box.top-origin.top+box.height/2}
-}
-const offset=(x,y,scale=1)=>'translate('+x+'px,'+y+'px) scale('+scale+')'
+const offset=(x,y)=>'translate('+x+'px,'+y+'px)'
+const hits=(a,b)=>a.left<b.right+3&&a.right>b.left-3&&a.top<b.bottom+3&&a.bottom>b.top-3
+const round=n=>Math.round(n)
 
-// Sample a curved arc between the current on-screen position and the next
-// destination. The browser interpolates the frames, including during a resize.
-function fly(a,from,to,back,reduced){
- const {avatar}=a
- a.flight?.cancel()
- a.dest=to
- avatar.style.transform=offset(to.x,to.y,back?.5:1)
- const distance=Math.hypot(to.x-from.x,to.y-from.y)
- if(reduced||distance<2){
-  avatar.classList.remove('sc-flying')
-  return
- }
- const lift=Math.min(distance*.22,88),bend=from.x<to.x?-1:1
- const frames=Array.from({length:13},(_,i)=>{
-  const t=i/12,k=4*t*(1-t)
-  const x=from.x+(to.x-from.x)*t+bend*lift*k*.6
-  const y=from.y+(to.y-from.y)*t-lift*k
-  return {transform:offset(x,y,back?1-t*.5:from.slot?.5+t*.5:1)}
- })
- avatar.classList.add('sc-flying')
- const animation=avatar.animate(frames,{duration:back?580:clamp(300+distance*.8,350,790),easing:'cubic-bezier(.32,.04,.17,1)'})
- a.flight=animation
- animation.onfinish=()=>avatar.classList.remove('sc-flying')
- return animation
+// A cursor hangs below a focus corner, extending left. Its diff sits to the
+// right of the corner or, when mirrored, below the cursor and extending left.
+function footprint(px,py,mirror,{cw,ch,bw,bh}){
+ const rects=[{left:px-cw,top:py+2,right:px,bottom:py+2+ch}]
+ if(bw)rects.push(mirror
+  ?{left:px-bw,top:py+4+ch,right:px,bottom:py+4+ch+bh}
+  :{left:px+6,top:py+2,right:px+6+bw,bottom:py+2+bh})
+ return rects
 }
 
 // Try nearby points in rings. Keep the focus geometry exact even when several
-// agents are working on the same component.
-function separate(x,y,w,h,occupied,bubble){
- const bottom=Math.max(h/2,h-89),top=Math.min(83,bottom)
+// agents are working on the same component, and keep cursors and diffs apart.
+function separate(x,y,w,h,occupied,size,top){
+ const inside=r=>r.left>=2&&r.right<=w-2&&r.top>=top&&r.bottom<=h-2
  for(let i=0;i<65;i++){
-  const angle=i*Math.PI/4,radius=Math.ceil(i/8)*78
-  const px=Math.round(clamp(x+radius*Math.cos(angle),32,w-32))
-  const py=Math.round(clamp(y+radius*Math.sin(angle),top,bottom))
-  for(const mirror of [px>w/2,px<=w/2]){
-   const room=mirror?px:w-px
-   if(i<64&&room<Math.min(104,w/2))continue
-   const extent=Math.min(bubble+36,room)
-   const left=px-(mirror?extent:27),right=px+(mirror?27:extent)
-   if(i===64||occupied.every(p=>Math.abs(py-p.y)>p.clearance||left>p.right||right<p.left)){
-    occupied.push({left,right,y:py,clearance:62})
-    return {x:px,y:py,mirror,room}
+  const angle=i*Math.PI/4,radius=Math.ceil(i/8)*28
+  const px=round(clamp(x+radius*Math.cos(angle),size.cw+2,w-2))
+  const py=round(clamp(y+radius*Math.sin(angle),top-2,h-size.ch-4))
+  for(const mirror of [false,true]){
+   if(mirror&&!size.bw)continue
+   const rects=footprint(px,py,mirror,size)
+   if(rects.every(inside)&&rects.every(r=>occupied.every(o=>!hits(r,o)))){
+    occupied.push(...rects)
+    return {x:px,y:py,mirror}
    }
   }
  }
+ const px=round(clamp(x,size.cw+2,w-2)),py=round(clamp(y,top-2,h-size.ch-4))
+ const mirror=!!size.bw&&px+6+size.bw>w-2
+ occupied.push(...footprint(px,py,mirror,size))
+ return {x:px,y:py,mirror}
 }
+
+// "nova: canvas 468,182 264×264" or "atlas: #hud". Text only, never markup.
+const title=(name,event)=>name.toLowerCase()+': '+(event.selector?String(event.selector).slice(0,120)
+ :'canvas '+round(event.rect.x)+','+round(event.rect.y)+' '+round(event.rect.w)+'×'+round(event.rect.h))
 
 export function presence(layout){
  const game=layout.querySelector('.sc-game'),media=game.querySelector('.sc-media')
@@ -63,9 +51,15 @@ export function presence(layout){
  layer.className='sc-presence'
  layer.setAttribute('aria-hidden','true')
  layout.append(layer)
+ // Play mode collapses everything to one status line at the bottom of the game.
+ const status=document.createElement('div')
+ status.className='sc-status';status.hidden=true
+ status.innerHTML='<span class="sc-status-crew"></span><button type="button" class="sc-overlay-toggle" aria-pressed="false" title="Show agent boxes (o)"></button>'
+ game.append(status)
+ const statusCrew=status.firstChild,toggle=status.lastChild
  const reduced=matchMedia('(prefers-reduced-motion:reduce)')
- const team=new Map(),touches=new Map()
- let roster=[],patches={},session,seen=null,raf=0
+ const team=new Map(),touches=new Map(),lastFile=new Map()
+ let roster=[],patches={},session,seen=null,raf=0,shown=false
  const card=id=>layout.querySelector('.crew-card[data-agent="'+CSS.escape(id)+'"]')
 
  function send(id,target){
@@ -89,12 +83,23 @@ export function presence(layout){
   }
  }
 
+ // The last two changed lines as a real diff: "-" removals, "+" additions.
  function paintBubble(a){
   const patch=patches[a.id]
+  const lines=patch?.lines?.length&&(patch.proposed||patch.name===a.file)
+   ?patch.lines.slice(-2).map(line=>String(line).slice(0,1)+' '+String(line).slice(1).trim().slice(0,60)):[]
+  const key=lines.join('\n')
+  if(key===a.code)return
+  a.code=key
   const code=a.avatar.querySelector('code')
-  const text=patch?.lines?.length&&(patch.proposed||patch.name===a.file)
-   ?patch.lines.slice(-2).map(line=>line.trim().slice(0,60)).join('\n'):''
-  if(text!==code.textContent){code.textContent=text;schedule()}
+  code.replaceChildren(...lines.map(line=>{
+   const row=document.createElement('span')
+   row.className=line[0]==='-'?'sc-del':line[0]==='+'?'sc-add':''
+   row.textContent=line
+   return row
+  }))
+  a.avatar.querySelector('.sc-bubble').hidden=!lines.length
+  schedule()
  }
  function acquire(){
   let count=0,extra=0
@@ -102,22 +107,16 @@ export function presence(layout){
   for(const a of team.values()){
    if(a.avatar)continue
    if(count>=LIMIT){extra++;continue}
-   const slot=card(a.id)
-   if(!slot)continue
    const avatar=document.createElement('div')
-   avatar.className='sc-avatar'
+   avatar.className='sc-avatar sc-arriving'
    avatar.dataset.agent=a.id
    avatar.style.setProperty('--sc-ink',a.color)
-   avatar.innerHTML='<div class="sc-bot"><div class="sc-keys"><i></i><i></i></div><i class="sc-spark">{</i><i class="sc-spark">+</i><i class="sc-spark">}</i></div><div class="sc-bubble"><b></b><code></code></div>'
-   avatar.firstChild.prepend(slot.querySelector('.crew-bot').cloneNode(true))
+   avatar.innerHTML='<span class="sc-cursor"><b></b></span><div class="sc-bubble" hidden><code></code></div>'
    avatar.querySelector('b').textContent=a.name
-   const pos=slotPosition(a,layer.getBoundingClientRect())
-   avatar.style.transform=offset(pos.x,pos.y,.5)
-   if(!reduced.matches)avatar.classList.add('sc-flying')
-   else avatar.hidden=true
-   slot.classList.add('crew-away')
+   card(a.id)?.classList.add('crew-away')
    layer.append(avatar)
    a.avatar=avatar
+   a.code=null
    paintBubble(a)
    count++
   }
@@ -136,17 +135,15 @@ export function presence(layout){
    const agent=roster.find(agent=>agent.id===id)
    if(!agent)return
    const color=/^#[a-f0-9]{6}$/i.test(agent.color)?agent.color:'#68c9ff'
-   a={id,name:agent.name||agent.role||'Agent',color}
+   a={id,name:agent.name||agent.role||'Agent',color,spot:{}}
    team.set(id,a)
    acquire()
   }
   if(a.returning){
    a.returning=false
-   a.flight?.cancel()
-   a.avatar.classList.remove('sc-returning')
+   clearTimeout(a.leaving)
+   a.avatar?.classList.remove('sc-returning')
   }
-  a.shipped=0
-  a.avatar?.classList.remove('sc-celebrating')
   active(a)
   schedule()
   return a
@@ -170,12 +167,12 @@ export function presence(layout){
   focus.dataset.agent=id
   focus.style.setProperty('--sc-ink',a.color)
   focus.hidden=true
-  tag.textContent=a.name+(event.note?' · '+event.note:'')
-  tag.title=tag.textContent
+  tag.textContent=title(a.name,event)
+  tag.title=a.name+(event.note?' · '+event.note:'')
   focus.append(tag)
   layer.prepend(focus)
   a.focus=focus
-  a.fade=setTimeout(()=>clearTarget(a),FOCUS_MS)
+  // The box stays until this agent focuses elsewhere, ships, finishes or goes idle.
   send(id,a.target)
  }
  function place(id,event){
@@ -183,41 +180,32 @@ export function presence(layout){
   if(!a)return
   const key=event.previewPath||event.fileId||event.path
   if(a.target)touches.set(key,a.spot)
-  else a.spot=touches.get(key)
+  else a.spot=touches.get(key)||{}
   a.file=event.path
   if(!a.avatar)return
   paintBubble(a)
   clearTimeout(a.place)
   a.avatar.classList.remove('sc-placing')
-  // Restart even when two edits arrive during a single animation.
+  // Restart even when two edits arrive during a single highlight.
   void a.avatar.offsetWidth
   a.avatar.classList.add('sc-placing')
   a.place=setTimeout(()=>a.avatar?.classList.remove('sc-placing'),690)
  }
+ // A ship clears the cursor. The new log row flashes instead.
  function celebrate(id){
-  const a=spawn(id)
+  const a=team.get(id)
   if(!a)return
-  clearTarget(a)
-  a.shipped=performance.now()+1200
-  a.avatar?.classList.add('sc-celebrating')
+  dispose(a)
+  acquire()
  }
  function dispose(a){
   clearTarget(a)
-  clearTimeout(a.idle);clearTimeout(a.place)
+  clearTimeout(a.idle);clearTimeout(a.place);clearTimeout(a.leaving)
   a.flight?.cancel()
   a.avatar?.remove()
   card(a.id)?.classList.remove('crew-away')
   team.delete(a.id)
- }
- function slotPosition(a,origin){
-  const icon=card(a.id)?.querySelector('.crew-bot')
-  const box=layout.querySelector('.crew-cards').getBoundingClientRect()
-  if(icon&&icon.getBoundingClientRect().width){
-   const pos=center(icon,origin)
-   pos.y=clamp(pos.y,box.top-origin.top,box.bottom-origin.top-8)
-   return {...pos,slot:true}
-  }
-  return {x:origin.width/2,y:origin.height-12,slot:true}
+  paintStatus()
  }
  function home(id){
   const a=team.get(id)
@@ -225,81 +213,125 @@ export function presence(layout){
   const finish=()=>{dispose(a);acquire()}
   clearTarget(a)
   clearTimeout(a.idle)
-  // A final ship and turn completion can arrive in the same state update.
-  if(a.avatar&&a.shipped>performance.now()&&!reduced.matches){
-   a.idle=setTimeout(()=>home(id),a.shipped-performance.now())
-   return
-  }
-  if(!a.avatar||!a.dest||reduced.matches)return finish()
+  if(!a.avatar||reduced.matches)return finish()
+  // A short fade, then the row in the agent table shows the agent as idle.
   a.returning=true
   a.avatar.classList.add('sc-returning')
-  const origin=layer.getBoundingClientRect()
-  const flight=fly(a,center(a.avatar,origin),slotPosition(a,origin),true,false)
-  if(flight)flight.onfinish=finish
-  else finish()
+  a.leaving=setTimeout(finish,MOVE_MS)
+ }
+
+ function size(a){
+  const cursor=a.avatar.firstChild,bubble=a.avatar.lastChild
+  const cw=cursor.offsetWidth||a.name.length*6.2+22,ch=cursor.offsetHeight||16
+  const open=!bubble.hidden
+  return {cw,ch,bw:open?bubble.offsetWidth:0,bh:open?bubble.offsetHeight:0}
+ }
+ // Move straight to the next point, briefly, or simply appear there.
+ function go(a,point){
+  const {avatar}=a,next=offset(point.x,point.y)
+  if(a.dest&&Math.abs(point.x-a.dest.x)<1&&Math.abs(point.y-a.dest.y)<1)return
+  const from=a.dest&&!reduced.matches?getComputedStyle(avatar).transform:null
+  a.flight?.cancel()
+  a.dest=point
+  avatar.style.transform=next
+  if(!from||from==='none'){avatar.classList.remove('sc-flying');return}
+  avatar.classList.add('sc-flying')
+  const flight=a.flight=avatar.animate([{transform:from},{transform:next}],{duration:MOVE_MS,easing:'ease-out'})
+  flight.onfinish=flight.oncancel=()=>{if(a.flight===flight)avatar.classList.remove('sc-flying')}
  }
 
  function position(){
   raf=0
   const origin=layer.getBoundingClientRect(),box=media.getBoundingClientRect()
-  const w=box.width,h=box.height,occupied=[],labels=[]
+  const w=box.width,h=box.height,ox=box.left-origin.left,oy=box.top-origin.top,occupied=[],labels=[]
   if(!w||!h)return
-  const controls=game.querySelector('.sc-overlay')?.offsetHeight||0
-  // The feed grows upward as edits arrive. Keep sprites and code bubbles
-  // clear of it, then let them settle closer to their chips when it empties.
+  const header=game.querySelector('.sc-overlay')
+  const controls=header?Math.max(0,header.getBoundingClientRect().bottom-box.top):0
+  // Keep cursors and diffs clear of the edit feed as it grows upward.
   const edits=feed?.getBoundingClientRect()
-  if(edits?.height)occupied.push({
-   left:edits.left-origin.left,right:edits.right-origin.left,
-   y:edits.top-origin.top+edits.height/2,clearance:edits.height/2+33
-  })
+  if(edits?.height)occupied.push({left:edits.left-box.left,right:edits.right-box.left,top:edits.top-box.top,bottom:edits.bottom-box.top})
   for(const a of team.values()){
-   if(a.returning)continue
-   if(!a.avatar)continue
+   if(a.returning||!a.avatar)continue
    const r=a.spot
-   let x=w-44,y=h*.5
-   if(a.shipped){
-    const chip=[...game.querySelectorAll('.sc-version')].findLast(el=>el.dataset.agent===a.id)
-    if(chip){
-     x=center(chip,origin).x
-     y=chip.getBoundingClientRect().top-origin.top-32
-    }
-   }else if(r?.w){
+   let x=w-12,y=h*.5
+   if(r?.w){
     const left=clamp(r.x*w,0,w),top=clamp(r.y*h,0,h)
     x=clamp((r.x+r.w)*w,0,w);y=clamp((r.y+r.h)*h,0,h)
     if(a.focus){
      a.focus.hidden=x<=left||y<=top
-     Object.assign(a.focus.style,{left:left+'px',top:top+'px',width:(x-left)+'px',height:(y-top)+'px'})
+     Object.assign(a.focus.style,{left:ox+left+'px',top:oy+top+'px',width:(x-left)+'px',height:(y-top)+'px'})
      const tag=a.focus.firstChild
-     const tx=clamp(left,6,w-210),ty=clamp(top<controls+25?top+5:top-25,controls,h-28)
-     tag.style.left=tx-left+'px'
-     tag.style.top=ty-top+'px'
-     // A stack of agents on one target shares one visible focus label.
-     // Hovering any of those cards reveals its own note.
-     const shared=labels.some(p=>Math.abs(tx-p.x)<130&&Math.abs(ty-p.y)<22)
+     // The title sits on the top edge, or just inside when the header covers it.
+     const inside=top<controls+10
+     tag.classList.toggle('sc-inside',inside)
+     const tw=tag.offsetWidth,tx=left+6+tw>w-2?Math.max(-left,w-2-left-tw):6
+     tag.style.left=tx+'px'
+     const ty=inside?top+3:top-9
+     // A stack of agents on one target shares one visible title.
+     // Hovering any of their rows reveals its own.
+     const shared=labels.some(p=>Math.abs(left+tx-p.x)<40&&Math.abs(ty-p.y)<12)
      tag.classList.toggle('sc-shared',shared)
      if(!a.focus.hidden&&!shared){
-      labels.push({x:tx,y:ty})
-      occupied.push({left:tx,right:tx+tag.offsetWidth,y:ty+10,clearance:40})
+      labels.push({x:left+tx,y:ty})
+      occupied.push({left:left+tx,right:left+tx+tw,top:ty,bottom:ty+16})
      }
     }
    }
-   const bubble=!a.shipped&&a.avatar.querySelector('code').textContent?180:Math.min(180,20+a.name.length*8)
-   const point=separate(x,y,w,h,occupied,bubble)
-   a.avatar.hidden=false
+   const point=separate(x,y,w,h,occupied,size(a),controls+2)
+   a.avatar.classList.remove('sc-arriving')
    a.avatar.classList.toggle('sc-mirror',point.mirror)
-   a.avatar.style.setProperty('--sc-room',point.room-36+'px')
-   if(a.dest&&Math.abs(point.x-a.dest.x)<1&&Math.abs(point.y-a.dest.y)<1)continue
-   const from=a.dest?center(a.avatar,origin):slotPosition(a,origin)
-   fly(a,from,point,false,reduced.matches)
+   go(a,{x:ox+point.x,y:oy+point.y})
   }
  }
  function schedule(){
   if(!raf&&team.size)raf=requestAnimationFrame(position)
  }
+
+ // "atlas hud.js · nova scene.js · scout idle … overlay hidden · o"
+ function paintStatus(){
+  const manual=game.classList.contains('sc-manual')
+  status.hidden=!manual
+  layer.classList.toggle('sc-collapsed',manual&&!shown)
+  game.classList.toggle('sc-overlay-shown',manual&&shown)
+  if(!manual)return
+  const workers=roster.length>1?roster.filter(a=>a.role!=='Lead'&&a!==roster[0]||team.has(a.id)):roster
+  const parts=[]
+  for(const agent of workers){
+   const a=team.get(agent.id)
+   const name=document.createElement('b')
+   name.textContent=agent.name||agent.role||'Agent'
+   name.dataset.agent=agent.id
+   if(/^#[a-f0-9]{6}$/i.test(agent.color))name.style.color=agent.color
+   const what=document.createElement('span')
+   what.textContent=agent.status==='done'?'done':agent.status==='crashed'?'stopped':a?(lastFile.get(agent.id)||'working'):'idle'
+   if(parts.length)parts.push(Object.assign(document.createElement('i'),{textContent:'·'}))
+   parts.push(name,what)
+  }
+  const key=parts.map(p=>p.textContent+(p.style?.color||'')).join('|')
+  if(statusCrew.dataset.key!==key){statusCrew.dataset.key=key;statusCrew.replaceChildren(...parts)}
+  toggle.textContent=(shown?'overlay on':'overlay hidden')+' · o'
+  toggle.setAttribute('aria-pressed',String(shown))
+  toggle.title=(shown?'Hide':'Show')+' agent boxes (o)'
+ }
+ function setShown(value){
+  shown=value
+  paintStatus()
+  schedule()
+ }
+ toggle.onclick=()=>setShown(!shown)
+ document.addEventListener('keydown',e=>{
+  if(e.key!=='o'||e.ctrlKey||e.metaKey||e.altKey||e.repeat||!game.classList.contains('sc-manual'))return
+  if(e.target.closest?.('input,select,textarea,[contenteditable],dialog'))return
+  e.preventDefault()
+  setShown(!shown)
+ })
+
  function mount(){
   const parent=document.fullscreenElement===game||game.classList.contains('sc-floating')?game:layout
   if(layer.parentElement!==parent)parent.append(layer)
   layer.hidden=game.matches('.sc-viewing,.sc-detached')
+  if(!game.classList.contains('sc-manual'))shown=false
+  paintStatus()
   schedule()
  }
  const resize=new ResizeObserver(schedule)
@@ -313,7 +345,7 @@ export function presence(layout){
  layout.addEventListener('scroll',schedule,true)
 
  // Link both directions, including keyboard navigation. No preview code is
- // involved in handling hover or painting the corresponding card and edits.
+ // involved in handling hover or painting the corresponding row and edits.
  let highlighted
  function highlight(id){
   highlighted=id
@@ -336,7 +368,7 @@ export function presence(layout){
 
  function reset(){
   for(const a of team.values())dispose(a)
-  touches.clear()
+  touches.clear();lastFile.clear()
   overflow.hidden=true
   if(highlighted)highlight(null)
  }
@@ -350,18 +382,20 @@ export function presence(layout){
   seen=events.length
   if(!enabled){
    if(team.size)reset()
+   paintStatus()
    return
   }
   for(const e of fresh){
    if(e.kind==='preview')reset()
    else if(e.kind==='focus')move(e.id,e)
-   else if(e.kind==='file'&&e.previewPath!==null)place(e.id,e)
+   else if(e.kind==='file'&&e.previewPath!==null){lastFile.set(e.id,e.path);place(e.id,e)}
    else if(e.kind==='ship')celebrate(e.id)
    else if(e.kind==='finish'||e.kind==='crash')home(e.id)
    else if(e.kind==='tool'&&team.has(e.id))active(team.get(e.id))
   }
   for(const a of team.values())if(a.avatar)paintBubble(a)
   if(highlighted&&fresh.length)highlight(highlighted)
+  paintStatus()
  }
  return {update,message,spawn,move,place,celebrate,return:home,reset}
 }

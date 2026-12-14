@@ -1,73 +1,85 @@
-/* The preview stays interactive outside the chips and playback controls. */
-.sc-builds{position:absolute;left:12px;right:12px;bottom:12px;z-index:3;display:flex;gap:7px;pointer-events:none}
-.sc-floating .sc-builds{right:29px}
-.sc-chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;pointer-events:auto}
-.sc-chips::-webkit-scrollbar{display:none}
-.sc-builds button{flex:none;border-radius:8px;background:#0b0e15ed;color:#e6ebf1;border:1px solid #ffffff2b;backdrop-filter:blur(10px);font:530 12px/1.35 InterLC,system-ui,sans-serif}
-.sc-builds .sc-play-build{pointer-events:auto;padding:0 12px;color:#ceff8b;font-weight:650}
-.sc-play-build::before{content:"";border:5px solid transparent;border-right:0;border-left:8px solid currentColor}
-.sc-play-build.sc-stop-build::before{border:4px solid currentColor;border-radius:1px}
-.sc-builds .sc-play-build:hover{background:#243021;border-color:#baff53}
-.sc-builds .sc-version{position:relative;justify-content:flex-start;gap:9px;max-width:clamp(146px,24cqw,225px);height:40px;padding:4px 11px 4px 4px}
-.sc-builds .sc-version.sc-latest{border-color:color-mix(in srgb,var(--author) 58%,transparent)}
-.sc-builds .sc-version:is(:hover,[aria-pressed=true]){background:#19202c;border-color:var(--author)}
-.sc-version :is(img,video){flex:none;width:52px;height:30px;object-fit:cover;border-radius:4px;background:#181e28}
-.sc-version video{position:absolute;left:4px;top:4px;pointer-events:none}
-.sc-version span{overflow:hidden;text-overflow:ellipsis}
-.sc-version b{font:650 11px JetLC,monospace;color:var(--author);margin-right:3px}
-
-/* A selected clip and the full montage share one viewer. */
-.sc-snapshot{position:absolute;inset:0;z-index:1;margin:0;background:#0c0e13}
-.sc-snapshot :is(img,video){position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
-.sc-snapshot figcaption,.sc-caption,.sc-activity,.sc-pulse span{position:absolute;top:clamp(52px,6.8cqw,66px);left:50%;transform:translateX(-50%);max-width:calc(100% - 24px);padding:9px 14px;background:#090d16ed;color:var(--author);border-radius:9px;border:1px solid color-mix(in srgb,var(--author) 40%,transparent);box-shadow:0 3px 16px #0003;font:620 clamp(12px,1.3cqw,15px)/1.3 InterLC,system-ui,sans-serif;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;backdrop-filter:blur(10px)}
-.sc-snapshot figcaption{display:flex;align-items:center;gap:12px;padding:5px 6px 5px 14px}
-.sc-snapshot figcaption span{overflow:hidden;text-overflow:ellipsis}
-.sc-snapshot button{flex:none;padding:6px 10px;border-radius:5px;background:#c8f560;color:#152109;font:650 12px InterLC,system-ui,sans-serif}
-.sc-snapshot button:hover{background:#dbff9c}
-.sc-viewing :is(.sc-feed,.sc-effects){display:none}
-
-/* Edits, idle activity and an unobtrusive light moving across the top edge. */
-.sc-feed,.sc-effects,.sc-game.sc-working::after{position:absolute;z-index:2;pointer-events:none}
-.sc-feed{left:12px;bottom:12px;display:flex;flex-direction:column;align-items:flex-start;gap:4px;max-width:min(380px,100% - 24px)}
-.sc-builds:not([hidden])~.sc-feed{bottom:60px}
-.sc-edit{display:flex;align-items:center;gap:7px;padding:5px 9px;max-width:100%;border:1px solid #ffffff17;border-radius:7px;background:#0b0d15e6;color:#cfd6de;font:11.5px/1.35 JetLC,monospace;backdrop-filter:blur(8px)}
-.sc-edit i{flex:none;width:7px;height:7px;border-radius:50%;background:var(--author)}
-.sc-edit b{font:600 12px InterLC,system-ui,sans-serif;color:var(--author)}
-.sc-edit :is(b,span){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sc-edit small{display:flex;flex:none;gap:5px;margin-left:auto;padding-left:6px;font-size:11px}
-.sc-edit ins{color:#9be36b;text-decoration:none}
-.sc-edit del{color:#ff8989;text-decoration:none}
-.sc-edit.sc-gone{opacity:0}
-.sc-effects{inset:0}
-.sc-activity{top:auto;bottom:14px;font-size:12px}
-.sc-builds:not([hidden])~.sc-effects .sc-activity{bottom:62px}
-
-/* The before image is clipped away, revealing the actual iframe underneath. */
-.sc-wipe,.sc-pulse,.sc-change{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.sc-wipe{z-index:-1;object-fit:fill}
-.sc-pulse{box-shadow:inset 0 0 0 2px var(--author),inset 0 0 32px -6px var(--author)}
-.sc-pulse span{left:auto;right:12px;transform:none;padding:6px 10px;font:600 11px JetLC,monospace}
-.sc-change{border:2px solid var(--author);border-radius:5px;box-shadow:0 0 12px color-mix(in srgb,var(--author) 55%,transparent)}
-@media(prefers-reduced-motion:no-preference){
- .sc-working:not(.sc-viewing)::after{content:"";inset:0 0 auto;height:2px;background:linear-gradient(90deg,transparent,var(--working),transparent) no-repeat;background-size:36% 100%;opacity:.8;animation:sc-shimmer 3.3s ease-in-out infinite}
- .sc-edit{animation:sc-edit-in .22s ease-out;transition:opacity .35s}
- .sc-caption,.sc-activity{animation:sc-appear .22s ease-out,sc-fade .4s ease-in 2.9s forwards}
- .sc-activity{animation-delay:0s,4.4s}
- .sc-wipe{animation:sc-cut .8s cubic-bezier(.64,0,.23,1) forwards}
- .sc-pulse{animation:sc-fade 1.1s ease-out .3s both}
- .sc-change{animation:sc-fade 1s ease-out 1s both}
+/* "$ larp log": one row per version, newest first, in a pane below the preview. */
+.sc-log,.sc-diffpane{display:flex;flex-direction:column;min-height:0;overflow:hidden;border:1px solid var(--tm-line);padding:6px 10px;font:400 11px/1.6 var(--tm-font);color:var(--tm-ink);background:var(--tm-bg)}
+.sc-log[hidden],.sc-diffpane[hidden]{display:none}
+.sc-log-head{display:flex;align-items:center;gap:10px;flex:none}
+.sc-log-title{color:var(--tm-dim);white-space:pre;overflow:hidden;text-overflow:ellipsis}
+.sc-log button,.sc-snapshot button{font:inherit;color:inherit;background:transparent;border:0;border-radius:0;padding:0;cursor:pointer}
+.sc-log .sc-play-build{margin-left:auto;flex:none;padding:0 6px;border:1px solid var(--tm-line);color:var(--tm-ink);line-height:18px}
+.sc-log .sc-play-build:hover,.sc-log .sc-play-build.sc-stop-build{border-color:var(--tm-dim);background:var(--tm-sel)}
+.sc-chips{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--tm-line) transparent}
+.sc-log .sc-version{
+ display:grid;grid-template-columns:3.5ch 5ch minmax(4ch,8ch) minmax(0,26ch) minmax(max-content,1fr);column-gap:1.5ch;align-items:baseline;
+ width:100%;text-align:left;white-space:nowrap;padding:0 4px;margin:0 -4px;box-sizing:content-box;max-width:calc(100% - 8px);line-height:18px
 }
-@media(prefers-reduced-motion:reduce){.sc-wipe,.sc-pulse,.sc-change{display:none}}
-@keyframes sc-shimmer{from{background-position:-60% 0}to{background-position:160% 0}}
-@keyframes sc-edit-in{from{opacity:0;transform:translateY(6px)}}
-@keyframes sc-cut{from{clip-path:inset(0)}to{clip-path:inset(0 0 0 100%)}}
-@keyframes sc-appear{from{opacity:0}}
+.sc-version b{font-weight:400;color:var(--author)}
+.sc-version code{font:inherit;color:var(--tm-dim)}
+.sc-version em{font-style:normal;text-transform:lowercase;overflow:hidden;text-overflow:ellipsis}
+.sc-version span{overflow:hidden;text-overflow:ellipsis}
+.sc-version small{display:flex;gap:1ch;font-size:inherit}
+.sc-version small::after{content:"\00a0";width:1ch}
+.sc-version ins,.sc-snapshot .sc-add,.sc-diffpane .sc-add,.sc-edit ins{color:var(--tm-add);text-decoration:none}
+.sc-version del,.sc-snapshot .sc-del,.sc-diffpane .sc-del,.sc-edit del{color:var(--tm-del);text-decoration:none}
+.sc-log .sc-version:hover{background:#141814}
+
+.sc-log .sc-version[aria-pressed=true]{background:var(--tm-sel)}
+.sc-log .sc-version[aria-pressed=true] small::after{content:"▶";color:var(--tm-ink)}
+.sc-log .sc-version.sc-linked{background:color-mix(in srgb,var(--author) 12%,var(--tm-bg))}
+.sc-log .sc-version.sc-fresh{animation:sc-row-flash 1.2s steps(1) 1}
+@keyframes sc-row-flash{0%,40%{background:color-mix(in srgb,var(--author) 30%,var(--tm-bg))}}
+.sc-diffpane>div{white-space:pre;overflow:hidden;text-overflow:ellipsis}
+.sc-diffpane .sc-ctx{opacity:.5}
+.sc-reviewing>.sc-crew{display:none}
+
+/* Reviewing: the clip plays in the preview with a top bar and a dashed outline. */
+.sc-snapshot{position:absolute;inset:var(--sc-head,0px) 0 0;z-index:1;margin:0;background:var(--tm-bg)}
+.sc-snapshot :is(img,video){position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.sc-changes{position:absolute;pointer-events:none;z-index:1}
+.sc-clipbar{
+ position:absolute;left:0;right:0;top:0;z-index:2;display:flex;align-items:center;gap:12px;
+ padding:3px 10px;background:#0b0c0bd9;border-bottom:1px solid var(--tm-line);white-space:nowrap;
+ font:400 11px/18px var(--tm-font);color:var(--tm-ink)
+}
+.sc-clipbar>b{font-weight:400;color:var(--author);flex:none}
+.sc-clip-title{overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;min-width:0}
+.sc-progress{flex:1 1 60px;min-width:40px;position:relative;height:2px;background:var(--tm-line)}
+.sc-progress i{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--author)}
+.sc-clipbar time{color:var(--tm-dim);flex:none;font-variant-numeric:tabular-nums}
+.sc-steps{display:flex;gap:4px;flex:none}
+.sc-clipbar button,.sc-clipbar kbd{border:1px solid var(--tm-line);padding:0 5px;line-height:16px;font:inherit;color:var(--tm-ink)}
+.sc-clipbar button:disabled{color:var(--tm-line);cursor:default}
+.sc-clipbar button:not(:disabled):hover{border-color:var(--tm-dim);background:var(--tm-sel)}
+.sc-clipbar .sc-live{flex:none;border:0;padding:0;display:flex;gap:5px;align-items:center}
+.sc-clipbar .sc-live:hover kbd{border-color:var(--tm-dim);background:var(--tm-sel)}
+.sc-viewing :is(.sc-feed,.sc-effects,.sc-status){display:none}
+
+/* Edits, idle activity and change outlines. */
+.sc-feed,.sc-effects{position:absolute;z-index:2;pointer-events:none}
+.sc-feed{left:10px;bottom:10px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;max-width:min(380px,100% - 20px)}
+.sc-manual:not(.sc-overlay-shown) :is(.sc-feed,.sc-effects){display:none}
+.sc-manual .sc-feed{bottom:36px}
+.sc-edit{display:flex;align-items:baseline;gap:1ch;padding:1px 8px;max-width:100%;border-left:2px solid var(--author);background:#0b0c0bd9;color:var(--tm-ink);font:400 11px/18px var(--tm-font)}
+.sc-edit b{font-weight:400;color:var(--author);text-transform:lowercase}
+.sc-edit :is(b,span){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc-edit small{display:flex;flex:none;gap:1ch;margin-left:1ch;font-size:inherit}
+.sc-edit.sc-gone{opacity:0}
+.sc-game .sc-edit.sc-linked{background:color-mix(in srgb,var(--author) 14%,#0b0c0b)}
+.sc-effects{inset:0}
+.sc-activity{position:absolute;right:10px;bottom:10px;max-width:calc(100% - 20px);padding:1px 8px;background:#0b0c0bd9;color:var(--tm-dim);border:1px solid var(--tm-line);font:400 11px/18px var(--tm-font);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sc-change{position:absolute;border:1px dashed var(--author);pointer-events:none}
+.sc-change span{position:absolute;bottom:-9px;right:6px;padding:0 4px;background:var(--tm-bg);color:var(--author);font:400 10px/16px var(--tm-font);white-space:nowrap}
+@media(prefers-reduced-motion:no-preference){
+ .sc-edit{transition:opacity .35s}
+ .sc-activity{animation:sc-fade .3s linear 4.4s forwards}
+ .sc-effects>.sc-change{animation:sc-fade .4s linear 1.6s both}
+}
+@media(prefers-reduced-motion:reduce){
+ .sc-effects>.sc-change{display:none}
+ .sc-log .sc-version.sc-fresh{animation:none}
+}
 @keyframes sc-fade{to{opacity:0}}
 @container game (max-width:530px){
- .sc-builds{left:8px;right:8px;bottom:9px}
- .sc-builds .sc-play-build{padding:0 8px}
- .sc-builds .sc-version{gap:6px;max-width:135px}
- .sc-feed{left:8px}
+ .sc-feed{left:6px}
  .sc-feed .sc-edit:nth-child(n+3){display:none}
- .sc-snapshot figcaption{gap:7px}
+ .sc-clipbar{gap:8px;padding-inline:6px}
+ .sc-clipbar time,.sc-steps{display:none}
 }

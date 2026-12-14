@@ -220,7 +220,8 @@ try{
  assert.deepEqual(errors,[])
 
  console.log('Passed Sidecar layout, divider, floating controls, docking, local URL validation, sandbox, simulated window capture and Stack.')
- await replayBuild({p,root,origins,studio,notify,errors,record:process.argv.includes('--record')})
+ // SIDECAR_SHOTS=<dir> also saves building, play and review screenshots there.
+ await replayBuild({p,root,origins,studio,notify,errors,record:process.argv.includes('--record'),shots:process.env.SIDECAR_SHOTS})
 }finally{
  await b?.close()
  studio?.close()

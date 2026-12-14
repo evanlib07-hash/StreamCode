@@ -110,12 +110,8 @@
  #lc-lab[data-scene=sidecar] .replay-user{padding:6px 10px}
 }
 @media(max-width:658px){
- #lc-lab[data-scene=sidecar] .crew-cards{--cols:2;--crew-gap:4px;gap:4px;margin:0 8px 5px}
- #lc-lab[data-scene=sidecar] .crew-bar{height:30px}
- #lc-lab[data-scene=sidecar] .crew-card{min-height:40px;padding:2px 6px;gap:2px}
- #lc-lab[data-scene=sidecar] .crew-card .crew-person{font-size:12px;gap:5px}
- #lc-lab[data-scene=sidecar] .crew-card .crew-bot{width:16px;height:14px}
- #lc-lab[data-scene=sidecar] .crew-card .crew-task{font-size:10px}
+ #lc-lab[data-scene=sidecar] .sc-foot{gap:6px;padding:6px}
+ #lc-lab[data-scene=sidecar] .sc-crew{padding:3px 8px}
 }
 @media(max-width:425px){
  #lc-lab #lc-bar{padding-inline:8px;gap:4px}

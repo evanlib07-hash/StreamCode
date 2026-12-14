@@ -32,7 +32,7 @@ export function sidecar(stage,choose,preview,redraw){
    <button class="sc-corner" title="Resize floating preview" aria-label="Resize floating preview" hidden></button>
   </section>
   <div class="sc-divider" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="Resize preview and agents" title="Drag to resize · Double-click to reset"></div>
-  <div class="sc-crew"></div>`
+  <div class="sc-foot"><div class="sc-crew"></div></div>`
  stage.append(layout)
  const $=name=>layout.querySelector('.sc-'+name)
  const rest=()=>({kind:preview?'demo':'waiting'})
@@ -42,7 +42,7 @@ export function sidecar(stage,choose,preview,redraw){
  const mini=btn('mini'),pop=btn('pop'),max=btn('max'),sourceButton=btn('source')
  const note=btn('message'),surface=gamePlayer(media,onLive)
  const agents=crew($('crew'),choose)
- const builds=timeline(game),visitors=presence(layout)
+ const builds=timeline(game,$('foot')),visitors=presence(layout)
  const mode=btn('mode'),watch=btn('watch-demo'),errors=btn('errors'),details=btn('error-list')
  let liveErrors=[],toolErrors=[]
  let spec=rest(),stream,scope,noticeTimer,agentPreview=null,agentSession=null,manualSource=false,reloadTimer,seen=0
@@ -82,8 +82,11 @@ export function sidecar(stage,choose,preview,redraw){
  }
  function updateMode(){
   mode.hidden=spec.kind!=='url'||!surface.live
-  mode.textContent=surface.demo?'Demo':"You're playing"
+  mode.textContent=surface.demo?'[demo]':'[manual]'
+  mode.title=surface.demo?'The game runs its demo':"You're playing"
   watch.hidden=mode.hidden||surface.demo
+  // Taking over an agent preview collapses the overlay to a status line.
+  game.classList.toggle('sc-manual',!!spec.agent&&!mode.hidden&&!surface.demo)
  }
  watch.onclick=()=>surface.watch()
  function onLive(data){
@@ -265,7 +268,7 @@ export function sidecar(stage,choose,preview,redraw){
    setAgentPreview(previewData,previewSessionId,events)
    agents(stats,picked,events,snippets)
    const enabled=!!spec.agent&&!popup.ready,working=!preview&&stats.agents.some(a=>a.status==='active')
-   builds.update(events,stats.agents,previewSessionId,{enabled,files:surface.files,starting:spec.kind==='starting',url:spec.url,working})
+   builds.update(events,stats.agents,previewSessionId,{enabled,snippets,starting:spec.kind==='starting',url:spec.url,working})
    visitors.update(events,stats.agents,snippets,previewSessionId,enabled)
   },
   race(next){clock=next;since=performance.now();surface.sync(clock);popup.sync();updateBadge()},

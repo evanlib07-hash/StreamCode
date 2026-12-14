@@ -1,12 +1,4 @@
-// Sidecar's six 9×8 sprites. All labels, activity, and metrics come from the run.
-const faces=[
- ['010000010','001111100','011111110','110010011','110010011','111111111','010101010','100000001'],
- ['001000100','011101110','111111111','100111001','100111001','111111111','011000110','010000010'],
- ['000010000','001111100','011111110','110111011','111010111','111111111','001111100','001000100'],
- ['100000001','010000010','111111111','101111101','101111101','111000111','011111110','010000010'],
- ['011000110','111101111','111111111','100111001','101111101','111111111','001111100','001000100'],
- ['001111100','011111110','111111111','100010001','110111011','111111111','010010010','010010010']
-].map(rows=>rows.map((row,y)=>[...row].map((pixel,x)=>pixel==='1'?'M'+x+' '+y+'h1v1h-1z':'').join('')).join(''))
+// All labels, activity, and metrics in the agent table come from the run.
 const icons={
  agents:'M4 7h16v12H4zM12 7V3M10 3h4M1 11v4m22-4v4M9 12v2m6-2v2',
  tokens:'m4 7 8-4 8 4-8 4z M4 12l8 4 8-4M4 17l8 4 8-4',
@@ -18,12 +10,11 @@ const count=n=>n>=1e6?(n/1e6).toFixed(2)+'M':n>=1000?(n/1000).toFixed(1)+'k':Str
 const stamp=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
 const put=(el,text)=>{if(el.textContent!==text)el.textContent=text}
 const ink=a=>/^#[a-f0-9]{6}$/i.test(a.color)?a.color:'#68c9ff'
-const state=a=>a.status==='done'?'Done':a.status==='crashed'?'Stopped':'Working'
+const label=a=>a.status==='done'?'Done':a.status==='crashed'?'Stopped':'Working'
 
-// Both compact terminals and the open inspector use the same live readout.
+// The open inspector keeps the full live readout for one agent.
 function terminal(el){
  el.innerHTML=`<span class="crew-person">
-  <svg viewBox="0 0 9 8" aria-hidden="true" class="crew-bot"><path/></svg>
   <b></b><span></span><small></small>
  </span>
  <span class="crew-task">${icon('active')}<span></span></span>
@@ -31,17 +22,16 @@ function terminal(el){
  <span class="crew-context"><i></i><span></span></span>`
  const shot=document.createElement('img');shot.className='crew-shot';shot.alt='';shot.hidden=true;el.append(shot)
  const $=s=>el.querySelector(s)
- const face=$('.crew-bot path'),role=$('b'),name=$('.crew-person span'),total=$('small')
+ const role=$('b'),name=$('.crew-person span'),total=$('small')
  const mark=$('.crew-task path'),task=$('.crew-task span'),numbers=$('.crew-numbers')
  const context=$('.crew-context'),meter=$('i'),percent=$('.crew-context span')
  return {el,paint(a,i,latest){
   const primary=a.role==='Worker'?a.name:a.role
-  const status=state(a)
+  const status=label(a)
   const text=a.task?(a.status==='active'?'':status+' · ')+a.task:status
   el.style.setProperty('--crew-ink',ink(a))
   el.dataset.agent=a.id
   el.dataset.phase=a.status
-  face.setAttribute('d',faces[i%faces.length])
   mark.setAttribute('d',icons[a.status]||icons.active)
   put(role,primary)
   put(name,a.name===primary?'':a.name)
@@ -118,14 +108,50 @@ function navigate(list,event){
  if(next){next.focus({preventScroll:true});reveal(list,next)}
 }
 
+// One line per agent in a top-style table: AGENT  FILE  STATE  TOK.
+function phase(a,last,elapsed){
+ if(a.status==='done')return 'done'
+ if(a.status==='crashed')return 'stopped'
+ if(last?.kind==='ship')return 'shipped'
+ if(!last||elapsed-last.t>20)return 'idle'
+ if(last.kind==='file'||last.kind==='tool'&&last.tool==='edit')return 'editing'
+ return 'working'
+}
+function line(el){
+ el.innerHTML='<b class="crew-who"></b><span class="crew-file"></span><span class="crew-phase"></span><span class="crew-tok"></span>'
+ const shot=document.createElement('img');shot.className='crew-shot';shot.alt='';shot.hidden=true;el.append(shot)
+ const [who,file,state,tok]=el.children
+ return {el,paint(a,i,latest,{path,last,elapsed}){
+  const primary=a.role==='Worker'?a.name:a.role
+  const status=label(a)
+  el.style.setProperty('--crew-ink',ink(a))
+  el.dataset.agent=a.id
+  el.dataset.phase=a.status
+  put(who,a.name||primary)
+  put(file,path||'-')
+  file.title=path||''
+  put(state,phase(a,last,elapsed))
+  put(tok,count(a.total))
+  shot.hidden=!latest
+  if(latest){
+   const src='/preview-shots/'+encodeURIComponent(latest.file)
+   if(shot.getAttribute('src')!==src)shot.src=src
+   shot.title=latest.note||'View screenshot'
+  }
+  el.title=[a.name,a.role,status,a.task,a.total.toLocaleString()+' tokens',a.tools+' tools · '+a.files+' files · '+stamp(a.elapsed)].filter(Boolean).join(' · ')
+  el.setAttribute('aria-label','Inspect '+el.title)
+ }}
+}
+
 export function crew(root,choose){
  root.innerHTML=`<div class="crew-bar">
-  ${icon('agents')}<b>Agents</b><span class="crew-count"></span><span class="crew-overflow" hidden></span><span class="crew-state"></span>
-  <span class="crew-stat">${icon('tokens')}<b></b><span>tokens</span></span>
-  <span class="crew-stat">${icon('files')}<b></b><span>files</span></span>
-  <button type="button" class="crew-close" hidden aria-label="Back to agents" title="Back to agents (Esc)">${icon('crashed')}</button>
+  <b>$ top</b><span class="crew-count"></span><span class="crew-overflow" hidden></span><span class="crew-state"></span>
+  <span class="crew-stat"><b></b><span>tok</span></span>
+  <span class="crew-stat"><b></b><span>files</span></span>
+  <button type="button" class="crew-close" hidden aria-label="Back to agents" title="Back to agents (Esc)">esc</button>
  </div>
- <div class="crew-empty" hidden><div class="crew-ghost" aria-hidden="true"><i></i><i></i><i></i></div><span>Agents will appear here when work starts.</span></div>
+ <div class="crew-empty" hidden><span>no agents yet · they appear here when work starts</span></div>
+ <div class="crew-head" aria-hidden="true"><span>AGENT</span><span>FILE</span><span>STATE</span><span>TOK</span></div>
  <div class="crew-cards"></div>
  <div class="crew-detail" hidden>
   <div class="crew-summary"></div>
@@ -134,7 +160,7 @@ export function crew(root,choose){
  const $=s=>root.querySelector(s)
  const badge=$('.crew-count'),status=$('.crew-state'),close=$('.crew-close')
  const [tokens,files]=root.querySelectorAll('.crew-stat')
- const list=$('.crew-cards'),empty=$('.crew-empty'),detail=$('.crew-detail'),log=$('.crew-log')
+ const list=$('.crew-cards'),head=$('.crew-head'),empty=$('.crew-empty'),detail=$('.crew-detail'),log=$('.crew-log')
  const summary=terminal($('.crew-summary')),cards=new Map()
  let selected=null,lastLog
  list.onclick=e=>{
@@ -159,7 +185,7 @@ export function crew(root,choose){
   const done=agents.filter(a=>a.status==='done').length
   const stopped=agents.length-working-done
   const description=working+' working · '+done+' done'+(stopped?' · '+stopped+' stopped':'')
-  put(badge,String(agents.length))
+  put(badge,agents.length+(agents.length===1?' agent':' agents'))
   badge.title=description
   put(status,agents.length?description:'')
   put(tokens.querySelector('b'),count(stats.total))
@@ -167,6 +193,14 @@ export function crew(root,choose){
   put(files.querySelector('b'),String(stats.files))
   put(files.querySelector('span'),stats.files===1?'file':'files')
   files.title=stats.files+(stats.files===1?' file':' files')
+  // Current file and latest activity per agent, read once from the end.
+  const paths=new Map(),lasts=new Map()
+  for(let i=events.length-1;i>=0;i--){
+   const e=events[i]
+   if(!e.id||e.t>stats.elapsed)continue
+   if(e.kind==='file'&&!paths.has(e.id))paths.set(e.id,e.path)
+   if(['file','tool','ship','focus','handoff','spawn'].includes(e.kind)&&!lasts.has(e.id))lasts.set(e.id,e)
+  }
   const hadFocus=root.contains(document.activeElement)
   const ids=new Set(agents.map(a=>a.id))
   for(const [id,card] of cards)if(!ids.has(id)){card.el.remove();cards.delete(id)}
@@ -174,14 +208,14 @@ export function crew(root,choose){
    if(!cards.has(a.id)){
     const el=document.createElement('button')
     el.type='button';el.className='crew-card';el.dataset.crewId=a.id
-    cards.set(a.id,terminal(el))
+    cards.set(a.id,line(el))
    }
    const card=cards.get(a.id)
    if(list.children[i]!==card.el)list.insertBefore(card.el,list.children[i]||null)
-   card.paint(a,i,shotFor(a.id))
+   card.paint(a,i,shotFor(a.id),{path:paths.get(a.id),last:lasts.get(a.id),elapsed:stats.elapsed})
   }
   empty.hidden=agents.length>0
-  list.hidden=!!focus||!agents.length
+  list.hidden=head.hidden=!!focus||!agents.length
   detail.hidden=close.hidden=!focus
   if(focus){
    summary.paint(focus,Math.max(0,agents.indexOf(focus)))
