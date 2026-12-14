@@ -2,18 +2,23 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Stack replay · Larp Code</title>
+<title>Harbor City replay · Larp Code</title>
 <link rel="icon" href="/studio/larp.svg">
 <link rel="stylesheet" href="/studio/cast.css">
 </head>
 <body id="lc-lab">
  <header id="lc-bar"></header>
- <main><aside id="lc-lines"></aside><div id="splitter" role="separator" tabindex="0" aria-label="Resize chat and agents" aria-orientation="vertical" aria-controls="lc-lines lc-stage" title="Drag to resize · Double-click to reset"></div><section id="lc-stage" aria-label="Stream stats and agents"></section></main>
+ <main><aside id="lc-lines" aria-label="Sample build chat"></aside><div id="splitter" role="separator" tabindex="0" aria-label="Resize chat and agents" aria-orientation="vertical" aria-controls="lc-lines lc-stage" title="Drag to resize · Double-click to reset"></div><section id="lc-stage" aria-label="Harbor City preview and agents"></section></main>
  <footer id="lc-controls">
   <button class="lc-toggle" aria-label="Pause replay"></button>
-  <time></time><input type="range" aria-label="Replay time" min="0" max="740" step=".25">
-  <button class="lc-speed" title="Replay speed">2×</button>
-  <label><select aria-label="Jump to a moment">
+  <div class="lc-clock"><span>Demo replay</span><time><b>09:36</b> / 12:20</time></div>
+  <div class="lc-timeline">
+   <div class="lc-track"></div>
+   <input type="range" aria-label="Replay time" min="0" max="740" step=".1" value="576">
+   <div class="lc-chapters" role="group" aria-label="Jump to a build"></div>
+  </div>
+  <button class="lc-speed" title="Replay speed">1×</button>
+  <label class="lc-jump"><select aria-label="Jump to a moment">
     <option value="0" disabled>Jump to…</option>
     <option value="22">First spawn</option>
     <option value="335" selected>Full swarm</option>
@@ -21,7 +26,9 @@
     <option value="582">Recovery</option>
     <option value="717">Build done</option>
   </select></label>
+  <button class="lc-clean-toggle" title="Hide replay controls (F)" aria-label="Hide replay controls"></button>
  </footer>
+ <button class="lc-clean-leave" title="Show replay controls (Esc)" aria-label="Show replay controls"></button>
  <script type="module" src="/studio/preview.js"></script>
 </body>
 </html>

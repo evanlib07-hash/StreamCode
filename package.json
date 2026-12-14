@@ -1,6 +1,6 @@
 {
   "name": "larp-code",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "private": true,
   "type": "module",
   "description": "Coding chat and live agent terminals for streaming",
@@ -11,7 +11,7 @@
     "start": "node setup.mjs",
     "test": "node --test tests/*.test.mjs",
     "replay": "node scripts/stream-lab.mjs",
-    "test:ui": "node scripts/stream-lab.mjs && node scripts/stream-lab-check.mjs && node scripts/studio-check.mjs && node scripts/markdown-check.mjs && node scripts/video-check.mjs && node scripts/composer-check.mjs",
+    "test:ui": "node scripts/stream-lab.mjs && node scripts/stream-lab-check.mjs && node scripts/sidecar-check.mjs && node scripts/studio-check.mjs && node scripts/markdown-check.mjs && node scripts/video-check.mjs && node scripts/composer-check.mjs",
     "release": "node scripts/stream-lab.mjs && powershell.exe -NoProfile -File packaging/build.ps1 -SmokeTest"
   },
   "devDependencies": {

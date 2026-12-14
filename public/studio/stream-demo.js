@@ -24,6 +24,14 @@ export function sampleSnippets(events){
  return result
 }
 export const length=740
+// The same five cuts drive the timeline, the chat, and the game preview.
+export const chapters=[
+ [0,'Blockout','Road','Build a midnight street racer. I want a neon waterfront, drifting and a ton of traffic.','I’ll start with the road and a chase camera. Then we can take a lap and check the turns.'],
+ [140,'Skyline','City','Give the city a skyline I can actually recognize.','Geo added a Ferris wheel and two towers. You’ll see them before the long straight.'],
+ [278,'Traffic','Cars','Make it feel fast. I want to hear the tires when I hit a corner.','Rev is tuning the drift. Echo is matching the tire sound to the slip angle.'],
+ [415,'Neon lights','Neon','Light up the waterfront. Make each side a different color.','Geo put pink lights on the left and blue on the right. Their reflections show the bends ahead.'],
+ [554,'Race HUD','HUD','Add a speedometer and a mini map. Keep the middle clear.','Nova put the speed in the lower right and the route on the left. I’ll run a lap to check both.']
+]
 export function sampleEvents(){
  const feed=[]
  const emit=(t,id,kind,fields={})=>feed.push({t,id,kind,...fields})
@@ -63,8 +71,7 @@ export function sampleEvents(){
  emit(715,'lead','finish')
  return feed.sort((a,b)=>a.t-b.t)
 }
-export function sampleChat(root){
- root.className='lc-chat'
+function stackChat(root){
  root.innerHTML=`<div class="lc-chatTitle"><svg viewBox="0 0 24 24"><path d="M3 4h18v13H9l-6 4zM8 9h8m-8 4h5"/></svg> Harbor City <span>Sample chat</span></div>
  <div class="lc-lines">
   <div class="lc-user">Build a midnight street racer in Roblox. Give me a neon waterfront, drifting and a ton of traffic.</div>
@@ -91,5 +98,46 @@ export function sampleChat(root){
   root.querySelector('.lc-dots').replaceChildren(...stats.agents.slice(1).map(a=>{const d=document.createElement('i');d.style.background=a.color;return d}))
   root.querySelector('.lc-chatEnd span').textContent=now>=715?'Build complete':stats.active?stats.active+' agents working':'Codex is working'
   if(follow)scroller.scrollTop=scroller.scrollHeight
+ }
+}
+
+const shape=path=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+path+'"/></svg>'
+export function sampleChat(root){
+ root.className='lc-chat'
+ const prompt=shape('M4 5l7 7-7 7m8 0h8')
+ root.innerHTML=`<div class="replay-stack"></div>
+  <div class="replay-sidecar">
+   <div class="replay-title">${shape('M21 16a2 2 0 0 1-2 2H9l-6 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z M7 8h10M7 12h6')}<b>Harbor City</b><span>Build chat</span></div>
+   <div class="replay-messages"></div>
+   <div class="replay-actions"><span>Try a change</span>
+    <button data-a="rain" aria-pressed="false">${shape('M5 14a4 4 0 0 1 1-8 6.3 6.3 0 0 1 12 2 3.2 3.2 0 0 1 1 6 M9 13l-2 5m7-5-3 8m7-5-2 5')}Rain</button>
+    <button data-a="boost" aria-pressed="false">${shape('M14 2l-11 12h8l-1 8 11-13h-8z')}Boost</button>
+   </div>
+  </div>`
+ const updateStack=stackChat(root.querySelector('.replay-stack'))
+ const messages=root.querySelector('.replay-messages')
+ function fit(){
+  if(!messages.clientHeight)return
+  messages.classList.remove('tight','abridged')
+  if(messages.scrollHeight>messages.clientHeight+2)messages.classList.add('tight')
+  if(messages.scrollHeight>messages.clientHeight+2&&messages.childElementCount===3)messages.classList.add('abridged')
+  messages.scrollTop=messages.scrollHeight
+ }
+ new ResizeObserver(fit).observe(messages)
+ document.fonts.ready.then(fit)
+ let previous
+ return (stats,now,chapter)=>{
+  if(document.body.dataset.scene==='stack'){updateStack(stats,now);return}
+  const key=chapter+'-'+stats.spawned
+  if(previous===key)return
+  previous=key
+  const dots=stats.agents.slice(1).map(a=>'<i style="background:'+a.color+'"></i>').join('')
+  const joined=stats.spawned?'<div class="replay-joined"><div>'+dots+'</div>'+stats.spawned+' agent'+(stats.spawned===1?'':'s')+' started</div>':''
+  const cuts=new Set([0,Math.max(0,chapter-1),chapter])
+  messages.innerHTML=[...cuts].map(i=>{
+   const [,,,question,answer]=chapters[i]
+   return '<div class="replay-exchange"><div class="replay-user">'+question+'</div><div class="replay-reply"><b>'+prompt+'Codex</b>'+answer+'</div>'+(i===0?joined:'')+'</div>'
+  }).join('')
+  fit()
  }
 }

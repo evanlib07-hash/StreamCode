@@ -1,4 +1,7 @@
 @import url("./stack.css");
+@import url("./crew.css");
+@import url("./sidecar.css");
+@import url("./replay.css");
 @font-face{font-family:InterLC;src:url('./inter.woff2') format('woff2');font-weight:100 900;font-display:swap}
 @font-face{font-family:JetLC;src:url('../stream/fonts/jetbrains-mono-400.woff2') format('woff2');font-display:swap}
 #lc-lab,.lc-on{--acid:#baff53;--lc-fg:#f5f7f7;--lc-sub:#9298a0;--lc-line:#272b31;--lc-base:#0d0f12;--sans:InterLC,system-ui,sans-serif;--mono:JetLC,monospace;--lc-head:clamp(58px,7.9dvh,74px);background:#080a0c;color:var(--lc-fg);font-family:var(--sans);color-scheme:dark}

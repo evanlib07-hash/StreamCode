@@ -4,9 +4,19 @@
 
 Open **Larp Code Setup.exe** on a Windows x64 computer with Microsoft Edge WebView2 Runtime. The wizard installs the app for your Windows account and adds a Start menu shortcut. Leave **Open Larp Code** checked. This preview build is unsigned. The first launch checks for Node.js and Codex and installs missing components in your local app data folder. Complete any ChatGPT sign-in yourself.
 
+## Preview a game in Sidecar
+
+**Sidecar** opens with chat on the left, the game on the right and agent cards underneath it. Choose a project and send a prompt. Select a card to inspect the agent’s work, token count and latest reported code changes.
+
+Choose **Connect** over the game to replace the Harbor City demo with a local game running at an address like `http://localhost:5173`. Embedded games run in a sandbox. Some games need storage, JavaScript modules or permissions the sandbox blocks. In that case, choose **Share a game window** and select the running game in the system picker. This displays the picture without audio. The preview stays on your computer and is separate from video prompts. Use **Source** to stop sharing. Switching layouts or projects also stops capture.
+
+Drag the preview badge to float the game inside the workspace. Move it by that badge and resize it from the lower-right corner. Double-click the badge to dock. The diagonal arrow opens a separate resizable window you can move to another monitor. Windows has an **Always on top** checkbox. Click **Dock here** in Sidecar or close the floating window to return. A game loaded by URL reloads when it changes windows.
+
+Drag the divider below the game to give more room to the agents. Double-click the divider to reset it. The app remembers the split and your last choice of Sidecar or Stack.
+
 ## Use Stack
 
-Larp Code opens in **Split view** with chat on the left and Stack on the right. Choose a project and send a prompt. The lead gets its own terminal until it delegates work. Each worker then gets a color and a terminal. Select a terminal or the lead to inspect its task, token usage, tool calls, files and time. Arrow keys move between terminals. Escape closes the details. All counts come from the session's reported activity. An ordinary solo task can finish with zero subagents.
+Select **Stack** for a full grid of agent terminals next to the chat. The lead gets its own terminal until it delegates work. Each worker then gets a color and a terminal. Select a terminal or the lead to inspect its task, token usage, tool calls, files and time. Arrow keys move between terminals. Escape closes the details. All counts come from the session's reported activity. An ordinary solo task can finish with zero subagents.
 
 Choose **Agents only** to fill the window with Stack. Use **Chat** for a wider conversation and **Stack** to return. **Ctrl+K** searches threads, **Ctrl+Shift+N** starts one and **F11** toggles full screen in the desktop app.
 
@@ -33,11 +43,11 @@ Open the shield below the prompt. Each change applies to the next prompt. A queu
 
 ## Stream in OBS
 
-With a thread open, select **OBS** and copy the URL into a 1920 × 1080 Browser Source on the same computer. **Show agents and stats only** leaves the conversation out of the display response. This option starts checked when you open OBS from **Agents only**. Stack shows brief red and green excerpts from reported file edits. **Draft** marks a proposed edit. **Diff** marks a reported change. The OBS feed omits code excerpts until you check **Show code diffs in terminals** and use that new URL. Excerpts can reveal private code even with chat hidden. Check the preview before going live. Agent names, task descriptions and filenames can still contain private information. The link is scoped to this thread. Copy a new one to broadcast a different thread.
+Capture the app window in OBS to include Sidecar and the game. Check for private details in the workspace first. For the separate Stack view, open a thread, select **OBS** and copy the URL into a 1920 × 1080 Browser Source on the same computer. **Show agents and stats only** leaves the conversation out of the display response. This option starts checked when you open OBS from **Agents only**. Stack shows brief red and green excerpts from reported file edits. **Draft** marks a proposed edit. **Diff** marks a reported change. The OBS feed omits code excerpts until you check **Show code diffs in terminals** and use that new URL. Excerpts can reveal private code even with chat hidden. Check the preview before going live. Agent names, task descriptions and filenames can still contain private information. The link is scoped to this thread. Copy a new one to broadcast a different thread.
 
 ## Try the replay
 
-Open **Stack.html** offline or use **Replay** in the app. The example uses simulated activity and sends no model requests. Press **Space** to pause, seek with the timeline or choose **Failed test** and **Recovery** to see the same run at different moments. Use **Open app** to return to your live workspace from the in-app replay.
+Open **Sidecar.html** offline or use **Replay** in the app. The example uses simulated activity and sends no model requests. Press **Space** to pause, jump between five build stages or toggle **Rain** and **Boost**. Choose **Stack** to inspect the sample terminals. Use **Open app** to return to your live workspace from the in-app replay.
 
 ## Source checkout
 

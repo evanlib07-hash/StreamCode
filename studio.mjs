@@ -13,7 +13,7 @@ import {redact} from './shared/safe.js'
 
 const root=fileURLToPath(new URL('.',import.meta.url))
 const content={'.js':'text/javascript; charset=utf-8','.css':'text/css','.html':'text/html; charset=utf-8','.woff2':'font/woff2','.svg':'image/svg+xml'}
-const assets=/^\/(?:studio\/(?:inter\.woff2|(?:app|composer|resize|board|markdown|ui|lab|style|mark|index|video|frames|audio|larp|cast|stream|stream-ui|stream-demo|preview|stack)\.(?:html|js|css|svg))|stream\/(?:agents\.(?:js|css)|model\.js|fonts\/(?:figtree|jetbrains-mono)-[4-9]00\.woff2)|shared\/(?:state|chat|stream-stats)\.js)$/
+const assets=/^\/(?:studio\/(?:(?:inter|race)\.woff2|(?:app|composer|resize|board|markdown|ui|lab|style|mark|index|video|frames|audio|larp|cast|stream|stream-ui|stream-demo|preview|stack|crew|sidecar|player|float|race|replay)\.(?:html|js|css|svg))|stream\/(?:agents\.(?:js|css)|model\.js|fonts\/(?:figtree|jetbrains-mono)-[4-9]00\.woff2)|shared\/(?:state|chat|stream-stats)\.js)$/
 const key=()=>randomBytes(24).toString('hex')
 // Only invoked by the user's Browse button. The command contains no user input.
 async function chooseFolder(){
@@ -48,7 +48,7 @@ export async function serveStudio({port=0,home,projectsDir,transport}={}){
   res.setHeader('Cross-Origin-Resource-Policy','same-origin')
   res.setHeader('Referrer-Policy','no-referrer')
   res.setHeader('X-Frame-Options','DENY')
-  res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' data:; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; style-src 'self' 'unsafe-inline'")
+  res.setHeader('Content-Security-Policy',"default-src 'self'; frame-src http://127.0.0.1:* http://localhost:*; img-src 'self' data:; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; style-src 'self' 'unsafe-inline'")
   function send(status,data,type='application/json'){
    res.writeHead(status,{'Content-Type':type})
    res.end(type==='application/json'?JSON.stringify(data):data)
@@ -81,7 +81,7 @@ export async function serveStudio({port=0,home,projectsDir,transport}={}){
    }
    if(req.method!=='GET')return denied()
    if(route==='/health')return send(200,{app:'larp-code',version:2})
-   const path=['/styles','/stream-lab'].includes(route)?'/studio/stream.html':['/','/display','/chat-styles'].includes(route)?'/studio/index.html':route
+   const path=route==='/preview'?'/studio/player.html':['/styles','/stream-lab'].includes(route)?'/studio/stream.html':['/','/display','/chat-styles'].includes(route)?'/studio/index.html':route
    if(!assets.test(path))return send(404,{error:'Not found'})
    const file=join(root,path.startsWith('/shared/')?'':'public',path)
    if(!existsSync(file))return send(404,{error:'Not found'})

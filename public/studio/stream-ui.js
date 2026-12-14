@@ -1,5 +1,6 @@
 import {streamStats} from '../../shared/stream-stats.js'
 import {stack} from './stack.js'
+import {sidecar} from './sidecar.js'
 
 const paths={
  split:'M3 4h18v16H3zM10 4v16m0-8h11m-5.5-8v16',
@@ -28,11 +29,13 @@ export function cast({header,stage,wrapper,preview=false,display=false,exit}){
  const focus=()=>wrapper.classList.contains('lc-expanded')
  header.classList.add('lc-header')
  const offline=location.protocol==='file:'
- wrapper.dataset.scene='stack'
- header.innerHTML=`<div class="lc-logo"><i></i><b>LARP<span>CODE</span></b><em>STACK</em></div>
+ const pref='larp-layout-v3'
+ let current=display?'stack':params.get('view')==='stack'?'stack':params.has('view')||preview?'sidecar':safeGet(pref)==='stack'?'stack':'sidecar'
+ header.innerHTML=`<div class="lc-logo"><i></i><b>LARP<span>CODE</span></b><em>${preview?'Replay':'Workspace'}</em></div>
   <nav aria-label="Workspace layout">
    ${preview||display?'':'<button class="lc-close" title="Chat only">'+symbol('chat')+'Chat</button>'}
-   <button class="lc-split" title="Chat and agents">${symbol('split')}Split view</button>
+   <button class="lc-side" title="Game and agents">${symbol('M2 4h20v16H2zM2 15h20M9 15v5m6-5v5')}Sidecar</button>
+   <button class="lc-split" title="Agent terminals">${symbol('split')}Stack</button>
    <button class="lc-focus" title="Agents only">${symbol('grid')}Agents only</button>
   </nav>
   <div class="lc-right">
@@ -57,10 +60,21 @@ export function cast({header,stage,wrapper,preview=false,display=false,exit}){
   view=document.createElement('div');view.className='lc-art viz-stack'
   field.replaceChildren(view)
  }
+ const game=display?null:sidecar(stage,choose,preview,draw)
+ function selectScene(next,remember=true){
+  current=next==='stack'||display?'stack':'sidecar'
+  if(remember&&!preview&&!display)try{localStorage.setItem(pref,current)}catch{}
+  picked=null;expand(false)
+ }
  function expand(value){
+  const show=current==='sidecar'&&!value
+  if(!show)game?.leave()
+  wrapper.dataset.scene=show?'sidecar':'stack'
+  stage.classList.toggle('sc-active',show)
   wrapper.classList.toggle('lc-expanded',value)
+  top('.lc-side').setAttribute('aria-pressed',String(show))
   top('.lc-focus').setAttribute('aria-pressed',String(value))
-  top('.lc-split').setAttribute('aria-pressed',String(!value))
+  top('.lc-split').setAttribute('aria-pressed',String(!value&&!show))
   requestAnimationFrame(draw)
  }
  function choose(id){
@@ -71,7 +85,8 @@ export function cast({header,stage,wrapper,preview=false,display=false,exit}){
   if(el&&!display)choose(el.dataset.unit)
   if(e.target.closest('.lc-dismiss'))choose(null)
  })
- top('.lc-split').onclick=()=>expand(false)
+ top('.lc-side').onclick=()=>{game?.dock();selectScene('sidecar')}
+ top('.lc-split').onclick=()=>selectScene('stack')
  top('.lc-focus').onclick=()=>expand(true)
  if(exit&&!display)top('.lc-close').onclick=exit
  if(preview&&offline){
@@ -86,13 +101,17 @@ export function cast({header,stage,wrapper,preview=false,display=false,exit}){
   if(!document.fullscreenEnabled)button.hidden=true
  }else if(preview)top('.lc-use').onclick=()=>{
   const recent=safeGet('recentThread')
-  window.open('/?stream=1&view=stack'+(recent?'#'+encodeURIComponent(recent):''),'_blank','noopener')
+  window.open('/?stream=1&view='+current+(recent?'#'+encodeURIComponent(recent):''),'_blank','noopener')
  }
  function draw(){
   if(!stats||!view||!stage.clientWidth)return
   const agent=stats.agents.find(a=>a.id===picked)
   $('.lc-lead').setAttribute('aria-pressed',String(!!agent&&agent===stats.agents[0]))
   if(!agent)picked=null
+  if(game&&stage.classList.contains('sc-active')&&!stage.classList.contains('sc-away')){
+   game.update(stats,picked,events,snippets)
+   return
+  }
   if(!stats.agents.length){
    if(!view.querySelector('.lc-wait')){
     view.innerHTML='<div class="lc-wait"><div aria-hidden="true"><i>[•_•]</i><i>[^_^]</i><i>[&gt;_&lt;]</i></div><b>Stack is ready</b><span>Send a prompt to see each agent work in its own terminal.</span><a href="/styles" target="_blank" rel="noopener">Watch a sample run ↗</a></div>'
@@ -164,5 +183,5 @@ export function cast({header,stage,wrapper,preview=false,display=false,exit}){
   if(e.key==='Escape'){if(picked)choose(null);else if(focus())expand(false)}
  })
  const size=new ResizeObserver(draw);size.observe(field)
- return {update,expand,choose,redraw:draw,view:'stack'}
+ return {update,expand,choose,redraw:draw,selectScene,leave:()=>game?.leave(),project:id=>game?.project(id),race:data=>game?.race(data),get view(){return current}}
 }

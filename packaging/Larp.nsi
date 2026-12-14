@@ -33,11 +33,11 @@ VIAddVersionKey /LANG=1033 "LegalCopyright" "Larp Code contributors"
 !define MUI_BGCOLOR 101311
 !define MUI_TEXTCOLOR F0F5EF
 !define MUI_WELCOMEPAGE_TITLE "Install Larp Code"
-!define MUI_WELCOMEPAGE_TEXT "Chat with Codex and follow each agent in Stack. See live token counts and file changes as you work or stream.$\r$\n$\r$\nSetup adds Larp Code to your Start menu for this Windows account.$\r$\n$\r$\nOn first launch, Larp Code checks for Node.js and Codex and downloads them if needed."
+!define MUI_WELCOMEPAGE_TEXT "Preview your game alongside Codex and watch agents work in Sidecar. See live token counts and file changes as you work or stream.$\r$\n$\r$\nSetup adds Larp Code to your Start menu for this Windows account.$\r$\n$\r$\nOn first launch, Larp Code checks for Node.js and Codex and downloads them if needed."
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_TITLE "Ready to open Larp Code"
-!define MUI_FINISHPAGE_TEXT "Start a conversation or watch a sample run in Stack.$\r$\n$\r$\nIf prompted, sign in to ChatGPT in your own browser."
+!define MUI_FINISHPAGE_TEXT "Start a conversation or watch a sample run in Sidecar.$\r$\n$\r$\nIf prompted, sign in to ChatGPT in your own browser."
 !define MUI_FINISHPAGE_RUN
 !define MUI_FINISHPAGE_RUN_TEXT "Open Larp Code"
 !define MUI_FINISHPAGE_RUN_FUNCTION Launch

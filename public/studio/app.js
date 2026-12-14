@@ -56,6 +56,7 @@ function setStreaming(enable){
   updateStream()
   streamer.redraw()
  }else{
+  streamer.leave()
   streamer.expand(false)
   board.render(s,data.limits)
   responsive()
@@ -68,7 +69,7 @@ function updateStream(){
 }
 setInterval(()=>{if(streamEnabled&&isActive()&&!document.hidden)updateStream()},1000)
 $('#streamMode').onclick=()=>setStreaming(true)
-window.addEventListener('larp:stream-view',()=>{streamer.expand(false);setStreaming(true)})
+window.addEventListener('larp:stream-view',e=>{streamer.selectScene(e.detail);setStreaming(true)})
 const ready=()=>data.account?.state==='ready'
 const name=()=>data.projects?.find(p=>p.id===project)
 const alertText=e=>e?.message==='Failed to fetch'?'Connection lost. Check that Larp Code is running.':e.message
@@ -103,7 +104,7 @@ function appearance(){
   const info=node('span',label);info.append(node('small',description))
   b.append(swatch,info,icon('check'))
  }
- if(!lab){const link=node('a','Watch a Stack replay ↗','compare');link.href='/styles?view='+streamer.view;link.target='_blank';link.rel='noopener';content.append(link)}
+ if(!lab){const link=node('a','Watch a sample session ↗','compare');link.href='/styles?view='+streamer.view;link.target='_blank';link.rel='noopener';content.append(link)}
 }
 $('#themes').onclick=appearance
 function accountDialog(){
@@ -162,8 +163,8 @@ $('#pick').onclick=()=>{
 $('#obs').onclick=()=>{
  openSheet('Stream this chat')
  if(lab){content.append(node('p','Open a real chat in Larp Code to copy its OBS link.'));return}
- const url=location.origin+'/display?view='+streamer.view+'#'+id
- content.append(node('p','This view shows the prompts, replies, and agent activity for this chat. It hides your project path, approval dialogs, account limits, and file diffs.'))
+ const url=location.origin+'/display?view=stack#'+id
+ content.append(node('p','The OBS link shows Stack with this chat and its agents. It leaves out the game, approval dialogs, and account details. Use Window Capture for the floating game preview.'))
  content.append(node('p','Secrets can still appear in messages. Review the chat before sharing it. Add the URL as a 1920 × 1080 OBS browser source.'))
  const link=node('a','Preview ↗');link.href=url;link.target='_blank';link.rel='noopener noreferrer'
  const label=node('label'),toggle=node('input');toggle.type='checkbox'
@@ -542,6 +543,7 @@ function render(){
  if(s)project=s.project
  if(!name())project=data.projects[0].id
  if(!lab)storage.setItem('project',project)
+ streamer.project(project)
  navigation();controls();renderInputs()
  const p=name()
  $('#folder').replaceChildren(badge(p.name),node('span',p.name));$('#folder').title=p.path
@@ -605,7 +607,7 @@ if(!lab&&!display)window.addEventListener('storage',e=>{
 })
 document.onvisibilitychange=()=>{if(!document.hidden)refresh(true)}
 document.onkeydown=e=>{
- if(sheet.open)return
+ if(document.querySelector('dialog[open]'))return
  if(!display&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();streamer.expand(false);studio.classList.remove('collapsed');$('#search').focus();return}
  if(lab&&!e.target.matches('textarea,input,select')&&/^[1-5]$/.test(e.key))$('#lab [data-theme="'+designs[Number(e.key)-1][0]+'"]').click()
  if(!display&&e.key.toLowerCase()==='n'&&(e.metaKey||e.ctrlKey)&&e.shiftKey){e.preventDefault();streamer.expand(false);switchTo('',project)}

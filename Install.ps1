@@ -1,4 +1,4 @@
-# Install Larp Code under the current account and open Stack.
+# Install Larp Code under the current account and open Sidecar.
 [CmdletBinding()]
 param([switch]$CheckOnly)
 $ErrorActionPreference = 'Stop'
@@ -13,12 +13,12 @@ $expected = $Matches[1]
 if ((Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash -ne $expected) {
     throw 'The installer does not match the packaged checksum. Download a clean copy from this repository.'
 }
-Write-Output 'Verified the SHA-256 checksum of the unsigned Larp Code 2.2.0 installer.'
+Write-Output 'Verified the SHA-256 checksum of the unsigned Larp Code 2.3.0 installer.'
 if ($CheckOnly) { return }
 $target = Join-Path $env:LOCALAPPDATA 'Programs\Larp Code\Larp Code.exe'
 if (Test-Path -LiteralPath $target) {
     $installed = [version](Get-Item -LiteralPath $target).VersionInfo.FileVersion
-    if ($installed -gt [version]'2.2.0.0') { throw 'A newer version is already installed. Keep the newer version.' }
+    if ($installed -gt [version]'2.3.0.0') { throw 'A newer version is already installed. Keep the newer version.' }
 }
 $process = Start-Process -FilePath $exe -ArgumentList '/S','/LAUNCH' -WindowStyle Hidden -PassThru
 $process.WaitForExit()

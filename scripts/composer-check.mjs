@@ -111,8 +111,9 @@ try{
  }
  const release=async()=>p.waitForFunction(()=>window.testAudio.tracks.every(t=>t.readyState==='ended'))
  const width=async()=>(await el('#room').boundingBox()).width
- await p.goto(server.url+'/?stream=1&view=stack')
+ await p.goto(server.url+'/?stream=1')
  await el('#account.ready').waitFor({state:'attached'})
+ await el('.lc-split').click()
  await isMode('edit')
 
  // Moving the split changes both panes while both remain visible.

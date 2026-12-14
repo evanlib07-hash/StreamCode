@@ -33,6 +33,16 @@ p.on('pageerror',e=>{errors.push(e.message);console.log(e.message)})
 p.on('response',r=>{if(!r.ok())errors.push([r.status(),r.url()])})
 p.setDefaultTimeout(4500)
 const show=async(selector)=>p.locator(selector).first().waitFor({state:'visible'})
+async function checkSidecar(page){
+ await page.locator('.lc-side[aria-pressed=true]').waitFor({timeout:5000})
+ await page.locator('.sc-game canvas').waitFor({timeout:5000})
+ assert.equal(await page.locator('body').getAttribute('data-scene'),'sidecar')
+}
+async function selectStack(){
+ await p.locator('.lc-split').click()
+ await show('.lc-split[aria-pressed=true]')
+ assert.equal(await p.locator('body').getAttribute('data-scene'),'stack')
+}
 const send=async(text)=>{await p.locator('#prompt').fill(text);await p.locator('#prompt').press('Enter')}
 const note=(method,data)=>api.notice(method,{threadId:'t1',...data})
 try{
@@ -40,10 +50,10 @@ try{
  assert.equal((await fetch(server.url+'/api/send',{method:'POST',body:'{}'})).status,403)
  assert.equal((await fetch(server.url+'/api/state',{method:'POST',headers:{origin:server.url,'content-type':'application/json'},body:'{}'})).status,403)
  assert.equal((await fetch(server.url+'/adapters/studio.mjs')).status,404)
- await p.goto(server.url);await show('.lc-wait')
+ await p.goto(server.url);await checkSidecar(p)
  await p.locator('#account.ready').waitFor({state:'attached'})
  assert(await p.locator('.lc-obs').isDisabled())
- assert.equal(await p.locator('body').getAttribute('data-scene'),'stack')
+ await selectStack();await show('.lc-wait')
  await p.waitForTimeout(230)
  await p.screenshot({path:'.tmp/stack-wait.png'})
  await p.locator('.lc-close').click();await show('#account.ready')
@@ -111,6 +121,7 @@ try{
  assert.match(await p.locator('.sb-file').first().innerText(),/\+<main>Hi<\/main>/)
  await p.reload();await show('.assistant')
  await p.locator('#streamMode').click()
+ await show('.lc-split[aria-pressed=true]')
  await show('.st-source')
  const map=p.locator('.st-pane').filter({hasText:'Map'}).first()
  assert.match(await map.innerText(),/const level = 7/)
@@ -139,6 +150,14 @@ try{
  assert(!await p.locator('[data-page="changes"]').isVisible())
  await p.goto(server.url+first);await show('.viz-stack [data-unit]')
  await p.goto(server.url+'/styles')
+ // The replay starts in Sidecar even when the operator prefers Stack.
+ await checkSidecar(p)
+ const [sidecar]=await Promise.all([p.context().waitForEvent('page'),p.locator('button.lc-use').click()])
+ await checkSidecar(sidecar)
+ await sidecar.locator('.assistant').first().waitFor({timeout:5000})
+ assert.equal(new URL(sidecar.url()).hash,first)
+ await sidecar.close()
+ await selectStack()
  await show('.viz-stack [data-unit]')
  const [launched]=await Promise.all([p.context().waitForEvent('page'),p.locator('button.lc-use').click()])
  await launched.locator('.viz-stack [data-unit]').first().waitFor({timeout:5000})
@@ -158,5 +177,5 @@ try{
  await send('Resume');await show('#stop')
  assert(resumed)
  assert.deepEqual(errors,[])
- console.log('Passed project creation, streaming, approval, queue, interrupt, diffs, mobile, OBS, reconnect, thread resume and origin checks.')
+ console.log('Passed live and replay Sidecar defaults, Stack persistence, project creation, streaming, approval, queue, interrupt, diffs, mobile, OBS, reconnect, thread resume and origin checks.')
 }finally{await b.close();server.close()}

@@ -16,8 +16,8 @@ using Microsoft.Web.WebView2.WinForms;
 
 [assembly: AssemblyTitle("Larp Code")]
 [assembly: AssemblyProduct("Larp Code")]
-[assembly: AssemblyVersion("2.2.0.0")]
-[assembly: AssemblyFileVersion("2.2.0.0")]
+[assembly: AssemblyVersion("2.3.0.0")]
+[assembly: AssemblyFileVersion("2.3.0.0")]
 
 internal static class Launcher
 {
@@ -42,10 +42,22 @@ internal static class Launcher
 
     public static bool LocalLink(Uri uri)
     {
-        return uri != null && uri.Scheme == "http" && uri.Host == "127.0.0.1" &&
-            uri.Port >= 1024 && uri.UserInfo.Length == 0 &&
-            (uri.AbsolutePath == "/" || uri.AbsolutePath == "/styles" ||
-             uri.AbsolutePath == "/stream-lab" || uri.AbsolutePath == "/display");
+        if (uri == null || uri.Scheme != "http" || uri.Host != "127.0.0.1" ||
+            uri.Port < 1024 || uri.UserInfo.Length != 0) return false;
+        if (uri.AbsolutePath == "/preview") {
+            // The fragment identifies a private BroadcastChannel, never a game URL.
+            Guid channel;
+            return uri.OriginalString == uri.AbsoluteUri &&
+                uri.Query == "?view=sidecar&float=1" && uri.Fragment.Length == 37 &&
+                Guid.TryParseExact(uri.Fragment.Substring(1), "D", out channel);
+        }
+        return uri.AbsolutePath == "/" || uri.AbsolutePath == "/styles" ||
+            uri.AbsolutePath == "/stream-lab" || uri.AbsolutePath == "/display";
+    }
+
+    public static bool PreviewPath(Uri uri)
+    {
+        return uri.IsLoopback && uri.AbsolutePath == "/preview";
     }
 
     public static Uri Launch(Action<string> report)
@@ -78,7 +90,7 @@ internal static class Launcher
             if (proc.ExitCode != 0 || !LocalLink(ready))
                 throw new ApplicationException("Couldn't start the workspace. Check your connection and try again. For details, run Start Larp Code.cmd from the installed folder.");
         }
-        return new Uri(ready, "/?stream=1&view=stack");
+        return new Uri(ready, "/?stream=1");
     }
 
     public static void VerifyHealth(Uri uri)
@@ -118,6 +130,7 @@ internal sealed class WindowLayout
     public double Left { get; set; }
     public double Top { get; set; }
     public bool Maximized { get; set; }
+    public bool Unpinned { get; set; }
 
     public static WindowLayout Read(string path)
     {
@@ -172,6 +185,8 @@ internal sealed class Workspace : Form
     private readonly Button retry = new Button();
     private readonly TableLayoutPanel splash = new TableLayoutPanel();
     private readonly bool verify;
+    private readonly bool floating;
+    private Workspace floatingWindow;
     private readonly Uri requested;
     private Uri target;
     private WebView2 view;
@@ -182,20 +197,38 @@ internal sealed class Workspace : Form
     private readonly System.Windows.Forms.Timer watchdog = new System.Windows.Forms.Timer();
     public int ExitCode { get; private set; }
 
-    public Workspace(Uri requested, bool verify)
+    public Workspace(Uri requested, bool verify) : this(requested, verify, false) { }
+
+    private Workspace(Uri requested, bool verify, bool floating)
     {
         this.requested = requested;
         this.verify = verify;
-        Text = requested == null || requested.AbsolutePath == "/" ? "Larp Code" :
-            (requested.AbsolutePath == "/display" ? "Stream preview  ·  Larp Code" : "Stack replay  ·  Larp Code");
+        this.floating = floating;
+        Text = floating ? "Game preview  ·  Larp Code" :
+            requested == null || requested.AbsolutePath == "/" ? "Larp Code" :
+            (requested.AbsolutePath == "/display" ? "Stream preview  ·  Larp Code" : "Sidecar replay  ·  Larp Code");
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         BackColor = Color.FromArgb(9, 10, 14);
         ForeColor = Color.WhiteSmoke;
         Font = new Font("Segoe UI", 10);
         if (!verify) layoutPath = Path.Combine(Launcher.Data,
+            floating ? "floating-window.json" :
             requested == null || requested.AbsolutePath == "/" ? "window.json" :
             requested.AbsolutePath == "/display" ? "preview-window.json" : "replay-window.json");
         var initial = WindowLayout.Read(layoutPath);
+        if (floating) {
+            FormBorderStyle = FormBorderStyle.SizableToolWindow;
+            MinimizeBox = MaximizeBox = false;
+            ShowInTaskbar = false;
+            TopMost = !initial.Unpinned;
+            initial.Maximized = false;
+            if (initial.Width == 0) {
+                initial.Width = 640;
+                initial.Height = 440;
+                initial.Left = .97;
+                initial.Top = .05;
+            }
+        }
         StartPosition = FormStartPosition.Manual;
         // Create the handle on the right display before querying its actual DPI.
         Bounds = initial.Fit(initial.FindScreen().WorkingArea, 1, Size.Empty);
@@ -242,14 +275,43 @@ internal sealed class Workspace : Form
         splash.Controls.Add(status, 0, 2);
         splash.Controls.Add(retry, 0, 3);
         Controls.Add(splash);
+        if (floating) AddPinBar();
         Shown += delegate {
             // Shell shortcuts can override the initial show state.
             if (initial.Maximized && WindowState == FormWindowState.Normal)
                 WindowState = FormWindowState.Maximized;
             LoadWorkspace();
         };
-        FormClosed += delegate { watchdog.Dispose(); };
+        FormClosed += delegate {
+            watchdog.Dispose();
+            if (floatingWindow != null && !floatingWindow.IsDisposed) floatingWindow.Close();
+        };
     }
+
+    private void AddPinBar()
+    {
+        var bar = new TableLayoutPanel {
+            Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            ColumnCount = 2, RowCount = 1, BackColor = Color.FromArgb(20, 23, 28),
+            Padding = new Padding(10, 2, 10, 2), Font = new Font("Segoe UI", 9)
+        };
+        bar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        var label = new Label {
+            Text = "Sidecar",
+            AutoSize = true, Anchor = AnchorStyles.Left, ForeColor = Color.FromArgb(177, 186, 203)
+        };
+        var pin = new CheckBox {
+            Text = "Always on &top", Checked = TopMost, AutoSize = true, Anchor = AnchorStyles.Right,
+            AccessibleName = "Always on top", UseVisualStyleBackColor = false
+        };
+        pin.CheckedChanged += delegate { TopMost = pin.Checked; };
+        bar.Controls.Add(label, 0, 0);
+        bar.Controls.Add(pin, 1, 0);
+        Controls.Add(bar);
+    }
+
+    protected override bool ShowWithoutActivation { get { return floating; } }
 
     protected override void OnHandleCreated(EventArgs e)
     {
@@ -275,8 +337,8 @@ internal sealed class Workspace : Form
 
     private void SetMinimum(Rectangle area, double scale)
     {
-        MinimumSize = new Size(Math.Min(area.Width, (int)Math.Round(420 * scale)),
-            Math.Min(area.Height, (int)Math.Round(360 * scale)));
+        MinimumSize = new Size(Math.Min(area.Width, (int)Math.Round((floating ? 340 : 420) * scale)),
+            Math.Min(area.Height, (int)Math.Round((floating ? 320 : 360) * scale)));
     }
 
     private void FitStatus()
@@ -291,6 +353,7 @@ internal sealed class Workspace : Form
         var normal = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
         double scale = WindowScale();
         return new WindowLayout {
+            Unpinned = floating && !TopMost,
             Display = display.DeviceName, Maximized = WindowState == FormWindowState.Maximized ||
                 (WindowState == FormWindowState.Minimized && maximized),
             Width = normal.Width / scale, Height = normal.Height / scale,
@@ -328,7 +391,7 @@ internal sealed class Workspace : Form
 
     private void SetFullScreen(bool enabled)
     {
-        if (enabled == fullScreen) return;
+        if (floating || enabled == fullScreen) return;
         if (enabled) {
             beforeFullScreen = CaptureLayout();
             var screen = Screen.FromControl(this).Bounds;
@@ -359,10 +422,50 @@ internal sealed class Workspace : Form
         return Launcher.LocalLink(link) && target != null && target.Port == link.Port;
     }
 
+    private bool CanOpenPreview(CoreWebView2 web, CoreWebView2NewWindowRequestedEventArgs e)
+    {
+        Uri page, source;
+        if (!e.IsUserInitiated || !Launcher.WebLink(web.Source, out page) || !SameApp(page) ||
+            (page.AbsolutePath != "/" && page.AbsolutePath != "/styles" &&
+             page.AbsolutePath != "/stream-lab")) return false;
+        try {
+            // An embedded game must not be able to launch its own native window.
+            var frame = e.OriginalSourceFrameInfo;
+            return frame != null && Launcher.WebLink(frame.Source, out source) &&
+                SameApp(source) && source.AbsolutePath == page.AbsolutePath;
+        } catch (NotImplementedException) { return false; }
+        catch (COMException) { return false; }
+    }
+
+    private void ShowFloating(Uri uri)
+    {
+        if (IsDisposed || Disposing || verify || floating || !SameApp(uri) || !Launcher.PreviewPath(uri)) return;
+        if (Owner is Workspace) {
+            ((Workspace)Owner).ShowFloating(uri);
+            return;
+        }
+        if (floatingWindow != null && !floatingWindow.IsDisposed) {
+            // Uri.Equals ignores fragments, which can identify different previews.
+            if (floatingWindow.requested.AbsoluteUri == uri.AbsoluteUri) {
+                floatingWindow.BringBack();
+                return;
+            }
+            floatingWindow.Close();
+        }
+        var preview = new Workspace(uri, false, true);
+        floatingWindow = preview;
+        preview.FormClosed += delegate {
+            if (floatingWindow == preview) floatingWindow = null;
+        };
+        // An owned form hides when the main window is minimized. Keep this
+        // window independent and close it explicitly with the main form.
+        preview.Show();
+    }
+
     private void Route(string url, bool user)
     {
         Uri uri;
-        if (!Launcher.WebLink(url, out uri)) return;
+        if (!Launcher.WebLink(url, out uri) || Launcher.PreviewPath(uri)) return;
         if (SameApp(uri)) {
             BeginInvoke(new Action(delegate {
                 if (IsDisposed) return;
@@ -401,13 +504,36 @@ internal sealed class Workspace : Form
         web.Settings.IsBuiltInErrorPageEnabled = false;
         web.Settings.IsGeneralAutofillEnabled = false;
         web.Settings.IsPasswordAutosaveEnabled = false;
+        bool preview = Launcher.PreviewPath(target);
+        if (preview) {
+            web.Settings.AreDefaultContextMenusEnabled = false;
+            web.FrameNavigationStarting += delegate(object sender, CoreWebView2NavigationStartingEventArgs e) {
+                if (e.Uri == "about:blank") return;
+                Uri game;
+                e.Cancel = !Launcher.WebLink(e.Uri, out game) || game.Scheme != "http" ||
+                    (game.Host != "127.0.0.1" && game.Host != "localhost") ||
+                    game.Port < 1024 || game.Port == target.Port;
+            };
+        }
         web.NewWindowRequested += delegate(object sender, CoreWebView2NewWindowRequestedEventArgs e) {
             e.Handled = true;
-            if (!verify) Route(e.Uri, e.IsUserInitiated);
+            if (verify || preview) return;
+            Uri dest;
+            if (Launcher.WebLink(e.Uri, out dest) && Launcher.PreviewPath(dest)) {
+                if (SameApp(dest) && CanOpenPreview(web, e))
+                    BeginInvoke(new Action(delegate { ShowFloating(dest); }));
+                return;
+            }
+            Route(e.Uri, e.IsUserInitiated);
         };
         web.NavigationStarting += delegate(object sender, CoreWebView2NavigationStartingEventArgs e) {
             Uri dest;
-            if (Launcher.WebLink(e.Uri, out dest) && SameApp(dest)) return;
+            if (preview) {
+                // Keep project content in the sandboxed frame, including on redirects.
+                e.Cancel = !Launcher.WebLink(e.Uri, out dest) || dest.AbsoluteUri != target.AbsoluteUri;
+                return;
+            }
+            if (Launcher.WebLink(e.Uri, out dest) && SameApp(dest) && !Launcher.PreviewPath(dest)) return;
             e.Cancel = true;
             if (!verify && e.IsUserInitiated) Route(e.Uri, true);
         };
@@ -417,7 +543,7 @@ internal sealed class Workspace : Form
                 e.PermissionKind == CoreWebView2PermissionKind.Microphone;
             // WebView2 shows its own consent prompt and screen picker. Never grant
             // camera or mic automatically, even for previously approved origins.
-            if (verify || !Launcher.WebLink(e.Uri, out site) || !SameApp(site) || !media)
+            if (verify || preview || !Launcher.WebLink(e.Uri, out site) || !SameApp(site) || !media)
                 e.State = CoreWebView2PermissionState.Deny;
             else {
                 e.SavesInProfile = false;
@@ -436,13 +562,15 @@ internal sealed class Workspace : Form
             }
             if (verify) {
                 try {
-                    string ok = await web.ExecuteScriptAsync("Boolean((document.querySelector('#prompt') || document.querySelector('.lc-header')) && document.body.innerText.length > 8)");
+                    string ok = await web.ExecuteScriptAsync(preview ?
+                        "Boolean(document.querySelector('#preview'))" :
+                        "Boolean((document.querySelector('#prompt') || document.querySelector('.lc-header')) && document.body.innerText.length > 8)");
                     ExitCode = ok == "true" ? 0 : 2;
                 } catch { ExitCode=3; }
                 BeginInvoke(new Action(Close));
             } else {
                 splash.Visible = false;
-                view.Focus();
+                if (!floating) view.Focus();
             }
         };
     }
@@ -464,6 +592,7 @@ internal sealed class Workspace : Form
             if (IsDisposed) return;
             view = new WebView2 { Dock=DockStyle.Fill, DefaultBackgroundColor=BackColor };
             Controls.Add(view);
+            if (floating) view.BringToFront(); // Dock the top pin bar before filling the remaining space.
             splash.BringToFront();
             view.KeyDown += delegate(object sender, KeyEventArgs e) {
                 if (e.KeyCode == Keys.F11) { e.Handled=true; SetFullScreen(!fullScreen); }
@@ -498,7 +627,8 @@ internal static class Program
             }
             Uri address = null;
             if (args.Length > 0 && (!verify && args.Length != 1 ||
-                !Launcher.WebLink(args[args.Length - 1],out address) || !Launcher.LocalLink(address))) return 4;
+                !Launcher.WebLink(args[args.Length - 1],out address) || !Launcher.LocalLink(address) ||
+                (!verify && Launcher.PreviewPath(address)))) return 4;
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             if (verify) {

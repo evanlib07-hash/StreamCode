@@ -13,7 +13,7 @@ $work = Join-Path $PSScriptRoot '.work'
 $stage = Join-Path $work ('build-' + [Guid]::NewGuid().ToString('N').Substring(0,10))
 $files = Join-Path $stage 'files'
 $dist = Join-Path $PSScriptRoot 'dist'
-$version = '2.2.0'
+$version = '2.3.0'
 $shellVersion = "$version.0"
 $manifest = [xml][IO.File]::ReadAllText((Join-Path $root 'desktop\LarpCode.manifest'))
 if ($manifest.assembly.assemblyIdentity.version -ne $shellVersion) {
@@ -55,22 +55,24 @@ function Copy-LarpRuntimeFile([string]$SourcePath,[string]$RelativeName) {
     $null = [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($dest))
     Copy-Item -LiteralPath $SourcePath -Destination $dest
 }
-$required = @('Start Larp Code.cmd','setup.mjs','studio.mjs','SETUP.md','Stack.html',
+$required = @('Start Larp Code.cmd','setup.mjs','studio.mjs','SETUP.md','Sidecar.html',
     'adapters\studio.mjs','adapters\studio-rpc.mjs','adapters\studio-events.mjs',
     'adapters\dictation.mjs','adapters\snippets.mjs',
     'shared\state.js','shared\chat.js','shared\safe.js','shared\stream-stats.js',
     'public\stream\agents.js','public\stream\agents.css','public\stream\model.js',
     'public\stream\fonts\jetbrains-mono-400.woff2','public\stream\fonts\jetbrains-mono.LICENSE')
 # Keep experimental layouts and the comparison gallery in the development tree.
-$studio = @('app.js','audio.js','board.css','board.js','cast.css','composer.js','frames.js','index.html',
-    'Inter.LICENSE','inter.woff2','lab.js','larp.ico','larp.svg','mark.svg','markdown.css',
-    'markdown.js','preview.js','resize.js','stack.css','stack.js','stream-demo.js','stream-ui.js',
+$studio = @('app.js','audio.js','board.css','board.js','cast.css','composer.js','crew.css','crew.js',
+    'float.js','frames.js','index.html','Inter.LICENSE','inter.woff2','lab.js','larp.ico','larp.svg',
+    'mark.svg','markdown.css','markdown.js','player.html','player.js','preview.js',
+    'race.js','Race.LICENSE','race.woff2','replay.css','resize.js','sidecar.css','sidecar.js',
+    'stack.css','stack.js','stream-demo.js','stream-ui.js',
     'stream.html','style.css','T3-Code.LICENSE','ui.js','video.js')
 foreach ($name in $studio) { $required += "public\studio\$name" }
 foreach ($file in $required) { Copy-LarpRuntimeFile (Join-Path $root $file) $file }
 # Check both server imports and client assets before assembling the installer.
 foreach ($name in $required) {
-    if ($name -notmatch '\.(m?js|css|html)$' -or $name -eq 'Stack.html') { continue }
+    if ($name -notmatch '\.(m?js|css|html)$' -or $name -eq 'Sidecar.html') { continue }
     $source = Join-Path $files $name
     $references = [regex]::Matches([IO.File]::ReadAllText($source),
         '(?:\bfrom\s*|\bimport\s*(?:\(\s*)?|\burl\(\s*|(?:href|src)=)["''](\.{1,2}/[^"'']+|/(?:studio|stream|shared)/[^"'']+)["'']')
@@ -177,7 +179,7 @@ if ($SmokeTest -or $ProbeOnly) {
         foreach ($path in $old) {
             if (Test-Path -LiteralPath (Join-Path $installed $path)) { throw "Legacy layout after upgrade $path" }
         }
-        if (!(Test-Path -LiteralPath (Join-Path $installed 'Stack.html'))) { throw 'Missing Stack replay.' }
+        if (!(Test-Path -LiteralPath (Join-Path $installed 'Sidecar.html'))) { throw 'Missing Sidecar replay.' }
         Invoke-LarpProbe $probe
         if (!(Test-Path -LiteralPath $launch)) { throw 'Missing launch request during upgrade.' }
         Invoke-LarpProbe $uninstaller
