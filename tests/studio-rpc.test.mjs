@@ -28,6 +28,23 @@ async function connected(t,callbacks={}){
   return {rpc,child,send,sent,errors}
 }
 
+test('worker subscription rejoins without changing settings and reads only the latest turn',async t=>{
+  const {rpc,send,sent}=await connected(t)
+  const pending=rpc.followWorker('child')
+  const resume=sent.at(-1)
+  assert.equal(resume.method,'thread/resume')
+  assert.deepEqual(resume.params,{threadId:'child',excludeTurns:true})
+  send({id:resume.id,result:{thread:{id:'child'}}})
+  await new Promise(resolve=>setImmediate(resolve))
+  const list=sent.at(-1)
+  assert.equal(list.method,'thread/turns/list')
+  assert.deepEqual(list.params,{threadId:'child',limit:1,sortDirection:'desc',itemsView:'full'})
+  const turn={id:'latest',items:[{type:'fileChange',id:'patch'}]}
+  send({id:list.id,result:{data:[turn]}})
+  assert.deepEqual(await pending,turn)
+  assert(!sent.some(m=>m.method==='turn/start'))
+})
+
 test('Codex stdio routes interleaved replies, server requests and stream events',async t=>{
   const messages=[]
   const {rpc,send,sent,errors}=await connected(t,{

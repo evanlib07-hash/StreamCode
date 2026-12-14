@@ -2,7 +2,7 @@ import {randomUUID} from 'node:crypto'
 import {existsSync,mkdirSync,readFileSync,renameSync,writeFileSync,statSync,realpathSync} from 'node:fs'
 import {join,basename,isAbsolute,parse,relative} from 'node:path'
 import {codexRPC} from './studio-rpc.mjs'
-import {studioEvents} from './studio-events.mjs'
+import {studioEvents,eventThread} from './studio-events.mjs'
 import {trackSnippet} from './snippets.mjs'
 import {isClipAudio,maxWavBytes} from './dictation.mjs'
 import {redact} from '../shared/safe.js'
@@ -336,7 +336,7 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
   let request={key}
   if(['item/commandExecution/requestApproval','item/fileChange/requestApproval'].includes(method)){
    request={key,kind:method.includes('commandExecution')?'command':'file',reason:p.reason||'',command:p.command||'',path:p.grantRoot||p.cwd||'',host:p.networkApprovalContext?.host}
-   if(request.kind==='file')request.changes=runtime.get(s.id)?.patches?.get(p.itemId)||[]
+   if(request.kind==='file')request.changes=runtime.get(s.id)?.patches?.get(p.threadId+':'+p.itemId)||[]
   }else if(method==='item/tool/requestUserInput'){
    if(p.questions.some(q=>q.isSecret))return rpc.reply(id,{answers:{}})
    request={key,kind:'questions',questions:p.questions}
@@ -353,6 +353,26 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
   }else response.decision=allow===true?'accept':'decline'
   rpc.reply(r.id,response);requests.delete(key);version++
  }
+ function worker(s,rt,threadId,follow){
+  if(!rt||!threadId||threadId===s.threadId||owners.has(threadId)&&owners.get(threadId)!==s)return
+  owners.set(threadId,s)
+  if(!follow||!rt.applied||!rpc?.followWorker||rt.following.has(threadId))return
+  rt.following.add(threadId)
+  const applied=rt.applied,started=s.messages.findLast(m=>m.role==='user')?.startedAt
+  rpc.followWorker(threadId).then(turn=>{
+   if(!turn||runtime.get(s.id)!==rt||rt.applied!==applied||owners.get(threadId)!==s)return
+   if(turn.startedAt!=null&&turn.startedAt<Math.floor(started/1000))return
+   // Never replay the worker's inherited conversation or an aggregate diff.
+   for(const item of turn.items||[]){
+    if(item.type==='fileChange'&&item.status==='completed'&&!applied.has(threadId+':'+item.id))
+     notify('item/completed',{threadId,turnId:turn.id,item})
+   }
+  }).catch(()=>{
+   // Older providers can send child events directly but refuse to rejoin.
+   // Keep routing them, and allow a later lifecycle update to retry.
+   rt.following.delete(threadId)
+  })
+ }
  function notify(method,p={}){
   if(method==='account/rateLimits/updated'){limits=limited(p.rateLimits);version++;return}
   if(method==='account/login/completed'||method==='account/updated'){
@@ -361,12 +381,17 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
   }
   if(method==='serverRequest/resolved'){for(const [k,r] of requests)if(r.id===p.requestId){requests.delete(k);version++}return}
   if(method==='thread/started'){
+   if(!p.thread?.id)return
    const source=p.thread.source
    const parent=p.thread.parentThreadId||(source?.subAgent||source?.subagent)?.thread_spawn?.parent_thread_id
-   if(parent&&owners.has(parent))owners.set(p.thread.id,owners.get(parent))
+   const owner=owners.get(parent)
+   if(parent&&(!owner||owners.has(p.thread.id)&&owners.get(p.thread.id)!==owner))return
+   if(parent&&p.threadId&&p.threadId!==p.thread.id&&owners.get(p.threadId)!==owner)return
+   if(owner)worker(owner,runtime.get(owner.id),p.thread.id,true)
   }
-  const thread=p.threadId||p.thread?.id,s=owners.get(thread)
+  const thread=eventThread(method,p),s=owners.get(thread)
   if(!s)return
+  if(method!=='thread/started'&&thread!==p.threadId&&owners.get(p.threadId)!==s)return
   const rt=runtime.get(s.id)
   if(!rt)return
   if(thread===s.threadId){
@@ -388,21 +413,38 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
     return
    }
   }
-  if(p.item?.type==='collabAgentToolCall')for(const id of [...(p.item.receiverThreadIds||[]),...Object.keys(p.item.agentsStates||{})])owners.set(id,s)
-  if(p.item?.agentThreadId)owners.set(p.item.agentThreadId,s)
+  if(method==='thread/closed')rt.following.delete(thread)
+  if(p.item?.type==='collabAgentToolCall'){
+   const item=p.item
+   for(const id of new Set([...(item.receiverThreadIds||[]),...Object.keys(item.agentsStates||{})])){
+    const follow=item.status==='completed'&&['spawnAgent','resumeAgent','followupTask'].includes(item.tool)
+    worker(s,rt,id,follow)
+   }
+  }
+  if(p.item?.type==='subAgentActivity'){
+   const target=p.item.agentThreadId
+   if(owners.has(target)&&owners.get(target)!==s)return
+   worker(s,rt,target,['started','interacted'].includes(p.item.kind))
+  }
+  // Replayed snapshots can race the live completion in either order. Avoid
+  // overwriting newer snippets with a duplicate from the older snapshot.
+  if(p.item?.type==='fileChange'&&rt.applied?.has(thread+':'+p.item.id))return
   if(trackSnippet(s,rt.tracker.idFor(thread),method,p))changed(s)
   if(p.item?.type==='fileChange'){
-   if(method==='item/started')rt.patches.set(p.item.id,p.item.changes)
+   const key=thread+':'+p.item.id
+   if(method==='item/started')rt.patches.set(key,p.item.changes)
    if(method==='item/completed'){
-    rt.patches.delete(p.item.id)
-    if(p.item.status==='completed'&&!rt.hasDiff&&!rt.applied.has(p.item.id)){
-     rt.applied.add(p.item.id)
-     s.diff=(s.diff+patchText(rt.cwd,p.item.changes||[])).slice(0,350000)
-     changed(s)
+    rt.patches.delete(key)
+    if(p.item.status==='completed'&&!rt.applied.has(key)){
+     rt.applied.add(key)
+     if(!rt.hasDiff){
+      s.diff=(s.diff+patchText(rt.cwd,p.item.changes||[])).slice(0,350000)
+      changed(s)
+     }
     }
    }
   }
-  if(method==='item/fileChange/patchUpdated')rt.patches.set(p.itemId,p.changes)
+  if(method==='item/fileChange/patchUpdated')rt.patches.set(thread+':'+p.itemId,p.changes)
   rt.tracker.accept(method,p)
   if(thread!==s.threadId)return
   if(method==='turn/started'){
@@ -476,7 +518,7 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
     rememberPreview(s,result)
     s.preview={url:primaryURL,folder}
    }})
-   rt={tracker,completed:new Set(),patches:new Map()};runtime.set(s.id,rt);changed(s)
+   rt={tracker,completed:new Set(),patches:new Map(),following:new Set()};runtime.set(s.id,rt);changed(s)
   }
   if(s.status==='stopping'){finishTurn(s);holdQueue(s);s.status='idle';s.messages.push({role:'notice',text:'Stopped before sending.'});changed(s);return}
   rt.replies=new Map();rt.cwd=p.path;rt.applied=new Set();rt.hasDiff=false;rt.tracker.resetTurn()

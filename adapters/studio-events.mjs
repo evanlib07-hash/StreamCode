@@ -8,6 +8,14 @@ const workerId=thread=>'agent-'+createHash('sha256').update(thread).digest('hex'
 const file=path=>redact(String(path||'').split(/[\\/]/).at(-1)).replace(/[\x00-\x1f]/g,'').slice(0,64)
 const label=(value,fallback)=>typeof value==='string'&&/^[\p{L}\p{N}_. -]{1,32}$/u.test(value)&&redact(value)===value?value:fallback
 const count=n=>Number.isSafeInteger(n)&&n>0?n:0
+// A subAgentActivity describes a handoff on the sender's thread. Only
+// forwarded edits should switch from the envelope to the acting worker.
+export function eventThread(method,p){
+ if(method==='thread/started')return p.thread?.id
+ if(p.item?.type==='fileChange'||method==='item/fileChange/patchUpdated')
+  return p.item?.agentThreadId||p.agentThreadId||p.threadId
+ return p.threadId
+}
 const previewTasks=new Map([
  ['preview_start','Start preview'],['preview_focus','Focus preview'],['preview_ship','Record demo'],
  ['preview_errors','Check preview errors'],['preview_screenshot','Inspect preview'],['preview_reload','Reload preview']
@@ -230,9 +238,10 @@ export function studioEvents({emit,leadId='lead',clock,rootId,restore=[],onPrevi
    handoff(from,to,'Delegate task')
    return
   }
-  if(!p.threadId)return
-  rootId??=p.threadId
-  const id=idFor(p.threadId)
+  const thread=eventThread(method,p)
+  if(!thread)return
+  rootId??=thread
+  const id=idFor(thread)
   if(method==='turn/started')join(id)
   else if(method==='turn/completed'){
    const status=p.turn?.status

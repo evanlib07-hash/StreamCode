@@ -149,5 +149,14 @@ export function codexRPC({cwd, onNotification, onRequest, onDisconnect, spawnImp
     if(closed)return Promise.reject(new Error('Codex connection closed.'))
     return starting??=connect()
   }
-  return {start,call,reply,reject,close:()=>finish()}
+  // A parent subscription can deliver only the worker's lifecycle. Rejoin
+  // the worker without changing its sandbox, settings or starting a turn.
+  // Cover the interval before the subscription with just its latest turn.
+  async function followWorker(threadId){
+    const {thread}=await call('thread/resume',{threadId,excludeTurns:true})
+    if(thread?.id!==threadId)throw Error('Unexpected worker thread.')
+    const page=await call('thread/turns/list',{threadId,limit:1,sortDirection:'desc',itemsView:'full'})
+    return page.data[0]
+  }
+  return {start,call,reply,reject,followWorker,close:()=>finish()}
 }
