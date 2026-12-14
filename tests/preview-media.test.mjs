@@ -38,17 +38,13 @@ test('preview clips support complete, partial and suffix reads and reject invali
  for(const name of ['a.webm',file+'.exe','%2e%2e%2f'+file,'1234-abcdef.mp4','1234-bbbbb1.webm'])assert.equal((await get(name)).status,404)
 })
 
-test('operator can replay a build while the display feed excludes local preview metadata',async t=>{
+test('operator can replay a build after a Studio restart',async t=>{
  const privateItems=['preview','shot','ship','focus','errors','reload'].map(kind=>({kind,note:'private'}))
  const edit={kind:'file',path:'index.html',previewPath:'private/index.html'}
  const {api}=await workspace(t,{id:'fixture',status:'idle',messages:[],events:[...privateItems,edit],preview:{url:'http://127.0.0.1:5173/'}})
  const state=(await api('state')).session
  assert.equal(state.events.length,7)
  assert.equal(state.preview,undefined,'never connect to a port from a previous Studio process')
- const display=(await api('display')).session
- assert.deepEqual(display.events,[{kind:'file',path:'index.html'}])
- assert.equal(display.preview,undefined)
- assert.doesNotMatch(JSON.stringify(display),/private/)
 })
 
 test('the desktop package includes the preview process and all operator assets',async t=>{

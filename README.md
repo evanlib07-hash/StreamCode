@@ -34,7 +34,7 @@ See [SETUP.md](SETUP.md) for the browser version on other systems, project setup
 - Use the microphone or **Ctrl+Shift+M** to dictate up to a minute of editable text. On Windows, recognition runs on your PC.
 - The shield under the prompt offers **Read only**, **Default permissions**, **Approve for me** and **Full access**. Full access permits changes outside the project without prompting and requires explicit confirmation.
 - Watch each agent's latest code changes in its terminal. Stream them with **Show code diffs in terminals** only when sharing the code is appropriate.
-- Use OBS Window Capture for Main with the game. For a separate Stack display, select **OBS** in a thread to copy its local Browser Source URL. Choose **Show agents and stats only** to omit prompt and reply text. Review agent labels and filenames before streaming.
+- To stream, capture the Larp Code window in OBS. Use **Agents only** to hide the chat and composer. Review agent labels and filenames before streaming.
 - Use the video button next to the paperclip to record a screen, use the camera or attach a clip. Review the sampled frames and optional audio before sending or queuing a prompt.
 
 ## Build and test

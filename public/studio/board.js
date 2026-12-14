@@ -162,8 +162,6 @@ export function studioBoard(root){
   </div>`
  const $=s=>root.querySelector(s)
  const tabs=root.querySelectorAll('.sb-tabs button')
- const display=location.pathname==='/display'
- $('.sb-tabs [data-page=changes]').hidden=display
  const view=$('.sb-view'),blank=$('.sb-blank'),tiles=$('.sb-tiles'),monitor=$('.sb-monitor'),log=$('.sb-log')
  const back=$('.sb-main .sb-heading button'),diff=$('.sb-diff'),wrap=$('.sb-changes button')
  let page='activity',selected=null,current,model,frame,key,lastDiff,lastLimits,logKey
@@ -233,7 +231,7 @@ export function studioBoard(root){
   blank.hidden=agents.length>0
   tiles.hidden=!useTiles
   monitor.hidden=!tech||!agents.length
-  $('.sb-console').hidden=useTiles&&display||!agents.length
+  $('.sb-console').hidden=!agents.length
   back.hidden=!selected
   $('.sb-main .sb-heading b').textContent=selected?'Agent activity':agents.length?'Agents · '+agents.length:'Agents'
   $('.sb-main .sb-heading span').textContent=model.calls?model.calls+' tool call'+(model.calls===1?'':'s'):''
@@ -243,26 +241,21 @@ export function studioBoard(root){
    return
   }
   if(useTiles){
-   if(!display){
-    const list=document.createDocumentFragment()
-    for(const agent of agents){
-     const row=element('button','member')
-     row.type='button';row.dataset.agent=agent.id;row.onclick=()=>choose(agent.id)
-     row.style.setProperty('--member-color',agent.accent)
-     const title=element('b','',agent.name)
-     const status=agent.status==='done'?'Done':agent.status==='crashed'?'Stopped':agent.task||'Working'
-     const info=element('span','',agent.role+' · '+status)
-     row.append(title,info,element('small','',amount(agent.tokens)+' tok'))
-     list.append(row)
-    }
-    tiles.replaceChildren(list)
-    $('.sb-agent').textContent='Tool log'
-    $('.sb-agent').style.color=''
-    updateLog(null)
-    return
+   const list=document.createDocumentFragment()
+   for(const agent of agents){
+    const row=element('button','member')
+    row.type='button';row.dataset.agent=agent.id;row.onclick=()=>choose(agent.id)
+    row.style.setProperty('--member-color',agent.accent)
+    const title=element('b','',agent.name)
+    const status=agent.status==='done'?'Done':agent.status==='crashed'?'Stopped':agent.task||'Working'
+    const info=element('span','',agent.role+' · '+status)
+    row.append(title,info,element('small','',amount(agent.tokens)+' tok'))
+    list.append(row)
    }
-   tiles.style.setProperty('--rows',Math.ceil(agents.length/(agents.length>6?4:3)))
-   panels(tiles,'tiles')
+   tiles.replaceChildren(list)
+   $('.sb-agent').textContent='Tool log'
+   $('.sb-agent').style.color=''
+   updateLog(null)
    return
   }
   if(tech){
@@ -295,7 +288,7 @@ export function studioBoard(root){
  }
 
  function render(session,limits){
-  const showPlan=!display&&[limits?.primary,limits?.secondary].some(value=>Number.isFinite(value?.usedPercent))
+  const showPlan=[limits?.primary,limits?.secondary].some(value=>Number.isFinite(value?.usedPercent))
   const limitsKey=showPlan?JSON.stringify(limits):null
   $('.sb-limits .sb-heading b').textContent=showPlan?'Codex limits':'Session'
   if(showPlan&&limitsKey!==lastLimits)allowance($('.sb-bars'),limits)

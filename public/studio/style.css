@@ -35,7 +35,6 @@ button[data-icon]{height:var(--workspace-titlebar-control-size);width:var(--work
 #studio.collapsed{grid-template-columns:minmax(0,1fr) var(--side)}
 #studio.solo{grid-template-columns:var(--rail) minmax(0,1fr)}
 #studio.collapsed.solo{grid-template-columns:minmax(0,1fr)}
-#studio.display{grid-template-columns:40% 60%;--chat-content-max-width:100%;--workspace-gutter:1.6vw;--type:clamp(15px,1.2vw,25px)}
 #studio.collapsed #rail,#studio.solo #board,#scrim,#menu,#quickNew,#connection,.display #dock,.display .top button,.display .slash,.display #rail{display:none}
 #studio.collapsed:not(.display) #menu{display:flex}
 #rail{display:flex;flex-direction:column;padding:0 var(--sidebar-content-inset);border-right:1px solid var(--line);background:var(--surface);overflow:hidden}
@@ -429,27 +428,20 @@ body.lc-on #studio.solo:not(.display){--split-col:clamp(300px,var(--chat-split,c
 #streamMode[data-icon]:hover{background:#344a21;color:#cfff81}
 #streamMode svg{width:16px}
 body[data-lab] #streamMode,.lc-on #streamMode{display:none}
-body.lc-on #studio:is(.solo,.display){grid-template-columns:clamp(340px,30vw,510px) minmax(0,1fr);--workspace-gutter:14px;--workspace-topbar-height:49px;--type:14px;background:#090b0e}
-body.lc-on #studio.display{grid-template-columns:clamp(310px,27vw,560px) minmax(0,1fr);--type:clamp(14px,1vw,24px)}
+body.lc-on #studio.solo{grid-template-columns:clamp(340px,30vw,510px) minmax(0,1fr);--workspace-gutter:14px;--workspace-topbar-height:49px;--type:14px;background:#090b0e}
 body.lc-on #room{border:0;border-right:1px solid var(--hair);border-radius:0;margin:0}
 body.lc-on #board{display:none}
 body.lc-on :is(#rail,#menu,#quickNew,#scrim){z-index:12}
 body.lc-on #studio:not(.display) #menu,body.lc-on #studio:not(.display) #quickNew{display:flex}
 body.lc-on #studio:not(.display,.collapsed) #rail{display:flex;position:absolute;inset:0 auto 0 0;width:min(290px,87%);box-shadow:10px 0 40px #0004}
 body.lc-on #studio:not(.display,.collapsed) #scrim{display:block;position:absolute;inset:0;border-radius:0;background:#0007;z-index:11}
-body.lc-on.lc-expanded #studio:is(.solo,.display){grid-template-columns:minmax(0,1fr)}
+body.lc-on.lc-expanded #studio.solo{grid-template-columns:minmax(0,1fr)}
 body.lc-on.lc-expanded #rail,body.lc-on.lc-expanded #scrim{display:none!important}
 body.lc-on #intro h1{font-size:22px}
 body.lc-on .top-actions{gap:2px}
 body.lc-on .top{background:var(--surface)}
-body.lc-on :is(#monitor,#obs){display:none}
+body.lc-on #monitor{display:none}
 body.lc-on .lc-header{font-size:14px}
-body.lc-on #studio.display .lc-art{pointer-events:none}
-body.lc-on:has(#studio.display) #lc-bar{display:none}
-body.lc-on:has(#studio.display) #room .top{font-weight:800;letter-spacing:-.03em}
-body.lc-on:has(#studio.display) #title{font-size:clamp(15px,1vw,24px)}
-#sheetBody .lc-obsCheck{display:flex;align-items:center;gap:9px;margin:12px 0}
-#sheetBody .lc-obsCheck input{width:16px;height:16px;margin:0}
 @media(min-width:735px) and (max-width:950px){
  body.lc-on:not(.lc-expanded) #studio.solo:not(.display){--split-col:clamp(300px,var(--chat-split,308px),100% - 342px);--workspace-gutter:10px}
  body.lc-on #connection{display:none}
@@ -481,6 +473,5 @@ body.lc-on:has(#decision:not([hidden])) .lc-right .lc-review{
 }
 body.lc-on:has(#decision:not([hidden])) .lc-right .lc-compare{display:none}
 @media(max-width:840px){
- body.lc-on:has(#decision:not([hidden])) .lc-right .lc-obs{display:none}
  body.lc-on:has(#decision:not([hidden])) .lc-logo b{display:none}
 }

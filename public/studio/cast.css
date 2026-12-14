@@ -25,9 +25,6 @@
 .lc-logo b span{color:var(--acid)}
 .lc-logo em{font:600 12px var(--mono);letter-spacing:.13em;color:#b9bec6;border-left:1px solid #3d424b;padding:3px 0 3px 17px;margin-left:8px}
 .lc-right{justify-content:flex-end}
-.lc-header .lc-right .lc-obs{background:var(--acid);color:#121807;padding-inline:15px;font-weight:710}
-.lc-header .lc-right .lc-obs:hover{background:#d5ff96}
-.lc-header .lc-right .lc-obs:disabled{background:transparent;color:#aeb7c4;border:1px solid var(--hair);opacity:1;cursor:not-allowed}
 .lc-right .lc-compare svg{width:15px}
 .lc-header nav{gap:2px;border:1px solid var(--hair);background:var(--lc-base);padding:3px;border-radius:var(--pane-radius)}
 .lc-header nav button,.lc-right button,.lc-compare{font:570 13px/1 var(--sans);color:#a5abb5;padding:0 clamp(9px,1vw,21px);height:32px;justify-content:center;gap:8px;border-radius:var(--ctl-radius);white-space:nowrap;text-decoration:none}
@@ -143,7 +140,6 @@
  .lc-header{padding:7px 12px;gap:10px}
  .lc-logo i{height:26px;width:26px}
  .lc-right button.lc-use{height:28px;font-size:12px}
- .lc-header .lc-right .lc-obs{padding:0 8px}.lc-obs svg{display:none}
  .lc-on .lc-header .lc-compare{display:none}
  #lc-controls{gap:8px;padding-inline:10px}#lc-controls time{font-size:10px}
  #lc-controls select{font-size:11px;padding:7px 3px}

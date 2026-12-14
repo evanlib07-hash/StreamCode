@@ -17,7 +17,7 @@ Larp Code (v2.3.0) is a coding chat with live agent terminals for streaming: **M
 - `setup.mjs`, `studio.mjs` — launcher and local server
 - `adapters/` — Codex RPC/events, dictation, snippets
 - `shared/` — code shared between server and UI (chat, state, stream stats, safe)
-- `public/studio`, `public/stream` — app UI and OBS stream view
+- `public/studio`, `public/stream` — app UI and shared agent/stack rendering
 - `desktop/`, `packaging/`, `install/` — Windows native shell, NSIS installer and checksummed build
 - `tests/` — node:test suites; `scripts/` — replay generator and UI checks
 

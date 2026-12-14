@@ -52,7 +52,7 @@ internal static class Launcher
                 Guid.TryParseExact(uri.Fragment.Substring(1), "D", out channel);
         }
         return uri.AbsolutePath == "/" || uri.AbsolutePath == "/styles" ||
-            uri.AbsolutePath == "/stream-lab" || uri.AbsolutePath == "/display";
+            uri.AbsolutePath == "/stream-lab";
     }
 
     public static bool PreviewPath(Uri uri)
@@ -206,7 +206,7 @@ internal sealed class Workspace : Form
         this.floating = floating;
         Text = floating ? "Game preview  ·  Larp Code" :
             requested == null || requested.AbsolutePath == "/" ? "Larp Code" :
-            (requested.AbsolutePath == "/display" ? "Stream preview  ·  Larp Code" : "Main replay  ·  Larp Code");
+            "Main replay  ·  Larp Code";
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         BackColor = Color.FromArgb(9, 10, 14);
         ForeColor = Color.WhiteSmoke;
@@ -214,7 +214,7 @@ internal sealed class Workspace : Form
         if (!verify) layoutPath = Path.Combine(Launcher.Data,
             floating ? "floating-window.json" :
             requested == null || requested.AbsolutePath == "/" ? "window.json" :
-            requested.AbsolutePath == "/display" ? "preview-window.json" : "replay-window.json");
+            "replay-window.json");
         var initial = WindowLayout.Read(layoutPath);
         if (floating) {
             FormBorderStyle = FormBorderStyle.SizableToolWindow;

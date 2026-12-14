@@ -21,7 +21,7 @@ export const fmt=n=>Math.floor(n).toLocaleString('en-US')
 export const stamp=seconds=>[...(seconds>=3600?[Math.floor(seconds/3600)]:[]),Math.floor(seconds/60)%60,Math.floor(seconds)%60].map(n=>String(n).padStart(2,'0')).join(':')
 const safeGet=key=>{try{return localStorage.getItem(key)}catch{}}
 
-export function cast({header,stage,wrapper,preview=false,display=false,exit}){
+export function cast({header,stage,wrapper,preview=false,exit}){
  const params=new URLSearchParams(location.search)
  let picked=null,stats,events=[],state,view,last,session,snippets={},agentPreview
  const $=selector=>stage.querySelector(selector)
@@ -30,18 +30,17 @@ export function cast({header,stage,wrapper,preview=false,display=false,exit}){
  header.classList.add('lc-header')
  const offline=location.protocol==='file:'
  const pref='larp-layout-v3'
- let current=display?'stack':params.get('view')==='stack'?'stack':params.has('view')||preview?'sidecar':safeGet(pref)==='stack'?'stack':'sidecar'
+ let current=params.get('view')==='stack'?'stack':params.has('view')||preview?'sidecar':safeGet(pref)==='stack'?'stack':'sidecar'
  header.innerHTML=`<div class="lc-logo"><i></i><b>LARP<span>CODE</span></b><em>${preview?'Replay':'Workspace'}</em></div>
   <nav aria-label="Workspace layout">
-   ${preview||display?'':'<button class="lc-close" title="Chat only">'+symbol('chat')+'Chat</button>'}
+   ${preview?'':'<button class="lc-close" title="Chat only">'+symbol('chat')+'Chat</button>'}
    <button class="lc-side" title="Game and agents">${symbol('M2 4h20v16H2zM2 15h20M9 15v5m6-5v5')}Main</button>
    <button class="lc-split" title="Agent terminals">${symbol('split')}Stack</button>
    <button class="lc-focus" title="Agents only">${symbol('grid')}Agents only</button>
   </nav>
   <div class="lc-right">
-   ${display?'':preview?'<button class="lc-use">'+(offline?'Full screen '+symbol('focus'):'Open app '+symbol('send'))+'</button>':'<button class="lc-obs" title="Stream this chat in OBS">'+symbol('signal')+'OBS</button>'}
+   ${preview?'<button class="lc-use">'+(offline?'Full screen '+symbol('focus'):'Open app '+symbol('send'))+'</button>':''}
   </div>`
- if(display)header.hidden=true
  stage.classList.add('lc-stage')
  stage.innerHTML=`<div class="lc-metrics">
    <div class="lc-total"><div><span>Tokens used</span><strong></strong></div><svg viewBox="0 0 150 46" preserveAspectRatio="none" aria-label="Session token trend"><defs><linearGradient id="lc-fill" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".34"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs><path fill="url(#lc-fill)"/><path fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="2"/></svg></div>
@@ -60,10 +59,10 @@ export function cast({header,stage,wrapper,preview=false,display=false,exit}){
   view=document.createElement('div');view.className='lc-art viz-stack'
   field.replaceChildren(view)
  }
- const game=display?null:sidecar(stage,choose,preview,draw)
+ const game=sidecar(stage,choose,preview,draw)
  function selectScene(next,remember=true){
-  current=next==='stack'||display?'stack':'sidecar'
-  if(remember&&!preview&&!display)try{localStorage.setItem(pref,current)}catch{}
+  current=next==='stack'?'stack':'sidecar'
+  if(remember&&!preview)try{localStorage.setItem(pref,current)}catch{}
   picked=null;expand(false)
  }
  function expand(value){
@@ -82,13 +81,13 @@ export function cast({header,stage,wrapper,preview=false,display=false,exit}){
  }
  stage.addEventListener('click',e=>{
   const el=e.target.closest('[data-unit]')
-  if(el&&!display)choose(el.dataset.unit)
+  if(el)choose(el.dataset.unit)
   if(e.target.closest('.lc-dismiss'))choose(null)
  })
  top('.lc-side').onclick=()=>{game?.dock();selectScene('sidecar')}
  top('.lc-split').onclick=()=>selectScene('stack')
  top('.lc-focus').onclick=()=>expand(true)
- if(exit&&!display)top('.lc-close').onclick=exit
+ if(exit)top('.lc-close').onclick=exit
  if(preview&&offline){
   const button=top('.lc-use')
   document.addEventListener('fullscreenchange',()=>{
@@ -176,8 +175,8 @@ export function cast({header,stage,wrapper,preview=false,display=false,exit}){
   $('time').textContent=stamp(stats.elapsed)
   draw();return stats
  }
- expand(display&&params.get('focus')==='1')
- if(!display)window.addEventListener('keydown',e=>{
+ expand(false)
+ window.addEventListener('keydown',e=>{
   if(!stage.clientWidth||e.target.closest('input,select,textarea,[contenteditable],dialog')||e.ctrlKey||e.altKey||e.metaKey)return
   if(e.key==='Escape'){if(picked)choose(null);else if(focus())expand(false)}
  })

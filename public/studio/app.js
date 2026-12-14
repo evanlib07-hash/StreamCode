@@ -19,7 +19,7 @@ const mock=lab?(await import('./lab.js')).preview():null
 const storage=(()=>{try{return window.localStorage}catch{return {getItem(){},setItem(){}}}})()
 const initialStyle=params.get('style')||storage.getItem(lab?'labStyle':'design')
 let design=designs.find(d=>d[0]===initialStyle)?.[0]||'carbon'
-const header=document.querySelector('[name=studio]').content,display=location.pathname==='/display'
+const header=document.querySelector('[name=studio]').content
 const board=studioBoard($('#board')),studio=$('#studio'),box=$('#prompt'),sheet=$('#sheet'),content=$('#sheetBody')
 let id=lab?mock.initial:location.hash.slice(1),project=lab?'harbor':storage.getItem('project'),data={},s=null,revision=0,epoch=0,busy=false,toastTimer,pollTimer,err='',lastPrompt='',lastDecision,lastNav,lastChoice
 const isActive=()=>['running','stopping'].includes(s?.status)
@@ -32,10 +32,9 @@ const streamHeader=$('#lc-bar'),streamStage=$('#lc-stage')
 let streamEnabled=false,compactSplit=false
 const access=permissions({openSheet,sheet,content,button:appendButton,box})
 const voice=dictation({box,api,resize,lab})
-if(!lab&&!display)splitter(studio,$('#splitter'),storage)
-const streamer=cast({header:streamHeader,stage:streamStage,wrapper:document.body,display,exit:()=>setStreaming(false)})
-const obsButton=streamHeader.querySelector('.lc-obs')
-if(!display&&!lab){
+if(!lab)splitter(studio,$('#splitter'),storage)
+const streamer=cast({header:streamHeader,stage:streamStage,wrapper:document.body,exit:()=>setStreaming(false)})
+if(!lab){
  const review=appendButton(streamHeader.querySelector('.lc-right'),'Review request',()=>{
   if(innerWidth<735)setStreaming(false)
   else streamer.expand(false)
@@ -43,10 +42,9 @@ if(!display&&!lab){
  },'lc-review')
  review.title='Open chat to review a pending request'
 }
-if(obsButton){obsButton.disabled=true;obsButton.onclick=()=>$('#obs').click()}
 function setStreaming(enable){
  streamEnabled=enable;compactSplit=false
- if(!display&&!lab)history.replaceState(null,'',location.pathname+(enable?'?stream=1':'?stream=0')+location.hash)
+ if(!lab)history.replaceState(null,'',location.pathname+(enable?'?stream=1':'?stream=0')+location.hash)
  document.body.classList.toggle('lc-on',enable)
  streamHeader.hidden=streamStage.hidden=!enable
  if(enable){
@@ -76,7 +74,7 @@ const name=()=>data.projects?.find(p=>p.id===project)
 const alertText=e=>e?.message==='Failed to fetch'?'Connection lost. Check that Larp Code is running.':e.message
 // Let the shared launcher release its preview servers when the last window
 // closes. A held connection also works when the native shell exits abruptly.
-if(!lab&&!display){
+if(!lab){
  let controller,retry
  async function register(){
   const current=controller=new AbortController()
@@ -209,31 +207,7 @@ function suggestProject(){
  const question=' already has a game. Start this in a new project?'
  if(suggestion.textContent!==p.name+question)suggestion.replaceChildren(node('strong',p.name),question)
 }
-$('#obs').onclick=()=>{
- openSheet('Stream this chat')
- if(lab){content.append(node('p','Open a real chat in Larp Code to copy its OBS link.'));return}
- const url=location.origin+'/display?view=stack#'+id
- content.append(node('p','The OBS link shows Stack with this chat and its agents. It leaves out the game, approval dialogs, and account details. Use Window Capture for the floating game preview.'))
- content.append(node('p','Secrets can still appear in messages. Review the chat before sharing it. Add the URL as a 1920 × 1080 OBS browser source.'))
- const link=node('a','Preview ↗');link.href=url;link.target='_blank';link.rel='noopener noreferrer'
- const label=node('label'),toggle=node('input');toggle.type='checkbox'
- label.className='lc-obsCheck';label.append(toggle,'Show agents and stats only')
- toggle.checked=document.body.classList.contains('lc-expanded')
- const code=document.createElement('input'),show=node('label')
- code.type='checkbox';show.className='lc-obsCheck';show.append(code,'Show code diffs in terminals')
- toggle.onchange=code.onchange=()=>{
-  const target=new URL(url)
-  if(toggle.checked)target.searchParams.set('focus','1')
-  if(code.checked)target.searchParams.set('code','1')
-  link.href=target.href
- }
- toggle.onchange()
- content.append(label,show,node('p','Code previews can expose private source. Leave this off for sensitive workspaces.'))
- appendButton(content,'Copy OBS URL',()=>copy(link.href),'popup primary')
- content.append(link)
-}
 function showBoard(show,page){
- if(display)return
  if(streamEnabled&&!show)return
  if(streamEnabled&&show)setStreaming(false)
  const floating=small.matches
@@ -247,13 +221,13 @@ function showBoard(show,page){
  }
 }
 function layoutForDesign(){
- if(display||streamEnabled)return
+ if(streamEnabled)return
  const side=design==='harbor'||(design==='signal'&&window.innerWidth>1280)
  showBoard(!small.matches&&side,design==='signal'?'technical':'activity')
 }
-function responsive(){studio.classList.toggle('collapsed',tablet.matches||display||streamEnabled);layoutForDesign()}
-showDesign(design,!display)
-if(!display&&!lab&&(params.has('style')||params.has('view')))history.replaceState(null,'',location.pathname+(params.has('view')?'?stream=1':'')+location.hash)
+function responsive(){studio.classList.toggle('collapsed',tablet.matches||streamEnabled);layoutForDesign()}
+showDesign(design,true)
+if(!lab&&(params.has('style')||params.has('view')))history.replaceState(null,'',location.pathname+(params.has('view')?'?stream=1':'')+location.hash)
 responsive()
 small.onchange=tablet.onchange=responsive
 $('#menu').onclick=$('#closeRail').onclick=$('#scrim').onclick=()=>studio.classList.toggle('collapsed')
@@ -336,7 +310,7 @@ function navigation(){
    const state=item.pendingApproval?'Approval':item.status==='running'?'Working':item.status==='stopping'?'Stopping':item.status==='error'?'Stopped':since(item.updatedAt)
    const time=node('small',state);time.dataset.status=item.pendingApproval?'approval':item.status
    x.append(node('span',item.title),time)
-   if(!lab&&!display&&!['running','stopping'].includes(item.status)){
+   if(!lab&&!['running','stopping'].includes(item.status)){
     const del=appendButton(line,'',()=>confirmDelete(item),'thread-delete')
     del.title='Delete thread';attr(del,'aria-label','Delete thread '+item.title)
     del.append(icon('x'))
@@ -370,7 +344,6 @@ function controls(){
  efforts(s?.effort)
 }
 function renderInputs(){
- if(display)return
  suggestProject()
  const active=isActive()
  $('#send').disabled=loading||voice.active||busy||reading||!ready()||(!box.value.trim()&&!paper.length)||!!s?.queued||s?.status==='stopping'
@@ -379,8 +352,6 @@ function renderInputs(){
  $('#accessNote').classList.toggle('full',active&&s?.mode==='full')
  $('#accessNote').textContent=active?(s.mode==='full'?'Full access running':'For next prompt'):''
  $('#stop').hidden=!active;$('#stop').disabled=s?.status==='stopping'
- $('#obs').disabled=!s
- if(obsButton){obsButton.disabled=!s;obsButton.title=s?'Stream this chat in OBS':'Start a thread to get its OBS link'}
  const label=active?'Queue follow-up':'Send'
  attr($('#send'),'aria-label',label);$('#send').title=label
  box.placeholder=active?'Queue a follow-up…':s?'Ask for a follow-up…':'Ask anything, or drop files here…'
@@ -405,7 +376,7 @@ function files(){
  })
 }
 function openClip(file,existing){
- if(display||sheet.open||busy||reading||voice.active)return
+ if(sheet.open||busy||reading||voice.active)return
  if(!existing&&paper.length>=4)return toast('Attach up to four files.')
  if(!existing&&paper.some(x=>x.type===clipType))return toast('Remove the attached clip before adding another.')
  const source=id||project
@@ -421,7 +392,7 @@ function openClip(file,existing){
 $('#videoPrompt').onclick=()=>openClip(undefined,paper.find(x=>x.type===clipType))
 async function attach(selected){
  const source=id||project
- if(reading||display||busy||sheet.open||voice.active)return
+ if(reading||busy||sheet.open||voice.active)return
  const video=selected.find(f=>f.type.startsWith('video/')||/\.(mp4|m4v|webm|mov|mkv)$/i.test(f.name))
  if(video)return selected.length===1?openClip(video):toast('Attach the video separately so you can review it first.')
  reading=true;renderInputs()
@@ -533,8 +504,8 @@ function messages(){
  const root=$('#conversation'),scroll=$('#chat'),messages=s?.messages||[]
  const follow=lastPrompt!==id||scroll.scrollHeight-scroll.scrollTop-scroll.clientHeight<100
  lastPrompt=id
- $('#intro').hidden=messages.length>0||display
- studio.classList.toggle('empty',!display&&!messages.length)
+ $('#intro').hidden=messages.length>0
+ studio.classList.toggle('empty',!messages.length)
  const latest=messages.findLastIndex(m=>m.role==='user')
  for(let i=0;i<messages.length;i++){
   const m=messages[i],user=m.role==='user'
@@ -542,7 +513,7 @@ function messages(){
   const row=root.children[i]
   if(!row.body||row.dataset.role!==m.role){
    row.dataset.role=m.role;row.body=node('div');row.replaceChildren(row.body)
-   if(!display&&m.role!=='notice'){
+   if(m.role!=='notice'){
     const bar=node('div','','message-actions')
     if(m.startedAt){const date=new Date(m.startedAt);bar.append(node('time',date.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})))}
     const clipboard=appendButton(bar,'',()=>copy(row.body.original),'copy-message')
@@ -555,7 +526,7 @@ function messages(){
    }
   }
   if(row.body.original!==m.text){
-   renderMessage(row.body,m,{display,copy});row.body.original=m.text
+   renderMessage(row.body,m,{copy});row.body.original=m.text
    if(m.attachments?.length){
     const files=node('div','','file-labels')
     for(const item of m.attachments){
@@ -582,7 +553,7 @@ function messages(){
  }
  while(root.children.length>messages.length)root.lastChild.remove()
  const after=$('#patches')
- if(!display&&s?.diff){
+ if(s?.diff){
   if(after?.original!==s.diff){
    after?.remove()
    const card=changesCard(s.diff)
@@ -594,7 +565,7 @@ function messages(){
 }
 function updateJump(){
  const v=$('#chat')
- $('#latest').hidden=display||v.scrollHeight-v.scrollTop-v.clientHeight<120
+ $('#latest').hidden=v.scrollHeight-v.scrollTop-v.clientHeight<120
 }
 $('#chat').onscroll=updateJump
 $('#latest').onclick=()=>$('#chat').scrollTo({top:$('#chat').scrollHeight,behavior:'smooth'})
@@ -609,14 +580,8 @@ function warning(){
  }
 }
 function render(){
- if(!display&&!streamEnabled)board.render(s,data.limits)
+ if(!streamEnabled)board.render(s,data.limits)
  updateStream()
- if(display){
-  $('#title').textContent=s?'Codex · '+s.model:'Waiting for this chat'
-  messages()
-  if(!s)$('#intro').hidden=true
-  return
- }
  if(s)project=s.project
  if(!name())project=data.projects[0].id
  if(!lab)storage.setItem('project',project)
@@ -658,36 +623,35 @@ async function refresh(force=false){
  clearTimeout(pollTimer)
  const t=++epoch
  try{
-  const next=await api(display?'display':'state',{id,since:force?0:revision,...(display?{agentsOnly:params.get('focus')==='1',showCode:params.get('code')==='1'}:{})})
+  const next=await api('state',{id,since:force?0:revision})
   if(t!==epoch)return
-  if(err){err='';if(!display)warning()}
+  if(err){err='';warning()}
   if('session' in next||next.projects){
    data=next;s=data.session||null;loading=false
-   if(!s&&id&&!display){id='';history.replaceState(null,'',location.pathname)}
-   if(!lab&&!display&&id)storage.setItem('recentThread',id)
+   if(!s&&id){id='';history.replaceState(null,'',location.pathname)}
+   if(!lab&&id)storage.setItem('recentThread',id)
    render();revision=data.version
   }
- }catch(e){if(t===epoch){err=alertText(e);if(!display)warning();else $('#title').textContent=err}}
+ }catch(e){if(t===epoch){err=alertText(e);warning()}}
  finally{if(t===epoch)pollTimer=setTimeout(()=>refresh(),isActive()?185:1100)}
 }
-studio.classList.toggle('display',display)
-if(!lab&&!display)matchMedia('(max-width:734px)').addEventListener('change',e=>{
+if(!lab)matchMedia('(max-width:734px)').addEventListener('change',e=>{
  if(e.matches&&streamEnabled&&!document.body.classList.contains('lc-expanded')){
   setStreaming(false);compactSplit=true
  }else if(!e.matches&&compactSplit)setStreaming(true)
 })
-if(display||!lab&&params.get('stream')!=='0'&&innerWidth>=735)setStreaming(true)
+if(!lab&&params.get('stream')!=='0'&&innerWidth>=735)setStreaming(true)
 streamHeader.querySelector('.lc-focus')?.addEventListener('click',()=>voice.cancel())
 if(lab)mock.mount({designs,switchTo,showDesign:key=>{showDesign(key);layoutForDesign()},getDesign:()=>design,refresh:()=>refresh(true)})
-if(!lab&&!display)window.addEventListener('storage',e=>{
+if(!lab)window.addEventListener('storage',e=>{
  if(e.key==='design'&&designs.some(d=>d[0]===e.newValue)){showDesign(e.newValue,false);layoutForDesign()}
 })
 document.onvisibilitychange=()=>{if(!document.hidden)refresh(true)}
 document.onkeydown=e=>{
  if(document.querySelector('dialog[open]'))return
- if(!display&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();streamer.expand(false);studio.classList.remove('collapsed');$('#search').focus();return}
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();streamer.expand(false);studio.classList.remove('collapsed');$('#search').focus();return}
  if(lab&&!e.target.matches('textarea,input,select')&&/^[1-5]$/.test(e.key))$('#lab [data-theme="'+designs[Number(e.key)-1][0]+'"]').click()
- if(!display&&e.key.toLowerCase()==='n'&&(e.metaKey||e.ctrlKey)&&e.shiftKey){e.preventDefault();streamer.expand(false);switchTo('',project)}
+ if(e.key.toLowerCase()==='n'&&(e.metaKey||e.ctrlKey)&&e.shiftKey){e.preventDefault();streamer.expand(false);switchTo('',project)}
  if(e.key==='Escape'&&small.matches){showBoard(false);studio.classList.add('collapsed')}
 }
 renderInputs();refresh(true)

@@ -8,16 +8,11 @@ import {execFile} from 'node:child_process'
 import {promisify} from 'node:util'
 import {createStudio} from './adapters/studio.mjs'
 import {transcribe} from './adapters/dictation.mjs'
-import {displaySnippets} from './adapters/snippets.mjs'
 import {redact} from './shared/safe.js'
 
 const root=fileURLToPath(new URL('.',import.meta.url))
 const content={'.js':'text/javascript; charset=utf-8','.css':'text/css','.html':'text/html; charset=utf-8','.woff2':'font/woff2','.svg':'image/svg+xml'}
 const assets=/^\/(?:studio\/(?:(?:inter|geist|race)\.woff2|(?:app|model-picker|composer|resize|board|markdown|ui|lab|style|mark|index|video|frames|audio|larp|cast|stream|stream-ui|stream-demo|preview|stack|crew|sidecar|timeline|presence|player|float|race|replay)\.(?:html|js|css|svg))|stream\/(?:agents\.(?:js|css)|model\.js|fonts\/(?:figtree|jetbrains-mono)-[4-9]00\.woff2)|shared\/(?:state|chat|stream-stats)\.js)$/
-const privateEvents=new Set(['shot','reload','ship','focus','preview','errors'])
-function broadcast(events){
- return events.filter(e=>!privateEvents.has(e.kind)).map(({previewPath,...event})=>event)
-}
 // WebKit uses range requests even to start a short clip. Stream only the
 // requested bytes so hovering a chip never buffers every clip on the server.
 function serveClip(req,res,file,size){
@@ -110,14 +105,6 @@ export async function serveStudio({port=0,home,projectsDir,transport}={}){
     }
     if(method==='dictate')return send(200,{text:await transcribe(body.data)})
     if(method==='browse'&&process.platform==='win32')return send(200,await chooseFolder())
-    if(method==='display'){
-     const result=await studio.action('state',body)
-     const s=result.session
-     // Only the explicitly selected chat, never operator controls or patches.
-     return send(200,{version:result.version,session:s?{id:s.id,status:s.status,model:s.model,createdAt:s.createdAt,updatedAt:s.updatedAt,events:broadcast(s.events),diff:'',
-      ...(body.showCode===true?{snippets:displaySnippets(s.snippets)}:{}),
-      messages:body.agentsOnly===true?[]:s.messages.filter(m=>m.role!=='notice').map(m=>({role:m.role,text:redact(m.text)}))}:undefined})
-    }
     return send(200,await studio.action(method,body))
    }
    if((req.method==='GET'||req.method==='HEAD')&&route.startsWith('/preview-shots/')){
@@ -131,7 +118,7 @@ export async function serveStudio({port=0,home,projectsDir,transport}={}){
    }
    if(req.method!=='GET')return denied()
    if(route==='/health')return send(200,{app:'larp-code',version:2})
-   const path=route==='/preview'?'/studio/player.html':['/styles','/stream-lab'].includes(route)?'/studio/stream.html':['/','/display','/chat-styles'].includes(route)?'/studio/index.html':route
+   const path=route==='/preview'?'/studio/player.html':['/styles','/stream-lab'].includes(route)?'/studio/stream.html':['/','/chat-styles'].includes(route)?'/studio/index.html':route
    if(!assets.test(path))return send(404,{error:'Not found'})
    const file=join(root,path.startsWith('/shared/')?'':'public',path)
    if(!existsSync(file))return send(404,{error:'Not found'})

@@ -62,11 +62,11 @@ Open the shield below the prompt. Each change applies to the next prompt. A queu
 
 ## Stream in OBS
 
-Capture the app window in OBS to include Main and the game. Check for private details in the workspace first. For the separate Stack view, open a thread, select **OBS** and copy the URL into a 1920 × 1080 Browser Source on the same computer. **Show agents and stats only** leaves the conversation out of the display response. This option starts checked when you open OBS from **Agents only**. Stack shows brief red and green excerpts from reported file edits. **Draft** marks a proposed edit. **Diff** marks a reported change. The OBS feed omits code excerpts until you check **Show code diffs in terminals** and use that new URL. Excerpts can reveal private code even with chat hidden. Check the preview before going live. Agent names, task descriptions and filenames can still contain private information. The link is scoped to this thread. Copy a new one to broadcast a different thread.
+Capture the Larp Code window with OBS Window Capture. **Main** shows the game, agents and live totals. **Agents only** hides the chat and composer. Check the workspace for private details before going live: agent names, task descriptions, filenames and code excerpts in Stack can contain private information.
 
 ## Try the replay
 
-Open **Sidecar.html** offline or use **Replay** in the app. The example uses simulated activity and sends no model requests. Press **Space** to pause, jump between five build stages or toggle **Rain** and **Boost**. Choose **Stack** to inspect the sample terminals. Use **Open app** to return to your live workspace from the in-app replay.
+Open **Sidecar.html** offline. The example uses simulated activity and sends no model requests. Press **Space** to pause, jump between five build stages or toggle **Rain** and **Boost**. Choose **Stack** to inspect the sample terminals.
 
 ## Source checkout
 
