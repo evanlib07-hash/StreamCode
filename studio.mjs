@@ -60,6 +60,12 @@ async function chooseFolder(){
  }catch{throw Error('Could not open the folder picker. Paste a project path instead.')}
 }
 export async function serveStudio({port=0,home,projectsDir,transport}={}){
+ // Direct dev launches only. Keep chats, new games, recordings and models together.
+ if(process.env.LARP_TEST_DIR){
+  const testDir=resolve(process.env.LARP_TEST_DIR)
+  home??=join(testDir,'Studio')
+  projectsDir??=join(testDir,'Projects')
+ }
  const local=process.env.LOCALAPPDATA||join(homedir(),'.local','share')
  projectsDir??=existsSync(join(root,'Larp Code.exe'))?join(local,'Larp Code','Projects'):join(root,'Projects')
  const studio=createStudio({home:home||join(local,'Larp Code','Studio'),projectsDir,transport})
@@ -136,7 +142,7 @@ export async function serveStudio({port=0,home,projectsDir,transport}={}){
  }}
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
- const s=await serveStudio({port:+process.env.STUDIO_PORT||4174})
+ const s=await serveStudio({port:Number(process.env.STUDIO_PORT??(process.env.LARP_TEST_DIR?0:4174))})
  console.log('Larp Code · '+s.url)
  process.once('SIGINT',()=>s.close())
  process.once('SIGTERM',()=>s.close())

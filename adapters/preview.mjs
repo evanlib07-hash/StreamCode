@@ -171,7 +171,7 @@ function runBrowser(browser,args,timeout=20000){
   })
 }
 
-function dataDir(){return join(process.env.LOCALAPPDATA||join(homedir(),'.local','share'),'Larp Code')}
+function dataDir(){return process.env.LARP_TEST_DIR||join(process.env.LOCALAPPDATA||join(homedir(),'.local','share'),'Larp Code')}
 export function shotsDir(){const dir=join(dataDir(),'previews');mkdirSync(dir,{recursive:true});return dir}
 export function prune(dir){
   const files=readdirSync(dir).filter(file=>/^\d+-[0-9a-f]{6}\.png$/.test(file)).sort().reverse()
