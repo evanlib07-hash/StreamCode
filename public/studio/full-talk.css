@@ -20,6 +20,7 @@ body.full-talk.lc-on #studio.solo:not(.display),#lc-lab.full-talk[data-scene=sid
 .ft-plan p,.ft-sample p{font:530 clamp(21px,2.8vw,44px)/1.24 var(--sans);letter-spacing:-.04em;overflow-wrap:anywhere;text-wrap:balance;white-space:pre-line;max-height:42dvh;overflow:auto;pointer-events:auto;margin:22px auto}
 .ft-sample p{padding:.85em 1.5em;background:#191c20;border:1px solid #454d53;border-radius:2em;width:min(840px,100%);box-shadow:0 0 45px #baff5310}
 .ft-team{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+.ft-activity:not(:empty){margin-top:18px;color:#abb2bb;font:470 clamp(12px,1.1vw,16px)/1.4 var(--sans);font-variant-numeric:tabular-nums;text-wrap:balance}
 .ft-team span{color:var(--agent);border:1px solid color-mix(in srgb,currentColor 26%,transparent);background:color-mix(in srgb,currentColor 7%,transparent);border-radius:999px;font:550 clamp(12px,1.2vw,17px) var(--sans);padding:5px 12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 [data-segment=build] :is(.ft-stats,.ft-ship),.lc-stage button.ft-return{display:block;background:#0b0e11ee;border:1px solid #ffffff30;box-shadow:0 3px 18px #0003;border-radius:999px;color:#f3f6f7;max-width:calc(100% - 32px);overflow:hidden;text-overflow:ellipsis;white-space:pre;font:500 clamp(11px,1vw,14px)/1.3 var(--sans);font-variant-numeric:tabular-nums;padding:8px 14px}
 .ft-ship,.lc-stage button.ft-return{position:absolute}
@@ -30,6 +31,7 @@ body.full-talk.lc-on #studio.solo:not(.display),#lc-lab.full-talk[data-scene=sid
  .lc-header .ft-meter button{display:flex;width:28px;height:30px;flex:none;justify-content:center;color:#b8c0cb}
  .ft-meter:not(.ft-expanded) .ft-stats,.lc-header:has(.ft-expanded) :is(.ft-switch,.lc-right){display:none}
  .ft-meter.ft-expanded{margin:auto}
+ .stream-safe .ft-meter.ft-expanded::after{content:"Stream safe";font:600 11px/1.1 var(--sans);color:var(--acid);text-align:center}
  .ft-meter.ft-expanded button{border-radius:50%;background:#252a30;color:#fff}
  .ft-meter.ft-expanded button svg{display:none}
  .ft-meter.ft-expanded button::before{content:"×";font-size:21px}

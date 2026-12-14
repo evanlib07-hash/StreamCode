@@ -3,6 +3,36 @@
 const modeKey='larp-full-talk'
 const put=(el,text)=>{if(el.textContent!==text)el.textContent=text}
 const stages=['talk','plan','build']
+// Activity stays visible even in Stream safe. Use only fixed labels and the
+// current turn's counters. Tool arguments and paths never reach this line.
+const activities=new Map([
+ ['preview','Preparing the preview'],['focus','Placing a preview target'],
+ ['file','Updating files'],['ship','Recording a version'],['shot','Checking the preview'],
+ ['reload','Refreshing the preview'],['handoff','Coordinating agents'],['build','Checking the build']
+])
+const toolLabels=new Map([
+ ['read','Reviewing the project'],['edit','Editing files'],['test','Running tests'],['bash','Running a command'],
+ ['Start preview','Starting the preview'],['Focus preview','Placing a preview target'],
+ ['Record demo','Recording a demo'],['Check preview errors','Checking the preview'],
+ ['Inspect preview','Inspecting the preview'],['Reload preview','Refreshing the preview']
+])
+function activity(session,user){
+ if(!user?.startedAt)return ''
+ let label='Planning',count=0
+ for(let i=user.eventStart||0;i<(user.eventEnd??session.events.length);i++){
+  const event=session.events[i]
+  if(event.kind==='tool'){
+   count++
+   label=toolLabels.get(event.task)||toolLabels.get(event.tool)||'Using a tool'
+  }else if(activities.has(event.kind))label=activities.get(event.kind)
+ }
+ const seconds=Math.max(0,Math.floor(((user.finishedAt||Date.now())-user.startedAt)/1000))
+ const elapsed=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
+ if(session.request)label='Waiting for review'
+ else if(session.status==='stopping')label='Stopping'
+ else if(user.finishedAt)label='Turn ended'
+ return label+(count?' · '+count+' tool call'+(count===1?'':'s'):'')+' · '+elapsed
+}
 export function fullTalk({header,stage,voice,lab,showMain,privacy,talk,replay=false}){
  if(lab)return {enabled:false,restore(){},update(){}}
  const body=document.body
@@ -30,8 +60,8 @@ export function fullTalk({header,stage,voice,lab,showMain,privacy,talk,replay=fa
  toggle.onkeydown=e=>{if(e.key==='Escape')expand(false)}
  const panel=document.createElement('section')
  panel.className='ft-panel'
- panel.innerHTML=`<div class="ft-plan" role="status"><div><small><i></i> Codex</small>
-  <p></p><div class="ft-team"></div></div></div>
+ panel.innerHTML=`<div class="ft-plan"><div><small><i></i> Codex</small>
+  <p role="status"></p><div class="ft-team"></div><div class="ft-activity"></div></div></div>
   <div class="ft-ship" role="status" hidden></div>
   <button class="ft-return" type="button" hidden></button>
   ${replay?'<div class="ft-sample"><p></p></div>':''}`
@@ -73,6 +103,7 @@ export function fullTalk({header,stage,voice,lab,showMain,privacy,talk,replay=fa
   const agents=usage?.agents.filter(a=>a.id!=='lead'&&a.role!=='Lead')||[]
   const messages=session?.messages||[]
   const start=messages.findLastIndex(m=>m.role==='user')
+  put(q('.ft-activity'),planning?activity(session,messages[start]):'')
   const reply=planning&&!safe?(sample?.reply||messages.slice(start+1).findLast(m=>m.role==='assistant')?.text):''
   const line=reply?.trim()||'Planning the next change…'
   put(plan,planning?(line.length>450?'…'+line.slice(-450).replace(/^\S*\s/,''):line):'')
