@@ -52,7 +52,7 @@ All window messages are objects {larp:type,...fields}. Sidecar sends only to the
 | child → parent | rect | {id,rect:{x,y,w,h},width,height} resolved viewport box + viewport size, refresh on resize and scroll |
 | child → parent | errors | {errors:[{message,source?,line?}]} cumulative for this document, including failed loads |
 
-Agent iframe and capture use ?demo=1. A window.larpDemo() hook can return a cleanup function. Dispatch larp:demo with detail {demo:boolean} on mode changes. User pointer input immediately stops the demo and focuses the game. A query-only demo can switch URLs. Use smooth synthetic canvas inputs or gentle DOM scrolling and hover if no custom demo.
+Agent iframe and capture use ?demo=1. A window.larpDemo() hook can return a cleanup function. Dispatch larp:demo with detail {demo:boolean} on mode changes. User pointer input immediately stops the demo and focuses the game. A query-only demo can set window.larpDemo=true to suppress fallback input and switch URLs on takeover. Use smooth synthetic canvas inputs or gentle DOM scrolling and hover if no custom demo.
 
 ## Presence and UI integration
 

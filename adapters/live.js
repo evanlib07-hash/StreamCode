@@ -1,0 +1,191 @@
+// Injected into preview HTML only. No access to Studio or to the host filesystem.
+;(()=>{
+  const errors=[],targets=new Map()
+  let host,connected=false,loaded=false,demo=false,stop
+  const queryDemo=()=>new URL(location.href).searchParams.get('demo')==='1'
+  function send(larp,fields){
+    if(host)parent.postMessage({larp,...fields},host)
+  }
+  function pathOf(value){
+    try{
+      const url=new URL(value,document.baseURI)
+      if(url.origin===location.origin)return decodeURIComponent(url.pathname.slice(1))
+    }catch{}
+  }
+  function report(message,source='',line=0){
+    if(errors.length>=50)return
+    errors.push({message:String(message).slice(0,500),source:source?pathOf(source)||'external resource':'',line})
+    send('errors',{errors})
+  }
+  addEventListener('error',event=>{
+    if(event.target===window)report(event.message,event.filename,event.lineno)
+    else{
+      const url=event.target?.currentSrc||event.target?.src||event.target?.href
+      if(url)report('Failed to load '+(pathOf(url)||'external resource'),url)
+    }
+  },true)
+  addEventListener('unhandledrejection',event=>report('Unhandled rejection: '+String(event.reason)))
+
+  // Include imported modules and stylesheets as well as explicit script and link tags.
+  const styles='link[rel~="stylesheet"][href]'
+  function ready(){
+    if(!host)return
+    const files=new Set()
+    function include(value){
+      const path=pathOf(value)
+      if(path&&!path.startsWith('__larp/'))files.add(path)
+    }
+    for(const el of document.querySelectorAll('script[src],'+styles))include(el.src||el.href)
+    for(const entry of performance.getEntriesByType('resource')){
+      if(entry.initiatorType==='script'||/\.(?:m?js|css)(?:\?|$)/i.test(entry.name))include(entry.name)
+    }
+    send('ready',{connected,files:[...files],demo})
+  }
+  if(window.PerformanceObserver){
+    new PerformanceObserver(list=>{
+      if(list.getEntries().some(e=>['script','css','link'].includes(e.initiatorType)))ready()
+    }).observe({entryTypes:['resource']})
+  }
+
+  // Keep the current sheet active until its replacement is ready. For @imports,
+  // refresh the containing sheets, without disturbing game state or the frame.
+  function replaceCSS(path){
+    const links=[...document.querySelectorAll(styles)].filter(el=>pathOf(el.href))
+    const direct=links.filter(el=>pathOf(el.href)===path)
+    for(const link of direct.length?direct:links){
+      const next=link.cloneNode(),url=new URL(link.href)
+      url.searchParams.set('__larp',Date.now())
+      next.href=url.href
+      next.onload=()=>{link.remove();ready();measure()}
+      next.onerror=()=>next.remove()
+      link.after(next)
+    }
+  }
+  // Sidecar embeds this page. A standalone capture should neither change
+  // halfway through a clip nor block Chromium's virtual clock with open SSE.
+  if(window!==parent){
+    const feed=new EventSource('/__larp/events')
+    feed.onopen=()=>{connected=true;ready()}
+    feed.onerror=()=>{connected=false;ready()}
+    feed.onmessage=({data})=>{
+      const change=JSON.parse(data)
+      if(change.type==='css')replaceCSS(change.path)
+      else if(change.type==='reload')location.reload()
+    }
+    addEventListener('pagehide',()=>feed.close())
+  }
+
+  // Return viewport coordinates. The parent owns all overlay rendering.
+  function measure(){
+    for(const [id,target] of targets){
+      let rect
+      if(target.selector){
+        let el
+        try{el=document.querySelector(target.selector)}catch{continue}
+        if(!el)continue
+        const {left,top,width,height}=el.getBoundingClientRect()
+        rect={x:left,y:top,w:width,h:height}
+      }else if(target.rect){
+        const {x,y,w,h}=target.rect
+        rect={x:x-scrollX,y:y-scrollY,w,h}
+      }
+      if(rect)send('rect',{id,rect,width:innerWidth,height:innerHeight})
+    }
+  }
+  addEventListener('resize',measure)
+  addEventListener('scroll',measure,true)
+
+  // Synthetic input stays inside this document. Never click unknown DOM controls.
+  function fallback(){
+    const keys=['ArrowLeft','ArrowRight','ArrowDown','ArrowUp']
+    let key,canvas,hovered,direction=1,phase=Math.random()*6,step=0
+    function keyboard(type){
+      if(canvas&&key)canvas.dispatchEvent(new KeyboardEvent(type,{key,code:key,bubbles:true}))
+    }
+    function hover(next){
+      if(hovered===next)return
+      hovered?.dispatchEvent(new MouseEvent('mouseout',{bubbles:true}))
+      next?.dispatchEvent(new MouseEvent('mouseover',{bubbles:true}))
+      hovered=next
+    }
+    const timer=setInterval(()=>{
+      step++
+      const next=document.querySelector('canvas')
+      if(canvas!==next){keyboard('keyup');key=null;canvas=next}
+      if(canvas){
+        if(!key||step%20===0){
+          keyboard('keyup')
+          key=keys[Math.floor(Math.random()*keys.length)]
+          keyboard('keydown')
+        }
+        const box=canvas.getBoundingClientRect()
+        phase+=0.045
+        const point={bubbles:true,clientX:box.left+box.width*(.5+.35*Math.sin(phase)),clientY:box.top+box.height*(.5+.32*Math.cos(phase*1.4))}
+        canvas.dispatchEvent(new PointerEvent('pointermove',point))
+        canvas.dispatchEvent(new MouseEvent('mousemove',point))
+      }else{
+        const bottom=document.documentElement.scrollHeight-innerHeight
+        if(bottom>1){
+          if(scrollY>=bottom-1)direction=-1
+          if(scrollY<=0)direction=1
+          scrollBy({top:direction*2,behavior:'instant'})
+        }
+        if(step%32===1){
+          const controls=[...document.querySelectorAll('a[href],button,input,[role=button]')].filter(el=>{
+            const box=el.getBoundingClientRect()
+            return box.bottom>0&&box.top<innerHeight&&box.width
+          })
+          hover(controls[Math.floor(step/32)%controls.length])
+        }
+      }
+    },50)
+    return ()=>{clearInterval(timer);keyboard('keyup');hover(null)}
+  }
+
+  function setMode(enabled){
+    if(!loaded||demo===enabled)return
+    demo=enabled
+    send('mode',{demo})
+    if(typeof stop==='function')stop()
+    stop=null
+    dispatchEvent(new CustomEvent('larp:demo',{detail:{demo}}))
+    // A project with only ?demo=1 may sample the query exactly once at boot.
+    // Hook-based projects stay live so the first user input reaches the game.
+    if(typeof window.larpDemo!=='function'&&demo!==queryDemo()){
+      const url=new URL(location.href)
+      if(demo)url.searchParams.set('demo','1')
+      else url.searchParams.delete('demo')
+      location.replace(url)
+    }else if(demo&&window.larpDemo!==true){
+      // Query-driven apps opt out of synthetic input with window.larpDemo=true.
+      stop=typeof window.larpDemo==='function'?window.larpDemo():fallback()
+    }
+  }
+  function takeover(event){
+    if(!demo||!event.isTrusted)return
+    setMode(false)
+    if(event.target instanceof HTMLCanvasElement){
+      if(!event.target.hasAttribute('tabindex'))event.target.tabIndex=0
+      event.target.focus({preventScroll:true})
+    }
+  }
+  addEventListener('pointerdown',takeover,true)
+  addEventListener('keydown',takeover,true)
+  addEventListener('load',()=>{
+    loaded=true
+    setMode(queryDemo())
+    ready()
+  })
+  addEventListener('message',({source,origin,data})=>{
+    if(parent===window||source!==parent||!data||typeof data!=='object')return
+    if(!host&&data.larp==='hello'&&/^http:\/\/127\.0\.0\.1:\d+$/.test(origin)&&origin!==location.origin)host=origin
+    if(origin!==host)return
+    if(data.larp==='hello'||data.larp==='demo'){
+      if(typeof data.demo==='boolean')setMode(data.demo)
+      if(data.larp==='hello'){ready();send('errors',{errors})}
+    }else if(data.larp==='focus'&&typeof data.id==='string'){
+      if(data.clear)targets.delete(data.id)
+      else{targets.set(data.id,data);measure()}
+    }
+  })
+})()

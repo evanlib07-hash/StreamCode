@@ -1,23 +1,80 @@
 import {test} from 'node:test'
 import {strict as assert} from 'node:assert'
-import {existsSync,mkdtempSync,writeFileSync,rmSync} from 'node:fs'
+import {existsSync,mkdirSync,mkdtempSync,writeFileSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {previewStart,previewErrors,previewScreenshot} from '../adapters/preview.mjs'
+import {browserPath,previewStart,previewErrors,previewScreenshot,previewReload,localUrl} from '../adapters/preview.mjs'
 
 test('preview serves static files and refuses traversal',async t=>{
   const dir=mkdtempSync(join(tmpdir(),'larp-preview-'));t.after(()=>rmSync(dir,{recursive:true,force:true}))
   writeFileSync(join(dir,'index.html'),'<h1>hello</h1>');writeFileSync(join(dir,'app.js'),'console.log(1)')
   const session=await previewStart(dir,0)
-  assert.equal((await fetch(session.url)).status,200)
-  assert.equal((await fetch(session.url+'app.js')).headers.get('content-type'),'text/javascript')
+  t.after(()=>session.close())
+  const html=await fetch(session.url)
+  assert.equal(html.status,200)
+  assert.match(await html.text(),/<script src="\/__larp\/live\.js"><\/script><h1>hello/)
+  assert.match(await (await fetch(session.url+'__larp/live.js')).text(),/new EventSource/)
+  const js=await fetch(session.url+'app.js')
+  assert.equal(js.headers.get('content-type'),'text/javascript')
+  assert.equal(await js.text(),'console.log(1)')
   assert.equal((await fetch(session.url+'%2e%2e%2fpackage.json')).status,403)
+  assert.equal((await fetch(session.url+'%2e%2e%2findex.html')).status,403)
   assert.strictEqual(await previewStart(dir,0),session)
+  assert.equal(localUrl('http://localhost:5173/path').href,'http://127.0.0.1:5173/path')
   await assert.rejects(previewErrors('https://example.com/'),/Only local/)
-  session.server.closeAllConnections?.();session.server.close()
+  await assert.rejects(previewScreenshot('http://user@127.0.0.1:5173'),/Only local/)
 })
 
-const browser=['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome','/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge'].find(p=>existsSync(p))||process.env.LARP_PREVIEW_BROWSER
+test('serves subfolders independently and requires the server key to release them',async t=>{
+  const root=mkdtempSync(join(tmpdir(),'larp-preview-')),dir=join(root,'orbit')
+  t.after(()=>rmSync(root,{recursive:true,force:true}))
+  mkdirSync(dir)
+  writeFileSync(join(root,'index.html'),'old app')
+  writeFileSync(join(dir,'index.html'),'<!doctype html><head></head>orbit')
+  const first=await previewStart(root)
+  t.after(()=>first.close())
+  const second=await previewStart(dir)
+  t.after(()=>second.close())
+  assert.notEqual(first.url,second.url)
+  assert.match(await (await fetch(second.url)).text(),/^<!doctype html><head><script.*orbit$/)
+  assert.equal((await fetch(second.url+'%2e%2e%2findex.html')).status,403)
+  const stop=key=>fetch(second.url+'__larp/stop',{method:'POST',headers:{'x-larp-stop':key}})
+  assert.equal((await stop(first.stopKey)).status,403)
+  assert.equal((await stop(second.stopKey)).status,204)
+  assert.throws(()=>previewReload(second.url),/No preview/)
+  assert.match(await (await fetch(first.url)).text(),/old app/)
+})
+
+test('live feed debounces styles separately from scripts with relative paths',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'larp-preview-'))
+  mkdirSync(join(dir,'assets'))
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  const session=await previewStart(dir)
+  t.after(()=>session.close())
+  const res=await fetch(session.url+'__larp/events',{signal:AbortSignal.timeout(5000)})
+  assert.equal(res.headers.get('content-type'),'text/event-stream')
+  const reader=res.body.pipeThrough(new TextDecoderStream()).getReader()
+  let text=''
+  async function event(){
+    while(!text.includes('\n\n')){
+      const {value,done}=await reader.read()
+      assert(!done,'unexpected end of SSE stream')
+      text+=value
+    }
+    const pos=text.indexOf('\n\n'),line=text.slice(0,pos)
+    text=text.slice(pos+2)
+    if(line.startsWith(':'))return event()
+    return JSON.parse(line.slice('data: '.length))
+  }
+  writeFileSync(join(dir,'assets','main.css'),'body{}')
+  writeFileSync(join(dir,'assets','main.css'),'body{color:red}')
+  assert.deepEqual(await event(),{type:'css',path:'assets/main.css'})
+  writeFileSync(join(dir,'app.js'),'console.log(1)')
+  assert.deepEqual(await event(),{type:'reload',path:'app.js'})
+  await reader.cancel()
+})
+
+const browser=browserPath()
 
 test('preview screenshots and reads errors through a real browser',{skip:!browser&&'no Chrome or Edge found'},async t=>{
   const dir=mkdtempSync(join(tmpdir(),'larp-preview-'));t.after(()=>rmSync(dir,{recursive:true,force:true}))
@@ -25,7 +82,7 @@ test('preview screenshots and reads errors through a real browser',{skip:!browse
   const saved=process.env.LOCALAPPDATA;process.env.LOCALAPPDATA=data;t.after(()=>{if(saved===undefined)delete process.env.LOCALAPPDATA;else process.env.LOCALAPPDATA=saved})
   writeFileSync(join(dir,'index.html'),'<body style="background:#0f0"><script>console.log("hello");setTimeout(()=>{null.x},5)</script>')
   const session=await previewStart(dir,0)
-  t.after(()=>{session.server.closeAllConnections?.();session.server.close()})
+  t.after(()=>session.close())
   // The page is served by this same process, so these calls must not block it.
   const shot=await previewScreenshot(session.url,{width:320,height:200,waitMs:300})
   assert.match(shot.file,/[\\/]previews[\\/]\d+-[0-9a-f]{6}\.png$/)
