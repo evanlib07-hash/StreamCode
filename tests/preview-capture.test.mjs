@@ -15,7 +15,9 @@ test('ship captures a matching PNG, WebM and demo errors from one page load',{sk
   const project=mkdtempSync(join(tmpdir(),'larp-game-')),home=mkdtempSync(join(tmpdir(),'larp-ships-'))
   const saved=process.env.LOCALAPPDATA
   process.env.LOCALAPPDATA=home
+  let server
   t.after(()=>{
+    server?.close()
     if(saved===undefined)delete process.env.LOCALAPPDATA
     else process.env.LOCALAPPDATA=saved
     for(const p of [project,home])rmSync(p,{recursive:true,force:true,maxRetries:3})
@@ -27,8 +29,7 @@ test('ship captures a matching PNG, WebM and demo errors from one page load',{sk
     if(location.search==='?demo=1')setTimeout(()=>{throw Error("demo error")},1200)
     console.error("before capture")
   </script>`)
-  const server=await previewStart(project,0)
-  t.after(server.close)
+  server=await previewStart(project,0)
   let loads=0
   server.server.on('request',req=>{if(req.url==='/?demo=1')loads++})
   const result=await previewShip(server.url)

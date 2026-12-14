@@ -3,7 +3,7 @@ import {randomBytes} from 'node:crypto'
 import {mkdtempSync,rmSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {setTimeout as delay} from 'node:timers/promises'
-import {browserPath,localUrl,prune,shotsDir} from './preview.mjs'
+import {browserLifetime,browserPath,localUrl,prune,shotsDir} from './preview.mjs'
 
 // Chromium's DevTools pipe uses NUL-terminated JSON on two private handles.
 // No debugging port or installed browser automation package is needed.
@@ -23,11 +23,9 @@ function chromium(executable,profile,observe){
     for(const {reject} of pending.values())reject(failure)
     pending.clear()
   }
-  const closed=new Promise(resolve=>child.once('close',()=>{
-    fail(new Error('The preview browser closed before capture completed.'))
-    resolve()
-  }))
-  for(const stream of [child,send,receive])stream.on('error',fail)
+  const lifetime=browserLifetime(child,25000)
+  lifetime.done.then(({error})=>fail(error||new Error('The preview browser closed before capture completed.')))
+  for(const stream of [send,receive])stream.on('error',fail)
   receive.setEncoding('utf8').on('data',chunk=>{
     buffer+=chunk
     if(!chunk.includes('\0'))return
@@ -43,10 +41,6 @@ function chromium(executable,profile,observe){
       else handler.resolve(message.result)
     }
   })
-  const timer=setTimeout(()=>{
-    fail(new Error('Timed out capturing the preview.'))
-    child.kill()
-  },25000)
   function call(method,params={},sessionId){
     return new Promise((resolve,reject)=>{
       if(failure)return reject(failure)
@@ -61,10 +55,9 @@ function chromium(executable,profile,observe){
     return {sessionId,call:(method,params)=>call(method,params,sessionId)}
   }
   async function close(){
-    clearTimeout(timer)
-    const stop=setTimeout(()=>child.kill(),1500)
-    call('Browser.close').catch(()=>child.kill())
-    await closed
+    const stop=setTimeout(()=>lifetime.stop(),1500)
+    call('Browser.close').catch(()=>lifetime.stop())
+    await lifetime.done
     clearTimeout(stop)
   }
   return {tab,close}

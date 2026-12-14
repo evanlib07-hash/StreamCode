@@ -1,4 +1,4 @@
-import {createReadStream,existsSync,mkdirSync,readdirSync,readFileSync,realpathSync,statSync,unlinkSync,rmSync,watch} from 'node:fs'
+import {createReadStream,existsSync,mkdirSync,mkdtempSync,readdirSync,readFileSync,realpathSync,statSync,unlinkSync,rmSync,watch} from 'node:fs'
 import {createServer} from 'node:http'
 import {homedir} from 'node:os'
 import {delimiter,extname,isAbsolute,join,relative,resolve,sep} from 'node:path'
@@ -124,7 +124,9 @@ export async function previewStart(dir,port=5173){
       response.setHeader('Content-Type',type)
       if(request.method==='HEAD')return response.end()
       if(type==='text/html')return response.end(inject(readFileSync(file,'utf8')))
-      createReadStream(file).on('error',()=>response.destroy()).pipe(response)
+      const stream=createReadStream(file)
+      response.once('close',()=>stream.destroy())
+      stream.on('error',()=>response.destroy()).pipe(response)
     }catch{fail(400,'Bad request')}
   })
   function cleanup(){
@@ -158,19 +160,51 @@ export function browserPath(){
   return candidates.find(path=>existsSync(path))
 }
 
-// Runs the browser without blocking: the static servers live in this same
-// process and must keep answering while the page loads.
-function runBrowser(browser,args,timeout=20000){
-  return new Promise(done=>{
-    let stderr='',timer
-    const child=spawn(browser,args,{windowsHide:true,stdio:['ignore','ignore','pipe']})
-    child.stderr.setEncoding('utf8')
-    child.stderr.on('data',chunk=>{if(stderr.length<8e6)stderr+=chunk})
-    const finish=status=>{clearTimeout(timer);done({status,stderr})}
-    timer=setTimeout(()=>{child.kill();finish(null)},timeout)
-    child.once('error',()=>finish(null))
-    child.once('close',finish)
+// Chromium helpers can inherit an open pipe after the browser process exits.
+// Await exit, allowing a short drain for stderr, never an unbounded 'close'.
+export function browserLifetime(child,timeout,drain=0){
+  const {promise,resolve}=Promise.withResolvers()
+  let timer,finished=false,stopping=false,failure
+  function release(status){
+    if(finished)return
+    finished=true
+    clearTimeout(timer)
+    for(const pipe of child.stdio)pipe?.destroy()
+    child.unref()
+    resolve({status,error:failure})
+  }
+  function stop(error){
+    if(finished||stopping)return
+    stopping=true
+    failure=error
+    clearTimeout(timer)
+    timer=setTimeout(()=>release(null),1500)
+    if(child.exitCode===null&&child.signalCode===null)child.kill('SIGKILL')
+    else release(child.exitCode)
+  }
+  child.once('error',error=>{failure??=error;release(null)})
+  child.once('exit',status=>{
+    if(finished)return
+    if(!drain||stopping)return release(status)
+    clearTimeout(timer)
+    timer=setTimeout(()=>release(status),drain)
   })
+  child.once('close',release)
+  timer=setTimeout(()=>stop(new Error('Timed out capturing the preview.')),timeout)
+  return {done:promise,stop}
+}
+
+async function runBrowser(browser,args,timeout=20000){
+  let stderr=''
+  const child=spawn(browser,args,{windowsHide:true,stdio:['ignore','ignore','pipe']})
+  const lifetime=browserLifetime(child,timeout,250)
+  child.stderr.setEncoding('utf8')
+  child.stderr.on('error',lifetime.stop)
+  child.stderr.on('data',chunk=>{if(stderr.length<8e6)stderr+=chunk})
+  const {status,error}=await lifetime.done
+  if(error)throw error
+  if(status!==0)throw Error('Preview browser exited before diagnostics completed.')
+  return stderr
 }
 
 function dataDir(){return process.env.LARP_TEST_DIR||join(process.env.LOCALAPPDATA||join(homedir(),'.local','share'),'Larp Code')}
@@ -190,13 +224,13 @@ export async function previewErrors(value,{waitMs=1500}={}){
   const url=localUrl(value).href
   const browser=browserPath()
   if(!browser)throw new Error('No Chrome or Edge found to load the preview')
-  const profile=join(shotsDir(),`.profile-${process.pid}-${Date.now()}`)
+  const profile=mkdtempSync(join(shotsDir(),'.profile-'))
   try{
     const result=await runBrowser(browser,['--headless=new','--no-first-run','--no-default-browser-check','--disable-background-networking','--enable-logging=stderr','--v=0',`--user-data-dir=${profile}`,`--virtual-time-budget=${Math.max(0,Number(waitMs)||1500)}`,'--dump-dom',url])
     const lines=[]
-    for(const match of String(result.stderr||'').matchAll(/CONSOLE[:(]\d+\)?\] "([\s\S]*?)", source: (.*?) \((\d+)\)$/gm))lines.push({message:match[1].slice(0,2000),source:match[2],line:Number(match[3])})
+    for(const match of result.matchAll(/CONSOLE[:(]\d+\)?\] "([\s\S]*?)", source: (.*?) \((\d+)\)$/gm))lines.push({message:match[1].slice(0,2000),source:match[2],line:Number(match[3])})
     const bad=entry=>/^Uncaught\b|Failed to load resource|Error\b/.test(entry.message)
     return {url,errors:lines.filter(bad).slice(0,50),console:lines.filter(entry=>!bad(entry)).slice(0,50)}
-  }finally{try{rmSync(profile,{recursive:true,force:true})}catch{}}
+  }finally{try{rmSync(profile,{recursive:true,force:true,maxRetries:3})}catch{}}
 }
 export function previewReload(value){const session=sessions.get(value);if(!session)throw new Error('No preview has been started.');return {url:session.url,reloadedAt:Date.now()}}
