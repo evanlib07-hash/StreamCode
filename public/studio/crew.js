@@ -119,7 +119,7 @@ export function crew(root,choose){
   <span class="crew-stat">${icon('files')}<b></b><span>files</span></span>
   <button type="button" class="crew-close" hidden aria-label="Back to agents" title="Back to agents (Esc)">${icon('crashed')}</button>
  </div>
- <div class="crew-empty" hidden>Agents will appear here when work starts.</div>
+ <div class="crew-empty" hidden><div class="crew-ghost" aria-hidden="true"><i></i><i></i><i></i></div><span>Agents will appear here when work starts.</span></div>
  <div class="crew-cards"></div>
  <div class="crew-detail" hidden>
   <div class="crew-summary"></div>
