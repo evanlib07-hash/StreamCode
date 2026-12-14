@@ -2,7 +2,7 @@ import {clipAudio} from './audio.js'
 import {speechModel} from './speech.js'
 import {icon} from './ui.js'
 
-const $=s=>document.querySelector(s)
+import {studioNode as $} from './stream-safe.js'
 const modes=[
  ['read','Read only','eye','Inspect files without editing the project.'],
  ['edit','Default permissions','shield','Edit project files. Ask me when a command needs approval.'],

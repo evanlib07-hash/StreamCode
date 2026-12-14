@@ -6,7 +6,7 @@ import {renderMessage} from './markdown.js'
 import {clipType,clipTitle,videoDialog} from './video.js'
 import {mountIcons,badge,designs,icon,since,filesChanged,workLog} from './ui.js'
 import {modelPicker} from './model-picker.js'
-const $=selector=>document.querySelector(selector)
+import {streamSafety,studioNode as $} from './stream-safe.js'
 const attr=(el,key,value)=>el.setAttribute(key,String(value))
 const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n}
 const appendButton=(root,label,fn,cls='popup')=>{
@@ -34,6 +34,7 @@ const access=permissions({openSheet,sheet,content,button:appendButton,box})
 const voice=dictation({box,api,resize,lab})
 if(!lab)splitter(studio,$('#splitter'),storage)
 const streamer=cast({header:streamHeader,stage:streamStage,wrapper:document.body,exit:()=>setStreaming(false)})
+const privacy=streamSafety({header:streamHeader,lab,showMain:()=>setStreaming(true),onChange:()=>{updateStream();resize()}})
 if(!lab){
  const review=appendButton(streamHeader.querySelector('.lc-right'),'Review request',()=>{
   if(innerWidth<735)setStreaming(false)
@@ -42,6 +43,7 @@ if(!lab){
  review.title='Open chat to review a pending request'
 }
 function setStreaming(enable){
+ if(!enable&&privacy.enabled)return
  streamEnabled=enable;compactSplit=false
  if(!lab)history.replaceState(null,'',location.pathname+(enable?'?stream=1':'?stream=0')+location.hash)
  document.body.classList.toggle('lc-on',enable)
@@ -62,7 +64,8 @@ function setStreaming(enable){
 function updateStream(){
  if(!streamEnabled)return
  const seconds=s?.createdAt?(Date.now()-s.createdAt)/1000:0
- streamer.update(s?.events||[],seconds,s?.status||'idle',s?.id||'empty',s?.snippets,s?.preview)
+ const session=privacy.session(s,data.projects)
+ streamer.update(session?.events||[],seconds,session?.status||'idle',session?.id||'empty',session?.snippets,session?.preview)
 }
 setInterval(()=>{if(streamEnabled&&isActive()&&!document.hidden)updateStream()},1000)
 $('#streamMode').onclick=()=>setStreaming(true)
@@ -420,7 +423,7 @@ $('#file').onchange=e=>{void attach([...e.target.files]);e.target.value=''}
 box.onpaste=e=>{if(e.clipboardData.files.length){e.preventDefault();attach([...e.clipboardData.files])}}
 document.ondragover=e=>{if(e.dataTransfer.types.includes('Files')){e.preventDefault();$('#compose').classList.add('drag')}}
 document.ondragleave=e=>{if(!e.relatedTarget)$('#compose').classList.remove('drag')}
-document.ondrop=e=>{e.preventDefault();$('#compose').classList.remove('drag');attach([...e.dataTransfer.files])}
+document.ondrop=e=>{e.preventDefault();if(privacy.enabled)return;$('#compose').classList.remove('drag');attach([...e.dataTransfer.files])}
 box.oninput=resize
 box.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!$('#send').disabled)$('#compose').requestSubmit()}}
 $('#compose').onsubmit=async e=>{
@@ -658,10 +661,12 @@ if(!lab)window.addEventListener('storage',e=>{
 })
 document.onvisibilitychange=()=>{if(!document.hidden)refresh(true)}
 document.onkeydown=e=>{
+ if(privacy.enabled)return
  if(document.querySelector('dialog[open]'))return
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();studio.classList.remove('collapsed');$('#search').focus();return}
  if(lab&&!e.target.matches('textarea,input,select')&&/^[1-5]$/.test(e.key))$('#lab [data-theme="'+designs[Number(e.key)-1][0]+'"]').click()
  if(e.key.toLowerCase()==='n'&&(e.metaKey||e.ctrlKey)&&e.shiftKey){e.preventDefault();switchTo('',project)}
  if(e.key==='Escape'&&small.matches){showBoard(false);studio.classList.add('collapsed')}
 }
+privacy.restore()
 renderInputs();refresh(true)
