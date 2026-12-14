@@ -153,10 +153,14 @@ summary::-webkit-details-marker{display:none}
 .model-trigger,.mp-label,.model-trigger i,.mp-search,.mp-row,.mp-foot{display:flex;align-items:center}
 #controls .model-trigger{width:auto;min-width:0;padding:6px 8px;gap:6px;border-radius:var(--ctl-radius);font-size:13px}
 .model-trigger:hover,.model-trigger[aria-expanded=true]{background:#ffffff0d}
-#compose .model-trigger:focus-visible,.mp-slider:focus-visible{outline:1px solid var(--hair-strong)}
+#compose .model-trigger:focus-visible{outline:1px solid var(--hair-strong)}
+.mp-slider:focus-visible{outline:none}
+.mp-slider:focus-visible::after{content:"";position:absolute;inset:-2px -15px;border-radius:20px;border:1px solid var(--hair-strong);pointer-events:none}
 .mp-label{min-width:0;gap:9px}
 .mp-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mp-level,.mp-chevron,.mp-icon{color:var(--dim)}
+.mp-chevron,.mp-icon{color:var(--dim)}
+.mp-level{flex:none;color:color-mix(in srgb,var(--mp-color) 82%,var(--dim));font-weight:550}
+[data-design=linen] .mp-level{color:color-mix(in srgb,var(--mp-color) 48%,#14151a)}
 .mp-icon svg{width:17px;height:17px}
 .mp-chevron svg{width:13px;height:13px}
 .model-pop{position:fixed;z-index:1000;display:flex;flex-direction:column;overflow:hidden;background:#141518;color:#eee;border:1px solid var(--hair);border-radius:12px;box-shadow:0 16px 56px #0009,0 3px 10px #0004;font:14px/1.45 var(--sans)}
@@ -173,14 +177,23 @@ summary::-webkit-details-marker{display:none}
 .mp-row.active{background:#ffffff0d}
 .mp-empty{margin:0;color:#aaa}
 .mp-foot{border-top:1px solid var(--hair);padding:14px 28px 14px 18px;gap:16px}
-.mp-current{width:52px}
+.mp-current{width:52px;color:var(--mp-color);font-weight:630}
+.mp-current span{display:inline-block;transform-origin:left center}
 .mp-slider{flex:1;position:relative;display:grid;align-items:center;height:28px;cursor:pointer;touch-action:none}
 .mp-track,.mp-fill{height:6px;background:#393b40;border-radius:9px}
 .mp-track{position:relative}
-.mp-fill{display:block;background:#aaaeb5}
+.mp-fill{display:block;clip-path:inset(0 calc(100% - var(--mp-pos)) 0 0 round 9px)}
 .mp-dot,.mp-knob{position:absolute;top:50%;transform:translate(-50%,-50%);border-radius:50%;background:#777a80;width:8px;height:8px}
-.mp-dot.on{background:#d0d2d5}
-.mp-knob{width:17px;height:17px;background:#f1f1f2;box-shadow:0 1px 5px #0008;pointer-events:none}
+.mp-track .mp-dot.on,.mp-track .mp-dot:enabled:hover{background:var(--mp-stop)}
+.mp-track .mp-dot.on{box-shadow:inset 0 0 0 1px #ffffff66}
+.mp-knob{left:var(--mp-pos);width:17px;height:17px;background:var(--mp-color);box-shadow:inset 0 1px 1px #ffffff80,0 0 0 2px #141518,0 0 var(--mp-glow) color-mix(in srgb,var(--mp-color) 65%,transparent);pointer-events:none}
+@media(prefers-reduced-motion:no-preference){
+ .mp-current span{animation:mp-tick .16s ease-out}
+ .mp-fill.peak{animation:mp-pulse 1.5s ease-in-out infinite alternate}
+ .mp-level,.mp-knob{transition:color .12s,background-color .12s,box-shadow .12s}
+}
+@keyframes mp-tick{from{transform:translateY(2px) scale(.96)}55%{transform:translateY(-1px) scale(1.04)}}
+@keyframes mp-pulse{to{filter:brightness(1.2)}}
 @container room (max-width:410px){#controls .model-trigger{margin-left:auto;font-size:12px;gap:4px;padding-inline:2px}.model-trigger .mp-icon{display:none}}
 .permission{font-size:12px}
 #latest{position:absolute;left:50%;transform:translateX(-50%);top:-48px;border-radius:50%;background:var(--raised);border:1px solid var(--edge);color:var(--fg);box-shadow:0 2px 12px #0002}
@@ -383,8 +396,8 @@ button.popup:enabled:hover,#decision button:hover{border-color:var(--dim)}
 #splitter{display:none}
 body.lc-on #studio.solo:not(.display){--split-col:clamp(300px,var(--chat-split,clamp(340px,30vw,510px)),100% - 342px)}
 @media(min-width:735px){
- body.lc-on:not(.lc-expanded) #studio.solo:not(.display){grid-template-columns:var(--split-col) minmax(0,1fr)}
- body.lc-on:not(.lc-expanded) #studio.solo:not(.display) #splitter{display:grid}
+ body.lc-on #studio.solo:not(.display){grid-template-columns:var(--split-col) minmax(0,1fr)}
+ body.lc-on #studio.solo:not(.display) #splitter{display:grid}
 }
 #access{display:flex;align-items:center;gap:6px;margin:7px 0 -3px}
 #mode{padding:4px 6px;gap:6px;font-weight:500;color:var(--dim);font-size:12px;white-space:nowrap}
@@ -435,17 +448,14 @@ body.lc-on :is(#rail,#menu,#quickNew,#scrim){z-index:12}
 body.lc-on #studio:not(.display) #menu,body.lc-on #studio:not(.display) #quickNew{display:flex}
 body.lc-on #studio:not(.display,.collapsed) #rail{display:flex;position:absolute;inset:0 auto 0 0;width:min(290px,87%);box-shadow:10px 0 40px #0004}
 body.lc-on #studio:not(.display,.collapsed) #scrim{display:block;position:absolute;inset:0;border-radius:0;background:#0007;z-index:11}
-body.lc-on.lc-expanded #studio.solo{grid-template-columns:minmax(0,1fr)}
-body.lc-on.lc-expanded #rail,body.lc-on.lc-expanded #scrim{display:none!important}
 body.lc-on #intro h1{font-size:22px}
 body.lc-on .top-actions{gap:2px}
 body.lc-on .top{background:var(--surface)}
 body.lc-on #monitor{display:none}
 body.lc-on .lc-header{font-size:14px}
 @media(min-width:735px) and (max-width:950px){
- body.lc-on:not(.lc-expanded) #studio.solo:not(.display){--split-col:clamp(300px,var(--chat-split,308px),100% - 342px);--workspace-gutter:10px}
+ body.lc-on #studio.solo:not(.display){--split-col:clamp(300px,var(--chat-split,308px),100% - 342px);--workspace-gutter:10px}
  body.lc-on #connection{display:none}
- body.lc-on .lc-header .lc-focus{display:flex}
  body.lc-on #intro h1{font-size:19px}
 }
 @media(max-width:734px){

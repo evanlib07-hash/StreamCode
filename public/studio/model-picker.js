@@ -5,6 +5,10 @@ import {icon} from './ui.js'
 
 const short={none:'None',minimal:'Min',low:'Low',medium:'Med',high:'High',xhigh:'XHigh'}
 const effortLabel=value=>short[value]||(value?value[0].toUpperCase()+value.slice(1):'')
+// A model may support any subset of these levels. Keep their hues consistent
+// between models, but space the gradient stops like the actual clickable dots.
+const colors={none:'#a4adbe',minimal:'#97adff',low:'#64baff',medium:'#48dfb1',high:'#ffbf52',xhigh:'#ff7752',max:'#ff5baf',ultra:'#f474ff'}
+const effortColor=value=>colors[value]||'#a4adbe'
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n}
 let serial=0
 
@@ -42,6 +46,7 @@ export function modelPicker({trigger,model,effort}){
   name.textContent=m?.textContent||'Codex'
   const e=levels().length?effort.value:''
   level.textContent=effortLabel(e);level.hidden=!e
+  level.style.setProperty('--mp-color',effortColor(e))
   trigger.title=[name.textContent,e&&effortLabel(e)].filter(Boolean).join(' · ')
   trigger.setAttribute('aria-label','Model and reasoning, '+trigger.title)
  }
@@ -74,18 +79,25 @@ export function modelPicker({trigger,model,effort}){
   const all=levels(),i=all.indexOf(effort.value)
   foot.hidden=!all.length
   if(!all.length)return
-  current.textContent=effortLabel(effort.value)
+  const text=effortLabel(effort.value)
+  if(current.textContent!==text)current.replaceChildren(el('span','',text))
+  foot.style.setProperty('--mp-color',effortColor(effort.value))
   track.querySelectorAll('.mp-dot').forEach(d=>d.remove())
   const step=all.length>1?100/(all.length-1):0
+  const ramp=all.map(effortColor)
+  fill.style.backgroundImage=all.length>1?'linear-gradient(to right,'+ramp.join(',')+')':'none'
+  fill.classList.toggle('peak',all.length>1&&i===all.length-1)
   all.forEach((value,k)=>{
    const dot=el('button','mp-dot');dot.type='button';dot.tabIndex=-1
    dot.style.left=(k*step)+'%';dot.setAttribute('aria-label',effortLabel(value))
+   dot.style.setProperty('--mp-stop',ramp[k])
    dot.classList.toggle('on',k<=i)
    dot.onclick=e=>{e.stopPropagation();setEffort(k)}
    track.append(dot)
   })
   const pos=Math.max(0,i)*step
-  fill.style.width=pos+'%';knob.style.left=pos+'%'
+  slider.style.setProperty('--mp-pos',pos+'%')
+  slider.style.setProperty('--mp-glow',(4+pos*.12)+'px')
   slider.setAttribute('aria-valuemin','0');slider.setAttribute('aria-valuemax',String(all.length-1))
   slider.setAttribute('aria-valuenow',String(Math.max(0,i)));slider.setAttribute('aria-valuetext',effortLabel(effort.value))
  }
