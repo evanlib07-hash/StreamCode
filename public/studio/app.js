@@ -65,7 +65,7 @@ function setStreaming(enable){
 function updateStream(){
  if(!streamEnabled)return
  const seconds=s?.createdAt?(Date.now()-s.createdAt)/1000:0
- streamer.update(s?.events||[],seconds,s?.status||'idle',s?.id||'empty',s?.snippets,s?.preview,s?.id)
+ streamer.update(s?.events||[],seconds,s?.status||'idle',s?.id||'empty',s?.snippets,s?.preview)
 }
 setInterval(()=>{if(streamEnabled&&isActive()&&!document.hidden)updateStream()},1000)
 $('#streamMode').onclick=()=>setStreaming(true)
