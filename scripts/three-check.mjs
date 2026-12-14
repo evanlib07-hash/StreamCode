@@ -168,8 +168,29 @@ try{
  await q('.sc-mouse-lock').waitFor({state:'hidden'})
  await q('.sc-watch-demo').click()
  await frame.locator('body[data-demo=on]').waitFor()
+ // Switching to Full talk keeps the same running WebGL context. Exercise
+ // fit again at 720p and verify the projected box moves in Build too.
+ await q('.ft-full').click()
+ await q('body.full-talk[data-segment=build] .ft-stats').filter({hasText:'1 subagent'}).waitFor()
+ await page.setViewportSize({width:1280,height:720})
+ await q('.sc-layout').evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)))
+ await game.waitForFunction(()=>window.sceneState.demo&&window.larp.visible&&window.larp.scale<.88)
+ await page.waitForFunction(()=>{
+  const pane=document.querySelector('.sc-media').getBoundingClientRect()
+  const game=document.querySelector('.sc-media iframe').getBoundingClientRect()
+  return game.width>900&&game.left>=pane.left-1&&game.right<=pane.right+1&&
+   game.top>=pane.top-1&&game.bottom<=pane.bottom+1&&pane.height>560
+ })
+ tool('preview_focus',{selector:'3d:car',note:'Check handling at 720p'})
+ await focus.waitFor()
+ const fullStart=await focus.boundingBox()
+ await page.waitForFunction(x=>Math.abs(document.querySelector('.sc-focus').getBoundingClientRect().x-x)>35,fullStart.x)
+ await page.mouse.move(0,0)
+ await save('full-talk')
+ await q('.ft-main').click()
+ await q('body:not(.full-talk) .sc-crew').waitFor()
  assert.deepEqual(errors,[])
- console.log('Passed Three.js still, demo ship, moving WebM, fit and DPR, hidden pause, 3D focus, cursor, pointer lock, mouse-look, WASD and Esc.')
+ console.log('Passed Three.js still, demo ship, moving WebM, fit and DPR, hidden pause, 3D focus, cursor, pointer lock, mouse-look, WASD, Esc and Full talk Build at 720p.')
 }catch(error){
  if(chrome?.contexts()[0]?.pages()[0]){
   const page=chrome.contexts()[0].pages()[0]
