@@ -524,6 +524,7 @@ function decision(request){
   target.append(node('strong',request.kind==='command'?'Allow this command?':'Allow this file change?'))
   for(const text of [request.reason,request.path,request.host])if(text)target.append(node('p',text))
   if(request.command)target.append(node('pre',request.command))
+  if(request.kind==='file')target.append(node('p',request.changes?.length?'The reported patch may be incomplete.':'No patch was provided for review.'))
   for(const file of request.changes||[]){
    target.append(node('p',file.kind.type+' · '+file.path),node('pre',file.diff))
   }
