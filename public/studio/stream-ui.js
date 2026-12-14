@@ -2,6 +2,7 @@ import {streamStats} from '../../shared/stream-stats.js'
 import {sidecar} from './sidecar.js'
 
 const paths={
+ style:'M3 4h18v6H3zM3 14h7v6H3zM14 14h7v6h-7z',
  focus:'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',
  collapse:'M3 9h6V3m6 0v6h6m0 6h-6v6m-6 0v-6H3',
  chat:'M4 4h16v13H9l-5 4zM8 9h8m-8 4h5',
@@ -10,6 +11,58 @@ const paths={
 export const symbol=path=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+(paths[path]||path)+'"/></svg>'
 export const stamp=seconds=>[...(seconds>=3600?[Math.floor(seconds/3600)]:[]),Math.floor(seconds/60)%60,Math.floor(seconds)%60].map(n=>String(n).padStart(2,'0')).join(':')
 const safeGet=key=>{try{return localStorage.getItem(key)}catch{}}
+
+// One preference per local browser profile. The offline replay can also run
+// with storage disabled, in which case the choice lasts for this page.
+function styleMenu(header,wrapper){
+ const key='larp-visualization-v1',styles=['Terminal','Arcade','Broadcast']
+ const parent=document.createElement('div')
+ parent.className='lc-styles'
+ parent.innerHTML=`<button type="button" class="lc-style" aria-label="Style" aria-haspopup="menu" aria-expanded="false">
+  ${symbol('style')}<span>Style</span><b></b>${symbol('M6 9l6 6 6-6')}
+ </button><div role="menu" aria-label="Agent style" hidden></div>`
+ const trigger=parent.firstElementChild,menu=parent.lastElementChild
+ const choices=styles.map(name=>{
+  const button=document.createElement('button')
+  button.type='button';button.tabIndex=-1;button.setAttribute('role','menuitemradio')
+  button.textContent=name
+  button.onclick=()=>{
+   select(name);close(true)
+   try{localStorage.setItem(key,name)}catch{}
+  }
+  menu.append(button)
+  return button
+ })
+ function select(name){
+  wrapper.dataset.visualization=name.toLowerCase()
+  trigger.title='Style · '+name
+  trigger.querySelector('b').textContent=name
+  choices.forEach(button=>button.setAttribute('aria-checked',String(button.textContent===name)))
+ }
+ function close(refocus){
+  menu.hidden=true;trigger.setAttribute('aria-expanded','false')
+  if(refocus)trigger.focus({preventScroll:true})
+ }
+ function open(){
+  menu.hidden=false;trigger.setAttribute('aria-expanded','true')
+  menu.querySelector('[aria-checked=true]').focus({preventScroll:true})
+ }
+ trigger.onclick=()=>menu.hidden?open():close(true)
+ parent.onkeydown=e=>{
+  if(e.key==='Tab'){close(true);return}
+  if(e.key==='Escape'&&!menu.hidden){e.preventDefault();e.stopPropagation();close(true);return}
+  if(!['ArrowUp','ArrowDown','Home','End'].includes(e.key))return
+  e.preventDefault();e.stopPropagation()
+  if(menu.hidden)return open()
+  const i=choices.indexOf(document.activeElement),n=choices.length
+  choices[e.key==='Home'?0:e.key==='End'?n-1:(i+(e.key==='ArrowDown'?1:-1)+n)%n].focus()
+ }
+ document.addEventListener('pointerdown',e=>{if(!menu.hidden&&!parent.contains(e.target))close(false)},true)
+ parent.addEventListener('focusout',e=>{if(!menu.hidden&&!parent.contains(e.relatedTarget))close(false)})
+ header.querySelector('.lc-right').prepend(parent)
+ const saved=safeGet(key)
+ select(styles.includes(saved)?saved:styles[0])
+}
 
 export function cast({header,stage,wrapper,preview=false,exit}){
  let picked=null,stats,events=[],last,session,snippets={},agentPreview
@@ -22,6 +75,7 @@ export function cast({header,stage,wrapper,preview=false,exit}){
     '<button class="lc-close" title="Chat only">'+symbol('chat')+'Chat</button>'}
   </div>`
  const button=header.querySelector('button')
+ styleMenu(header,wrapper)
  if(!preview)button.onclick=exit
  else if(offline){
   document.addEventListener('fullscreenchange',()=>{
@@ -48,7 +102,7 @@ export function cast({header,stage,wrapper,preview=false,exit}){
  }
  function update(source,now,status='running',sessionId='preview',code={},previewData){
   if(session!==sessionId){session=sessionId;picked=null;last=null}
-  const key=[source.length,source.at(-1)?.t,Math.floor(now),status,JSON.stringify(code),JSON.stringify(previewData)].join('-')
+  const key=[wrapper.classList.contains('stream-safe'),source.length,source.at(-1)?.t,Math.floor(now),status,JSON.stringify(code),JSON.stringify(previewData)].join('-')
   if(last===key)return stats
   last=key;events=source;snippets=code;agentPreview=previewData
   stats=streamStats(source,now,status==='running'||status==='stopping')
