@@ -31,15 +31,9 @@ Choose **Connect** over the preview to load a local game running at an address l
 
 Drag the preview badge to float the game inside the workspace. Move it by that badge and resize it from the lower-right corner. Double-click the badge to dock. The diagonal arrow opens a separate resizable window you can move to another monitor. Windows has an **Always on top** checkbox. Click **Dock here** in Main or close the floating window to return. A game loaded by URL reloads when it changes windows.
 
-Drag the divider below the game to give more room to the agents. Double-click the divider to reset it. The app remembers the split and your last choice of Main or Stack.
+Drag the divider below the game to give more room to the agents. Double-click the divider to reset it. The app remembers the split. Use **Chat** for a wider conversation. **Ctrl+K** searches threads, **Ctrl+Shift+N** starts one and **F11** toggles full screen in the desktop app.
 
-## Use Stack
-
-Select **Stack** for a full grid of agent terminals next to the chat. The lead gets its own terminal until it delegates work. Each worker then gets a color and a terminal. Select a terminal or the lead to inspect its task, token usage, tool calls, files and time. Arrow keys move between terminals. Escape closes the details. All counts come from the session's reported activity. An ordinary solo task can finish with zero subagents.
-
-Choose **Agents only** to fill the window with Stack. Use **Chat** for a wider conversation and **Stack** to return. **Ctrl+K** searches threads, **Ctrl+Shift+N** starts one and **F11** toggles full screen in the desktop app.
-
-Drag the handle between chat and Stack. Double-click it to reset the split. With the handle focused, use the left and right arrows for small adjustments, **Shift** plus an arrow for larger ones, or **Enter** to reset. The native app remembers the size and position of each window. Narrow windows let you switch between chat and agents.
+Drag the handle between chat and the game. Double-click it to reset the split. With the handle focused, use the left and right arrows for small adjustments, **Shift** plus an arrow for larger ones, or **Enter** to reset. The native app remembers the size and position of each window. Narrow windows let you switch between chat and agents.
 
 ## Dictate a prompt
 
@@ -62,11 +56,11 @@ Open the shield below the prompt. Each change applies to the next prompt. A queu
 
 ## Stream in OBS
 
-Capture the Larp Code window with OBS Window Capture. **Main** shows the game, agents and live totals. **Agents only** hides the chat and composer. Check the workspace for private details before going live: agent names, task descriptions, filenames and code excerpts in Stack can contain private information.
+Capture the Larp Code window with OBS Window Capture. **Main** shows the game, agents and live totals. Check chat, tasks, filenames and code excerpts for private information before sharing.
 
 ## Try the replay
 
-Open **Sidecar.html** offline. The example uses simulated activity and sends no model requests. Press **Space** to pause, jump between five build stages or toggle **Rain** and **Boost**. Choose **Stack** to inspect the sample terminals.
+Open **Sidecar.html** offline. The example uses simulated activity and sends no model requests. Press **Space** to pause, jump between five build stages or toggle **Rain** and **Boost**.
 
 ## Source checkout
 

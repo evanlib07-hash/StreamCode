@@ -2,7 +2,7 @@
 
 # Working on Larp Code
 
-Larp Code (v2.3.0) is a coding chat with live agent terminals for streaming: **Main** (chat + game preview + agent cards) and **Stack** (grid of agent terminals). It drives Codex under the hood.
+Larp Code (v2.3.0) is a coding chat with a live game preview, agent activity and chat in **Main**. It drives Codex under the hood.
 
 ## Commands
 
@@ -17,7 +17,7 @@ Larp Code (v2.3.0) is a coding chat with live agent terminals for streaming: **M
 - `setup.mjs`, `studio.mjs` — launcher and local server
 - `adapters/` — Codex RPC/events, dictation, snippets
 - `shared/` — code shared between server and UI (chat, state, stream stats, safe)
-- `public/studio`, `public/stream` — app UI and shared agent/stack rendering
+- `public/studio`, `public/stream` — app UI and shared agent rendering
 - `desktop/`, `packaging/`, `install/` — Windows native shell, NSIS installer and checksummed build
 - `tests/` — node:test suites; `scripts/` — replay generator and UI checks
 

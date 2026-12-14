@@ -1,6 +1,6 @@
 # Larp Code
 
-**Main** puts chat beside a live game preview. Follow each agent’s task, token usage and code changes in the cards below the game. Switch to **Stack** for a full grid of agent terminals.
+**Main** puts chat beside a live game preview. Follow each agent’s task, token usage and code changes in the cards below the game.
 
 ![Main replay showing six agents building Harbor City](docs/sidecar.png)
 
@@ -26,15 +26,14 @@ See [SETUP.md](SETUP.md) for the browser version on other systems, project setup
 
 - Watch the [Star Run build](docs/refinement/video-preview/star-run.mp4) to see three agents place live edits and ship preview clips. This branch's new features run from the source checkout. The bundled Windows installer is from the previous release.
 - In an agent preview, click the game to play and use **Watch demo** to return to automatic playback. Hover a version to watch its clip, click it for a larger view, or select **Play build** to watch the whole sequence.
-- Open **Replay** or download [Sidecar.html](Sidecar.html?raw=1) and open it locally. This sample is simulated and uses no account or model tokens.
+- Download [Sidecar.html](Sidecar.html?raw=1) and open it locally. This sample is simulated and uses no account or model tokens.
 - Click **Connect** for a local game URL or choose a game window in the system picker. Window sharing is video only. The preview stays separate from prompts.
 - Drag the game badge to float the preview over the workspace. Resize from the bottom right or double-click the badge to dock. Use the diagonal arrow for a separate window with **Always on top** on Windows.
 - Drag the dividers to resize chat, game and agents. Double-click a divider to reset it. Press **F11** for full screen.
 - Select an agent card for details. During a live build, hover it to highlight that agent’s work and versions.
 - Use the microphone or **Ctrl+Shift+M** to dictate up to a minute of editable text. On Windows, recognition runs on your PC.
 - The shield under the prompt offers **Read only**, **Default permissions**, **Approve for me** and **Full access**. Full access permits changes outside the project without prompting and requires explicit confirmation.
-- Watch each agent's latest code changes in its terminal. Stream them with **Show code diffs in terminals** only when sharing the code is appropriate.
-- To stream, capture the Larp Code window in OBS. Use **Agents only** to hide the chat and composer. Review agent labels and filenames before streaming.
+- To stream, capture the Larp Code window in OBS. Review the chat, agent labels, files and code excerpts before sharing.
 - Use the video button next to the paperclip to record a screen, use the camera or attach a clip. Review the sampled frames and optional audio before sending or queuing a prompt.
 
 ## Build and test

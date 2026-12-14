@@ -6,7 +6,7 @@ The work is on `visual-preview`. The source checkout includes the changes. The W
 
 1. Watch the [17-second Star Run recording](docs/refinement/video-preview/star-run.mp4). Scout ships the skiff, Nova lights the moons and Atlas adds collectible stars. The [placement screenshot](docs/refinement/video-preview/placing.png) shows the focus targets, code bubble and empty slots in the crew grid.
 2. To replay the check locally, use Node 22 or newer, install the existing development dependencies with `npm ci` and have Chrome or Edge available. Run `node scripts/sidecar-check.mjs` from the checkout. The check uses a synthetic Studio transport and a temporary game folder. It runs in real time, including a 20-second idle interval. Add `--record` to refresh the MP4, PNGs and [event log](docs/refinement/video-preview/events.json) with FFmpeg.
-3. To explore the workspace, launch the source version with `Start Larp Code.cmd` on Windows or follow the [Mac build steps](SETUP.md#build-the-native-mac-app). The built-in **Replay** and standalone `Sidecar.html` still show Harbor City. A live visual task uses the new preview tools.
+3. To explore the workspace, launch the source version with `Start Larp Code.cmd` on Windows or follow the [Mac build steps](SETUP.md#build-the-native-mac-app). The standalone `Sidecar.html` shows Harbor City. A live visual task uses the new preview tools.
 
 ## What changed
 
@@ -15,7 +15,7 @@ The work is on `visual-preview`. The source checkout includes the changes. The W
 - `preview_ship` captures a PNG, a roughly four-second WebM and browser errors in one headless Chromium session. `preview_screenshot` is a check between versions. Hover a chip to play a clip, click to enlarge it or use **Play build** for the montage. Change outlines compare the two screenshots. A short activity line appears after ten quiet seconds.
 - The injected client swaps CSS, reloads other file changes and reports failures. A click takes over the running demo. **Watch demo** resumes it. Prefer a `window.larpDemo()` function that returns a cleanup function. A query-driven game can set `window.larpDemo=true` and read `?demo=1` to suppress fallback input.
 - The project picker offers **New project…** first. When a project has an index page, a prompt containing “new” or “from scratch” offers **Create** and **Keep** without blocking submission. Creating a project carries the draft and attachments over and refuses duplicate names.
-- Deleting a stopped thread releases its preview listeners after the last owner leaves. Closing the last workspace has a four-second grace period for refreshes. Studio shutdown and MCP EOF also release listeners. Chat history retains media references and drops the active connection on restart. The OBS feed omits preview events and relative paths.
+- Deleting a stopped thread releases its preview listeners after the last owner leaves. Closing the last workspace has a four-second grace period for refreshes. Studio shutdown and MCP EOF also release listeners. Chat history retains media references and drops the active connection on restart.
 - The Mac launcher no longer serves an old Playground automatically. Native permissions and pop-outs are restricted to the Studio window. The UI hides window sharing where unsupported and offers macOS Dictation when WebKit speech recognition is unavailable.
 
 ## Verification

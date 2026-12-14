@@ -16,7 +16,7 @@ function executable(){
     ?? resolve(process.execPath,'..','codex.exe')
 }
 
-// Larp Code shows Codex's own subagents in Stack. When the app is launched from
+// Larp Code shows Codex's own subagents in Main. When the app is launched from
 // an Orca terminal, Codex would otherwise inherit Orca's session variables and
 // skills and fan work out to Orca workers that Larp Code cannot see.
 const ORCA_SKILL=/^(orca|orchestration$)/
