@@ -471,7 +471,7 @@ body.lc-on .lc-header{font-size:14px}
  --bg:#111316;--surface:#101215;--fg:#f4f6fa;--dim:#aab2be;--quiet:#8995a4;--panel:#1a1e23;--raised:#1e242b;
  --hover:#1f2328;--active:#25292f;--bubble:#22262c;--code:#0c0f13;--line:#25282b;--edge:#3a3e43;--green:#a6e950;--cta:var(--acid)
 }
-[data-design=carbon] body.lc-on #controls #send:enabled,[data-design=carbon] body.lc-on .popup.primary{color:#11190c}
+[data-design=carbon] body.lc-on #controls #send:enabled,[data-design=carbon] body.lc-on .popup.primary,[data-design=carbon] body.lc-on #decision .primary{color:#11190c}
 body.lc-on #room>.top{border-bottom:1px solid var(--line)}
 body.lc-on .user{max-width:92%;border-bottom-right-radius:3px}
 body.lc-on #room [data-role=assistant]::before{content:">_  Codex";color:var(--fg);font:650 .93em var(--mono);letter-spacing:-.035em;margin-bottom:8px;white-space:pre}

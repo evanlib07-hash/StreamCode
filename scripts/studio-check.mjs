@@ -83,7 +83,11 @@ try{
  await show('.lc-review')
  assert(!await p.locator('#room').isVisible())
  await p.locator('.lc-review').click()
- await p.getByText('Allow once').click()
+ const allowOnce=p.getByText('Allow once')
+ if(await p.locator('html[data-design=carbon] body.lc-on').count()){
+  assert.equal(await allowOnce.evaluate(el=>getComputedStyle(el).color),'rgb(17, 25, 12)')
+ }
+ await allowOnce.click()
  await p.locator('#decision').waitFor({state:'hidden'})
  assert.deepEqual(approval,{decision:'accept'})
  assert(!await p.locator('.lc-review').isVisible())
