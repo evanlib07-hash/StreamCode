@@ -5,7 +5,9 @@
 #lc-lab [hidden],.lc-on [hidden]{display:none!important}
 :where(#lc-lab,.lc-on .lc-header,.lc-on .lc-stage) *{min-width:0;box-sizing:border-box}
 #lc-lab{height:100dvh;display:grid;grid-template-rows:var(--lc-head) minmax(0,1fr) 54px;overflow:hidden;margin:0}
-#lc-lab main{display:grid;grid-template-columns:clamp(284px,26.5vw,444px) minmax(0,1fr);min-height:0}
+#lc-lab main{display:grid;position:relative;--split-col:clamp(300px,var(--chat-split,clamp(300px,26.5vw,444px)),100% - 342px);grid-template-columns:var(--split-col) minmax(0,1fr);min-height:0}
+#lc-lab #splitter{display:grid}
+#lc-lab.lc-expanded #splitter{display:none}
 #lc-lab.lc-expanded main{grid-template-columns:minmax(0,1fr)}
 :where(#lc-lab,.lc-header,.lc-stage) :is(button,select){background:transparent;cursor:pointer;color:inherit;border:0;font:inherit;margin:0;padding:0}
 :is(#lc-lab,.lc-header,.lc-stage) button:focus-visible{outline:2px solid var(--acid);outline-offset:-2px}
@@ -119,7 +121,7 @@
 @media(max-width:930px){.lc-logo em{display:none}.lc-right .lc-compare{font-size:12px;padding:0 4px}}
 @media(max-width:845px){
  #lc-lab main{grid-template-columns:minmax(0,1fr)}
- #lc-lab .lc-chat,#lc-lab .lc-header nav{display:none}
+ #lc-lab .lc-chat,#lc-lab #splitter,#lc-lab .lc-header nav{display:none}
  .lc-header .lc-compare svg,.lc-right button.lc-use svg{display:none}
  .lc-header nav button{font-size:12px;padding-inline:8px}
 }
@@ -147,3 +149,7 @@
  .lc-metrics{padding-block:8px}.lc-metrics strong{font-size:24px}.lc-stagebar,.lc-feed{height:36px}
 }
 @media(prefers-reduced-motion:reduce){.lc-stage *,.lc-chat *{animation:none!important;transition:none!important}}
+#splitter{position:absolute;top:0;bottom:0;width:12px;left:calc(var(--split-col) - 6px);place-items:center;touch-action:none;cursor:col-resize;z-index:5;outline:none}
+#splitter::before{content:"";width:3px;height:38px;border-radius:3px;background:#47505c;box-shadow:0 0 0 2px #111419;transition:background .15s,height .15s}
+#splitter:is(:hover,:focus-visible)::before,.resizing #splitter::before{height:72px;background:var(--acid)}
+.resizing{user-select:none;cursor:col-resize}

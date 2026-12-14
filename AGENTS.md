@@ -4,7 +4,7 @@ If asked to install and open Larp Code, use the steps for the current platform. 
 
 ## Windows x64
 
-1. Check whether Larp Code is already open. If an earlier build is running, preserve active sessions and unsent drafts. If version 2.1.0 is already installed and working, open it from the Start menu.
+1. Check whether Larp Code is already open. If an earlier build is running, preserve active sessions and unsent drafts. If version 2.2.0 is already installed and working, open it from the Start menu.
 2. From the repository root in PowerShell, run `& '.\Install.ps1'`. The script checks the SHA-256 of the included unsigned installer before installing it for this account and requesting launch. No build, npm install or administrator session is needed. If scripts are restricted, follow the equivalent instructions in [the packaging guide](packaging/README.md) from the install folder after verifying the checksum. Respect the machine's security settings.
 3. Verify that the **Larp Code** desktop window has loaded **Stack** and the prompt box. Downloading Node and Codex on first launch can take a moment. If needed, run `Start Larp Code.cmd --check` from the installed directory to check connectivity. Use the app's account menu for sign-in. Only the user should enter credentials.
 4. Leave the live workspace open. Offer **Replay** as a way to preview the terminal grid without generating a real task. Avoid sending prompts, changing the user's projects or starting a stream as part of installation.

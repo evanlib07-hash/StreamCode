@@ -22,7 +22,7 @@ const safeGet=key=>{try{return localStorage.getItem(key)}catch{}}
 
 export function cast({header,stage,wrapper,preview=false,display=false,exit}){
  const params=new URLSearchParams(location.search)
- let picked=null,stats,events=[],state,view,last,session
+ let picked=null,stats,events=[],state,view,last,session,snippets={}
  const $=selector=>stage.querySelector(selector)
  const top=selector=>header.querySelector(selector)
  const focus=()=>wrapper.classList.contains('lc-expanded')
@@ -100,7 +100,7 @@ export function cast({header,stage,wrapper,preview=false,display=false,exit}){
    }
   }else{
    if(view.querySelector('.lc-wait'))view.replaceChildren()
-   stack(view,stats,picked,events)
+   stack(view,stats,picked,events,snippets)
   }
   detail.hidden=!agent
   if(agent){
@@ -122,11 +122,11 @@ export function cast({header,stage,wrapper,preview=false,display=false,exit}){
   $('.lc-task').textContent=task
   feed.querySelector('small').textContent=fmt(stats.input)+' in  /  '+fmt(stats.output)+' out'
  }
- function update(source,now,status='running',sessionId='preview'){
+ function update(source,now,status='running',sessionId='preview',code={}){
   if(session!==sessionId){session=sessionId;picked=null;last=null;stats=null;resetView()}
-  const key=[source.length,source.at(-1)?.t,Math.floor(now),status].join('-')
+  const key=[source.length,source.at(-1)?.t,Math.floor(now),status,JSON.stringify(code)].join('-')
   if(last===key)return stats
-  last=key;events=source;state=status
+  last=key;events=source;state=status;snippets=code
   const live=state==='running'||state==='stopping'
   stats=streamStats(source,now,live)
   $('.lc-total strong').textContent=fmt(stats.total)

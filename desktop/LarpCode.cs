@@ -16,8 +16,8 @@ using Microsoft.Web.WebView2.WinForms;
 
 [assembly: AssemblyTitle("Larp Code")]
 [assembly: AssemblyProduct("Larp Code")]
-[assembly: AssemblyVersion("2.1.0.0")]
-[assembly: AssemblyFileVersion("2.1.0.0")]
+[assembly: AssemblyVersion("2.2.0.0")]
+[assembly: AssemblyFileVersion("2.2.0.0")]
 
 internal static class Launcher
 {
@@ -108,10 +108,65 @@ internal static class Launcher
     }
 }
 
+// Use logical dimensions and fractions of the remaining working area. A window
+// parked at the right edge stays there after a DPI, taskbar or resolution change.
+internal sealed class WindowLayout
+{
+    public string Display { get; set; }
+    public double Width { get; set; }
+    public double Height { get; set; }
+    public double Left { get; set; }
+    public double Top { get; set; }
+    public bool Maximized { get; set; }
+
+    public static WindowLayout Read(string path)
+    {
+        try {
+            if (path != null && File.Exists(path) && new FileInfo(path).Length <= 4096) {
+                var saved = new JavaScriptSerializer().Deserialize<WindowLayout>(File.ReadAllText(path));
+                if (saved != null && saved.Width > 0 && saved.Width <= 65536 &&
+                    saved.Height > 0 && saved.Height <= 65536 &&
+                    saved.Left >= 0 && saved.Left <= 1 && saved.Top >= 0 && saved.Top <= 1)
+                    return saved;
+            }
+        } catch (Exception) { /* A missing or damaged preference must never prevent launch. */ }
+        return new WindowLayout { Left = .5, Top = .5 };
+    }
+
+    public void Save(string path)
+    {
+        try {
+            Directory.CreateDirectory(Launcher.Data);
+            File.WriteAllText(path, new JavaScriptSerializer().Serialize(this));
+        } catch (Exception) { /* The profile may be read-only. */ }
+    }
+
+    public Screen FindScreen()
+    {
+        foreach (var screen in Screen.AllScreens)
+            if (screen.DeviceName == Display) return screen;
+        return Screen.FromPoint(Cursor.Position);
+    }
+
+    public Rectangle Fit(Rectangle area, double scale, Size minimum)
+    {
+        int width = Math.Min(area.Width, Math.Max(minimum.Width,
+            (int)Math.Round(Width == 0 ? area.Width * .90 : Width * scale)));
+        int height = Math.Min(area.Height, Math.Max(minimum.Height,
+            (int)Math.Round(Height == 0 ? area.Height * .90 : Height * scale)));
+        return new Rectangle(area.X + (int)Math.Round(Left * (area.Width - width)),
+            area.Y + (int)Math.Round(Top * (area.Height - height)), width, height);
+    }
+}
+
 internal sealed class Workspace : Form
 {
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr h, int attribute, ref int value, int size);
+    [DllImport("user32.dll")]
+    private static extern uint GetDpiForWindow(IntPtr h);
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativeRect { public int Left, Top, Right, Bottom; }
 
     private readonly Label status = new Label();
     private readonly Button retry = new Button();
@@ -120,9 +175,10 @@ internal sealed class Workspace : Form
     private readonly Uri requested;
     private Uri target;
     private WebView2 view;
-    private Rectangle restoreBounds;
-    private FormWindowState restoreState;
-    private bool fullScreen;
+    private readonly string layoutPath;
+    private WindowLayout beforeFullScreen;
+    private bool fullScreen { get { return beforeFullScreen != null; } }
+    private bool maximized;
     private readonly System.Windows.Forms.Timer watchdog = new System.Windows.Forms.Timer();
     public int ExitCode { get; private set; }
 
@@ -136,13 +192,23 @@ internal sealed class Workspace : Form
         BackColor = Color.FromArgb(9, 10, 14);
         ForeColor = Color.WhiteSmoke;
         Font = new Font("Segoe UI", 10);
-        StartPosition = FormStartPosition.CenterScreen;
-        var area = Screen.FromPoint(Cursor.Position).WorkingArea;
-        MinimumSize = new Size(Math.Min(840, area.Width), Math.Min(560, area.Height));
-        // Keep restore bounds relative to the monitor. A physical-pixel cap made the
-        // web content too narrow on high-DPI screens even when space was available.
-        Size = new Size((int)(area.Width * .92), (int)(area.Height * .92));
-        if (!verify) WindowState = FormWindowState.Maximized;
+        if (!verify) layoutPath = Path.Combine(Launcher.Data,
+            requested == null || requested.AbsolutePath == "/" ? "window.json" :
+            requested.AbsolutePath == "/display" ? "preview-window.json" : "replay-window.json");
+        var initial = WindowLayout.Read(layoutPath);
+        StartPosition = FormStartPosition.Manual;
+        // Create the handle on the right display before querying its actual DPI.
+        Bounds = initial.Fit(initial.FindScreen().WorkingArea, 1, Size.Empty);
+        Load += delegate { RestoreLayout(initial); FitStatus(); };
+        Resize += delegate {
+            if (!fullScreen && WindowState != FormWindowState.Minimized) {
+                maximized = WindowState == FormWindowState.Maximized;
+                FitStatus();
+            }
+        };
+        FormClosing += delegate(object sender, FormClosingEventArgs e) {
+            if (!verify && !e.Cancel) (beforeFullScreen ?? CaptureLayout()).Save(layoutPath);
+        };
         if (verify) {
             Opacity = 0;
             ShowInTaskbar = false;
@@ -163,7 +229,6 @@ internal sealed class Workspace : Form
         status.Anchor = AnchorStyles.None;
         status.TextAlign = ContentAlignment.MiddleCenter;
         status.ForeColor = Color.FromArgb(177, 186, 203);
-        status.MaximumSize = new Size(560, 0);
         retry.Text = "Try again";
         retry.ForeColor = Color.Black;
         retry.BackColor = Color.White;
@@ -178,8 +243,9 @@ internal sealed class Workspace : Form
         splash.Controls.Add(retry, 0, 3);
         Controls.Add(splash);
         Shown += delegate {
-            // Some shortcuts provide an initial window state after construction.
-            if (!verify) WindowState = FormWindowState.Maximized;
+            // Shell shortcuts can override the initial show state.
+            if (initial.Maximized && WindowState == FormWindowState.Normal)
+                WindowState = FormWindowState.Maximized;
             LoadWorkspace();
         };
         FormClosed += delegate { watchdog.Dispose(); };
@@ -194,27 +260,86 @@ internal sealed class Workspace : Form
 
     public void BringBack()
     {
-        if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+        if (WindowState == FormWindowState.Minimized)
+            WindowState = maximized && !fullScreen ? FormWindowState.Maximized : FormWindowState.Normal;
         Show();
         Activate();
         if (view != null) view.Focus();
     }
 
+    private double WindowScale()
+    {
+        try { return Math.Max(1, GetDpiForWindow(Handle) / 96.0); }
+        catch (EntryPointNotFoundException) { using (var g = CreateGraphics()) return g.DpiX / 96.0; }
+    }
+
+    private void SetMinimum(Rectangle area, double scale)
+    {
+        MinimumSize = new Size(Math.Min(area.Width, (int)Math.Round(420 * scale)),
+            Math.Min(area.Height, (int)Math.Round(360 * scale)));
+    }
+
+    private void FitStatus()
+    {
+        status.MaximumSize = new Size(Math.Max(1, Math.Min(560, ClientSize.Width - 48)), 0);
+    }
+
+    private WindowLayout CaptureLayout()
+    {
+        var display = Screen.FromHandle(Handle);
+        var area = display.WorkingArea;
+        var normal = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
+        double scale = WindowScale();
+        return new WindowLayout {
+            Display = display.DeviceName, Maximized = WindowState == FormWindowState.Maximized ||
+                (WindowState == FormWindowState.Minimized && maximized),
+            Width = normal.Width / scale, Height = normal.Height / scale,
+            Left = normal.Width >= area.Width ? .5 :
+                Math.Max(0, Math.Min(1, (normal.X - area.X) / (double)(area.Width - normal.Width))),
+            Top = normal.Height >= area.Height ? .5 :
+                Math.Max(0, Math.Min(1, (normal.Y - area.Y) / (double)(area.Height - normal.Height)))
+        };
+    }
+
+    private void RestoreLayout(WindowLayout layout)
+    {
+        WindowState = FormWindowState.Normal;
+        var display = layout.FindScreen();
+        var area = display.WorkingArea;
+        if (Screen.FromHandle(Handle).DeviceName != display.DeviceName)
+            Bounds = layout.Fit(area, 1, Size.Empty);
+        double scale = WindowScale();
+        SetMinimum(area, scale);
+        Bounds = layout.Fit(area, scale, MinimumSize);
+        if (layout.Maximized) WindowState = FormWindowState.Maximized;
+    }
+
+    protected override void WndProc(ref Message message)
+    {
+        const int WM_DPICHANGED = 0x02E0;
+        base.WndProc(ref message);
+        if (message.Msg != WM_DPICHANGED || message.LParam == IntPtr.Zero || IsDisposed) return;
+        var r = (NativeRect)message.GetLParam(typeof(NativeRect));
+        var suggested = Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom);
+        var screen = Screen.FromRectangle(suggested);
+        SetMinimum(screen.WorkingArea, (message.WParam.ToInt64() & 0xffff) / 96.0);
+        if (WindowState == FormWindowState.Normal) Bounds = fullScreen ? screen.Bounds : suggested;
+    }
+
     private void SetFullScreen(bool enabled)
     {
         if (enabled == fullScreen) return;
-        fullScreen = enabled;
         if (enabled) {
-            restoreState = WindowState;
-            restoreBounds = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
+            beforeFullScreen = CaptureLayout();
             var screen = Screen.FromControl(this).Bounds;
             WindowState = FormWindowState.Normal;
             FormBorderStyle = FormBorderStyle.None;
             Bounds = screen;
         } else {
+            var restore = beforeFullScreen;
+            beforeFullScreen = null;
             FormBorderStyle = FormBorderStyle.Sizable;
-            Bounds = restoreBounds;
-            WindowState = restoreState;
+            RestoreLayout(restore);
         }
     }
 

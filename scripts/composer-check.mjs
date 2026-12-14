@@ -1,0 +1,231 @@
+// Real composer and local HTTP process, deterministic fake model and microphone.
+// A browser-generated tone is never played. No Codex process or Windows speech
+// recognizer is started. All dictation API requests terminate at the test route.
+import assert from 'node:assert/strict'
+import {mkdirSync,mkdtempSync} from 'node:fs'
+import {join,resolve} from 'node:path'
+import {serveStudio} from '../studio.mjs'
+import {browser} from './browser.mjs'
+import {isClipAudio} from '../adapters/dictation.mjs'
+
+mkdirSync('.tmp',{recursive:true})
+const root=mkdtempSync(resolve('.tmp/composer-check-'))
+const turns=[],threads=[],sent=[],audio=[],errors=[]
+let notify
+function transport({onNotification}){
+ notify=onNotification
+ return {async start(){},close(){},async call(method,p){
+  switch(method){
+   case 'account/read':return {account:{type:'chatgpt',planType:'plus'}}
+   case 'account/rateLimits/read':return {}
+   case 'model/list':return {data:[{model:'test',displayName:'Test model',isDefault:true,defaultReasoningEffort:'low',supportedReasoningEfforts:[{reasoningEffort:'low'}]}]}
+   case 'thread/start':{
+    const type={'read-only':'readOnly','workspace-write':'workspaceWrite','danger-full-access':'dangerFullAccess'}[p.sandbox]
+    threads.push(p)
+    return {thread:{id:'t'+threads.length},modelProvider:'openai',sandbox:{type},
+     approvalPolicy:p.approvalPolicy,approvalsReviewer:p.approvalsReviewer}
+   }
+   case 'turn/start':{
+    const turn={id:String(turns.push(p))}
+    notify('turn/started',{threadId:p.threadId,turn})
+    return {turn}
+   }
+   default:errors.push(method);throw Error('Unexpected mock method '+method)
+  }
+ }}
+}
+const server=await serveStudio({home:join(root,'data'),projectsDir:join(root,'projects'),transport})
+let b
+try{
+ await server.ready
+ b=await browser()
+ const p=await b.newPage({viewport:{width:1440,height:900}})
+ p.setDefaultTimeout(5500)
+ p.on('pageerror',error=>errors.push(error.message))
+ p.on('response',r=>{if(!r.ok())errors.push(r.status()+' '+r.url())})
+ p.on('request',r=>{
+  if(!/\/api\/(?:send|queue)$/.test(r.url()))return
+  const body=r.postDataJSON()
+  sent.push([body.mode,body.confirmFullAccess])
+ })
+ await p.route('**/api/dictate',route=>{
+  const {data}=route.request().postDataJSON()
+  audio.push(data)
+  return route.fulfill({json:{text:'example'}})
+ })
+ await p.addInitScript(()=>{
+  // Force the offline Windows branch on every CI platform. Replacing the
+  // mediaDevices object precludes calls to the device or permission picker.
+  Object.defineProperty(navigator,'platform',{value:'Win32'})
+  window.testAudio={deny:false,tracks:[],frames:0}
+  async function getUserMedia(constraints){
+   if(!constraints.audio||constraints.video)throw Error('Only synthetic audio is available.')
+   if(window.testAudio.deny)throw new DOMException('Test permission refused','NotAllowedError')
+   const track=new MediaStreamTrackGenerator({kind:'audio'})
+   window.testAudio.tracks.push(track)
+   const writer=track.writable.getWriter()
+   let tick=0
+   window.testAudio.frames=0
+   const timer=setInterval(async()=>{
+    if(track.readyState==='ended'){clearInterval(timer);return}
+    const frames=960,sampleRate=48000
+    const data=Float32Array.from({length:frames},(_,i)=>.3*Math.sin(2*Math.PI*450*i/sampleRate))
+    const chunk=new AudioData({format:'f32-planar',sampleRate,numberOfChannels:1,numberOfFrames:frames,timestamp:tick++*20000,data})
+    try{await writer.write(chunk);window.testAudio.frames++}catch{clearInterval(timer)}finally{chunk.close()}
+   },20)
+   return new MediaStream([track])
+  }
+  Object.defineProperty(navigator,'mediaDevices',{value:{getUserMedia}})
+ })
+
+ const el=selector=>p.locator(selector)
+ const visible=selector=>el(selector).waitFor({state:'visible'})
+ const hidden=selector=>el(selector).waitFor({state:'hidden'})
+ const prompt=el('#prompt')
+ const mode=el('#mode')
+ const key=id=>'#sheetBody .access-option[data-mode="'+id+'"]'
+ const isMode=id=>visible('#mode[data-mode="'+id+'"]')
+ async function choose(id,confirm=false){
+  await mode.click()
+  assert.equal(await el('#sheetBody .access-option').count(),4)
+  await el(key(id)).click()
+  if(id==='full'){
+   assert.match(await el('#sheetBody').innerText(),/outside your project/)
+   await p.getByRole('button',{name:confirm?'Allow full access':'Cancel',exact:true}).click()
+  }
+  await hidden('#sheet')
+  if(id!=='full'||confirm)await isMode(id)
+ }
+ async function submit(text,queued=false){
+  await prompt.fill(text)
+  const request=p.waitForResponse(r=>r.url().endsWith(queued?'/api/queue':'/api/send'))
+  await el('#send').click()
+  const result=await request
+  assert.equal(result.status(),200)
+  await visible(queued?'#pending':'#stop')
+ }
+ async function complete(queued=false){
+  const threadId=turns.at(-1).threadId
+  notify('turn/completed',{threadId,turn:{id:String(turns.length),status:'completed'}})
+  await hidden(queued?'#pending':'#stop')
+ }
+ const release=async()=>p.waitForFunction(()=>window.testAudio.tracks.every(t=>t.readyState==='ended'))
+ const width=async()=>(await el('#room').boundingBox()).width
+ await p.goto(server.url+'/?stream=1&view=stack')
+ await el('#account.ready').waitFor({state:'attached'})
+ await isMode('edit')
+
+ // Moving the split changes both panes while both remain visible.
+ const splitter=el('#splitter')
+ await visible('#splitter')
+ const before=await width(),other=(await el('#lc-stage').boundingBox()).width
+ const rect=await splitter.boundingBox()
+ const cx=rect.x+rect.width/2,cy=rect.y+rect.height/2
+ await p.mouse.move(cx,cy)
+ await p.mouse.down()
+ await p.mouse.move(cx+110,cy,{steps:10})
+ await p.mouse.up()
+ await p.waitForFunction(w=>document.querySelector('#room').getBoundingClientRect().width>w+30,before)
+ const after=await width()
+ assert((await el('#lc-stage').boundingBox()).width<other-30)
+ await p.reload()
+ await visible('#splitter')
+ await el('#account.ready').waitFor({state:'attached'})
+ assert(Math.abs(await width()-after)<5,'Split width should be restored in the same browser')
+ await splitter.press('Shift+ArrowLeft')
+ assert(Math.abs(await width()-(after-60))<5,'Keyboard resizing should work in the split view')
+ await splitter.press('Enter')
+ assert(Math.abs(await width()-before)<5,'Reset should restore the default panel widths')
+ await el('.lc-focus').click()
+ await hidden('#splitter')
+ await el('.lc-split').click()
+ await visible('#splitter')
+
+ // Discard and denial preserve the draft. Accepted dictation inserts text at
+ // the selection and never sends a message on the user's behalf.
+ await prompt.fill('Keep this')
+ await el('#dictate').click()
+ await visible('#voice')
+ assert(await el('#send').isDisabled())
+ await el('#discardVoice').click()
+ await hidden('#voice')
+ await release()
+ assert.equal(await prompt.inputValue(),'Keep this')
+ assert.equal(audio.length,0)
+ await p.evaluate(()=>window.testAudio.deny=true)
+ await el('#dictate').click()
+ await visible('#voiceError')
+ assert.match(await el('#voiceError').innerText(),/microphone/i)
+ assert.equal(await prompt.inputValue(),'Keep this')
+ await p.evaluate(()=>window.testAudio.deny=false)
+ await prompt.fill('Insert old here')
+ await prompt.evaluate(box=>box.setSelectionRange(7,10))
+ await p.keyboard.press('Control+Shift+m')
+ await visible('#voice')
+ await p.waitForFunction(()=>window.testAudio.frames>=24)
+ await el('#useVoice').click()
+ await hidden('#voice')
+ await release()
+ assert.equal(await prompt.inputValue(),'Insert example here',await el('#voiceError').textContent())
+ assert.equal(audio.length,1)
+ assert.match(audio[0],/^data:audio\/wav;base64,/)
+ const wav=Buffer.from(audio[0].split(',')[1],'base64')
+ assert(isClipAudio(wav)&&wav.subarray(44).some(v=>v!==0))
+ assert.equal(sent.length,0)
+ await el('#dictate').click()
+ await visible('#voice')
+ await p.keyboard.press('Escape')
+ await hidden('#voice')
+ await release()
+ assert.equal(audio.length,1)
+ assert.equal(await prompt.inputValue(),'Insert example here')
+
+ // Exercise cancellation, queued turns, re-selection while one is queued,
+ // in-memory confirmation for a chat, and reset on switching or reloading.
+ await choose('read')
+ await choose('full',false)
+ await isMode('read')
+ await submit('Read test')
+ const first=new URL(p.url()).hash
+ assert(first)
+ assert.equal(threads[0].sandbox,'read-only')
+ await choose('edit')
+ await submit('Edit test',true)
+ await choose('auto')
+ assert.match(await el('#pending').innerText(),/Default permissions.*Edit test/)
+ await complete(true)
+ assert.equal(turns[1].sandboxPolicy.type,'workspaceWrite')
+ assert.equal(turns[1].approvalsReviewer,'user')
+ await isMode('auto')
+ await submit('Automatic review test',true)
+ await complete(true)
+ assert.equal(turns[2].approvalsReviewer,'auto_review')
+ await complete()
+ await choose('full',true)
+ await submit('Full access test')
+ await submit('Full follow-up',true)
+ assert.match(await el('#pending').innerText(),/Full access.*Full follow-up/)
+ await complete(true)
+ await complete()
+ assert.deepEqual(turns.map(p=>p.sandboxPolicy.type),['readOnly','workspaceWrite','workspaceWrite','dangerFullAccess','dangerFullAccess'])
+ assert.deepEqual(turns.map(p=>p.approvalPolicy),['on-request','on-request','on-request','never','never'])
+ assert.deepEqual(sent,[['read',undefined],['edit',undefined],['auto',undefined],['full',true],['full',true]])
+ await p.keyboard.press('Control+Shift+n')
+ await isMode('edit')
+ assert(!new URL(p.url()).hash)
+ await submit('Second thread')
+ await complete()
+ assert.equal(threads[1].sandbox,'workspace-write')
+ assert.equal(threads[1].approvalsReviewer,'user')
+ assert.equal(sent.at(-1)[1],undefined)
+ // Changing only the fragment would leave the previous chat in memory.
+ await p.goto(server.url+'/?stream=1&view=stack'+first)
+ await el('#account.ready').waitFor({state:'attached'})
+ await el('article').filter({hasText:'Full follow-up'}).first().waitFor({state:'attached'})
+ await isMode('edit')
+ assert.deepEqual(errors,[])
+ console.log('Composer passed. Checked splitter, voice input, discard, denied media, manual and automatic permissions, opt-in, queue scope and reset.')
+}catch(error){
+ if(errors.length)console.error('Local fixture errors',errors)
+ throw error
+}finally{await b?.close();server.close()}

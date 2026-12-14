@@ -10,9 +10,30 @@ Larp Code opens in **Split view** with chat on the left and Stack on the right. 
 
 Choose **Agents only** to fill the window with Stack. Use **Chat** for a wider conversation and **Stack** to return. **Ctrl+K** searches threads, **Ctrl+Shift+N** starts one and **F11** toggles full screen in the desktop app.
 
+Drag the handle between chat and Stack. Double-click it to reset the split. With the handle focused, use the left and right arrows for small adjustments, **Shift** plus an arrow for larger ones, or **Enter** to reset. The native app remembers the size and position of each window. Narrow windows let you switch between chat and agents.
+
+## Dictate a prompt
+
+Select the microphone or press **Ctrl+Shift+M**. Speak for up to a minute, then click the checkmark or press the shortcut again to turn speech into editable text. **Escape** discards the recording. Dictation inserts at the cursor or replaces a selection. Check the text and press **Enter** to send or queue it.
+
+Windows uses the installed speech recognizer on your PC. The local service processes the recording in memory. Only the text you choose to send reaches Codex. If recognition is unavailable, check microphone access and your installed speech language. Windows voice typing is another option with **Windows+H** in the prompt field. Other platforms ask before using browser speech recognition, which may use an online service.
+
+## Choose permissions
+
+Open the shield below the prompt. Each change applies to the next prompt. A queued follow-up keeps the choice made when it was queued.
+
+| Setting | What Codex can do |
+| --- | --- |
+| Read only | Inspect files in a read-only sandbox. |
+| Default permissions | Edit project files and ask you for additional permissions. |
+| Approve for me | Use Codex automatic review to approve or deny supported requests. Other questions can still require a reply. |
+| Full access | Run commands, edit or delete files outside the project and use the network without asking. |
+
+**Full access** requires confirmation for this chat. The selection resets when you switch chats or reload. Changing the selector cannot revoke access for work already sent. Stop the task if you need to interrupt it. A provider or machine policy can still restrict these modes.
+
 ## Stream in OBS
 
-With a thread open, select **OBS** and copy the URL into a 1920 × 1080 Browser Source on the same computer. **Show agents and stats only** leaves the conversation out of the display response. This option starts checked when you open OBS from **Agents only**. Check the preview before going live. Agent names, task descriptions and filenames can still contain private information. The link is scoped to this thread. Copy a new one to broadcast a different thread.
+With a thread open, select **OBS** and copy the URL into a 1920 × 1080 Browser Source on the same computer. **Show agents and stats only** leaves the conversation out of the display response. This option starts checked when you open OBS from **Agents only**. Stack shows brief red and green excerpts from reported file edits. **Draft** marks a proposed edit. **Diff** marks a reported change. The OBS feed omits code excerpts until you check **Show code diffs in terminals** and use that new URL. Excerpts can reveal private code even with chat hidden. Check the preview before going live. Agent names, task descriptions and filenames can still contain private information. The link is scoped to this thread. Copy a new one to broadcast a different thread.
 
 ## Try the replay
 
@@ -67,6 +88,7 @@ Append any of these options to either command.
 
 ## Troubleshooting
 
+- If Windows blocks unsigned apps, keep the security settings in place. From the source folder, use **Start Larp Code.cmd** for the Edge or Chrome workspace.
 - If the app cannot open a window, paste the printed address into your browser on the same computer.
 - If another agent started the server from a sandbox, use the desktop launcher outside that sandbox so it can discover your running workspace and existing sign-in.
 - For a custom CLI installation, set `CODEX_BIN` to the full path of the native Codex executable. On Windows, point it at `codex.exe`.

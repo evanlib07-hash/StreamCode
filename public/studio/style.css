@@ -304,7 +304,7 @@ button.popup:enabled:hover,#decision button:hover{border-color:var(--dim)}
 [data-design=orchid] #controls,.permission{gap:7px}
 [data-design=orchid] #controls .model{border-radius:20px;background:var(--raised);padding-inline:10px}
 /* Video stays a single action in the regular composer. */
-#controls #videoPrompt{margin-left:-5px}
+#controls #videoPrompt{margin-left:0}
 #controls .model{flex-shrink:1;min-width:48px}
 #controls .model select{min-width:0}
 #controls .effort{flex-shrink:1;min-width:46px}
@@ -346,6 +346,52 @@ button.popup:enabled:hover,#decision button:hover{border-color:var(--dim)}
 
 /* The broadcast surface shares the chat pane with the operator. */
 #lc-bar{flex:none}
+#splitter{display:none}
+body.lc-on #studio.solo:not(.display){--split-col:clamp(300px,var(--chat-split,clamp(340px,30vw,510px)),100% - 342px)}
+@media(min-width:735px){
+ body.lc-on:not(.lc-expanded) #studio.solo:not(.display){grid-template-columns:var(--split-col) minmax(0,1fr)}
+ body.lc-on:not(.lc-expanded) #studio.solo:not(.display) #splitter{display:grid}
+}
+#access{display:flex;align-items:center;gap:6px;margin:7px 0 -3px}
+#mode{padding:4px 6px;gap:6px;font-weight:500;color:var(--dim);font-size:12px;white-space:nowrap}
+#mode svg{width:15px;height:15px;flex:none}
+#mode svg:last-child{width:12px}
+#mode[data-mode=full],#accessNote.full{color:var(--red)}
+#mode[data-mode=auto]{color:var(--green)}
+#accessNote{font-size:11px;color:var(--quiet);margin-left:auto;text-align:right}
+#sheetBody .access-option{width:100%;padding:12px 10px;gap:11px;text-align:left;align-items:flex-start;color:var(--fg);font-size:14px;font-weight:570}
+#sheetBody .access-option span{flex:1}
+.access-option small{display:block;color:var(--dim);font-weight:410;font-size:12.5px;line-height:1.5;margin-top:3px}
+#sheetBody .access-option[aria-pressed=true]{background:var(--active)}
+.access-option svg{margin-top:2px;flex:none}
+.access-option[aria-pressed=false] svg:last-child{visibility:hidden}
+.access-option[data-mode=full] svg:first-child{color:var(--red)}
+#sheetBody button.danger{color:#fff;background:#bb343f;border-color:#da4850}
+#sheetBody button.danger:hover{background:#a02d36}
+#voice{display:flex;align-items:center;gap:8px;margin-top:10px;height:32px;color:var(--fg);font-size:12px}
+#voice button{width:30px;height:30px;flex:none;border-radius:50%;background:var(--hover)}
+#voice #useVoice{background:var(--fg);color:var(--bg)}
+#voiceStatus{white-space:nowrap;font-weight:550}
+#voiceTime{font:12px var(--mono);color:var(--dim)}
+#voiceWave{height:28px;flex:1;display:flex;align-items:center;justify-content:center;gap:2px;overflow:hidden}
+#voiceWave i{background:var(--green);border-radius:2px;flex:1;max-width:4px;height:10%}
+#voiceError{font-size:12px;color:var(--red);margin-top:6px}
+#compose.listening #controls{display:none}
+#compose.listening{border-color:var(--green)}
+#controls #dictate{margin-left:2px;color:var(--fg)}
+@container room (max-width:375px){
+ #controls .select{font-size:11.5px}
+ #controls #dictate{margin-left:0}
+ #controls{margin-right:-5px}
+ #controls .spacer{display:none}
+ #controls .select.model{margin-left:auto}
+ #controls .select{padding-inline:0}
+ #controls :is(.effort,.model) select{width:100%}
+ #controls .select:is(.model,.effort){max-width:none}
+ #controls button[data-icon],#controls #send,#controls #stop{width:24px;height:24px}
+}
+@media(max-height:390px){#room.empty #dock,.empty #room #dock{max-height:calc(100dvh - 96px)}}
+@media(max-height:525px){#dock{padding-block:5px}#intro{margin-bottom:8px}#room #controls{margin-top:4px}#room #dock{max-height:calc(100dvh - 116px);overflow:auto}}
 #streamMode[data-icon]{color:#baff53;background:#213014;font-size:12px;font-weight:580;width:auto;padding:0 10px;gap:5px}
 #streamMode[data-icon]:hover{background:#344a21;color:#cfff81}
 #streamMode svg{width:16px}
@@ -372,7 +418,7 @@ body.lc-on:has(#studio.display) #title{font-size:clamp(15px,1vw,24px)}
 #sheetBody .lc-obsCheck{display:flex;align-items:center;gap:9px;margin:12px 0}
 #sheetBody .lc-obsCheck input{width:16px;height:16px;margin:0}
 @media(min-width:735px) and (max-width:950px){
- body.lc-on:not(.lc-expanded) #studio.solo:not(.display){grid-template-columns:304px minmax(0,1fr);--workspace-gutter:10px}
+ body.lc-on:not(.lc-expanded) #studio.solo:not(.display){--split-col:clamp(300px,var(--chat-split,308px),100% - 342px);--workspace-gutter:10px}
  body.lc-on #connection{display:none}
  body.lc-on .lc-header .lc-focus{display:flex}
  body.lc-on #intro h1{font-size:19px}

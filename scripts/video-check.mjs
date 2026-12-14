@@ -16,7 +16,7 @@ const transport=({onNotification})=>({async start(){},close(){},async call(metho
   case 'account/read':return {account:{type:'chatgpt'}}
   case 'model/list':return {data:[{model:'test',isDefault:true,inputModalities:['image','audio','text']},{model:'silent',inputModalities:['image','text']}]}
   case 'account/rateLimits/read':return {}
-  case 'thread/start':return {thread:{id:'synthetic'},sandbox:{type:'readOnly'},modelProvider:'openai'}
+  case 'thread/start':return {thread:{id:'synthetic'},sandbox:{type:p.sandbox==='read-only'?'readOnly':'workspaceWrite'},approvalPolicy:p.approvalPolicy,approvalsReviewer:p.approvalsReviewer,modelProvider:'openai'}
   case 'turn/start':turn=p;onNotification('turn/started',{threadId:p.threadId,turn:{id:'1'}});return {turn:{id:'1'}}
   default:throw Error(method)
  }
@@ -50,7 +50,8 @@ try{
   Object.defineProperty(navigator,'mediaDevices',{value:{getUserMedia:synthetic,getDisplayMedia:synthetic}})
  })
  await p.goto(server.url);await p.locator('#account.ready').waitFor({state:'attached'})
- await p.locator('#mode').selectOption('read')
+ await p.locator('#mode').click()
+ await p.locator('.access-option[data-mode=read]').click()
  {
   await p.locator('#videoPrompt').click();await seen('.sources')
   await p.screenshot({path:'.tmp/clip-picker.png'})

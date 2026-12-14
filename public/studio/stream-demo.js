@@ -7,6 +7,22 @@ const crew=[
  ['pip','Pip','NPCs','#ff82b6','Crowd','Route pedestrians','Check crossings','Fix sidewalk paths'],
  ['zap','Zap','Physics','#4bf0d2','Suspension','Check collisions','Tune wheel grip','Test curb bounce']
 ]
+// Code in the replay is illustrative. Live excerpts come from the patch owner.
+const edits={
+ rev:[['-local grip = 0.92','+local grip = 0.68','+car:SetDrift(grip)'],['-slip = steer * 0.3','+slip = steer * speed','+rear:ApplySlip(slip)']],
+ geo:[['-light.Range = 12','+light.Range = 28','+light.Brightness = 3'],['-fog.End = 180','+fog.End = 420','+sky:SetNight(true)']],
+ nova:[['-dial.Text = speed','+dial.Text = mph .. " MPH"','+boost.Size = barWidth'],['-needle.Rotation = 0','+needle.Rotation = rpm * 2','+hud:Refresh()']],
+ echo:[['-squeal.Volume = 0','+squeal.Volume = slip','+squeal:Play()'],['-engine.Pitch = 1','+engine.Pitch = rpm / 6000','+mixer:Sync(engine)']],
+ pip:[['-npc:MoveTo(road)','+npc:MoveTo(sidewalk)','+npc:WaitForGreen()'],['-path:Cross(lane)','+path:Follow(curb)','+walkers:Resume()']],
+ zap:[['-local spring = 78','+local spring = 94','+wheel.Damping = 0.6'],['-torque = throttle','+torque = rpm * gear','+axle:Drive(torque)']]
+}
+export function sampleSnippets(events){
+ const result={}
+ for(const e of events){
+  if(e.kind==='file'&&edits[e.id])result[e.id]={name:e.path,lines:edits[e.id][Math.floor(e.t/23)%2]}
+ }
+ return result
+}
 export const length=740
 export function sampleEvents(){
  const feed=[]

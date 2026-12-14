@@ -1,5 +1,8 @@
 // Common interface primitives for the connected workspace and offline design lab.
 const paths={
+ mic:'M9 6a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5 11v1a7 7 0 0 0 14 0v-1M12 19v3',
+ auto:'M12 2 4 5v6q0 7 8 11 8-4 8-11V5ZM13 7l-4 5h6l-4 5',
+ unlock:'M6 10h12a2 2 0 0 1 2 2v8H4v-8a2 2 0 0 1 2-2ZM8 10V7a4 4 0 0 1 8 0M12 14v2',
  pulse:'M2 12h4l3-8 5 16 3-8h5',
  video:'M4 5h10q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V7q0-2 2-2Z M16 10l6-4v12l-6-4',
  screen:'M4 4h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V6q0-2 2-2Z M7 21h10m-5-3v3',

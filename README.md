@@ -26,7 +26,10 @@ See [SETUP.md](SETUP.md) for the browser version on other systems, project setup
 
 - Open **Replay** or download [Stack.html](Stack.html?raw=1) and open it locally. This sample is simulated and uses no account or model tokens.
 - Choose a project, then ask Codex to do some work. The lead agent has a single terminal until it delegates tasks. Select a terminal for details. Subagent counts reflect reported activity.
-- Switch between **Chat**, **Split view** and **Agents only**. Press **F11** for full screen.
+- Drag the divider to resize the split, or double-click it to reset. Switch between **Chat**, **Split view** and **Agents only**. Press **F11** for full screen.
+- Use the microphone or **Ctrl+Shift+M** to dictate up to a minute of editable text. On Windows, recognition runs on your PC.
+- The shield under the prompt offers **Read only**, **Default permissions**, **Approve for me** and **Full access**. Full access permits changes outside the project without prompting and requires explicit confirmation.
+- Watch each agent's latest code changes in its terminal. Stream them with **Show code diffs in terminals** only when sharing the code is appropriate.
 - Select **OBS** in a thread to copy its local Browser Source URL. Choose **Show agents and stats only** to omit prompt and reply text. Review agent labels and filenames before streaming.
 - Use the video button next to the paperclip to record a screen, use the camera or attach a clip. Review the sampled frames and optional audio before sending or queuing a prompt.
 

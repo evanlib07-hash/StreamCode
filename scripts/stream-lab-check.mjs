@@ -17,6 +17,13 @@ try{
  await p.evaluate(()=>document.fonts.ready)
  await p.locator('.lc-toggle').click()
  assert.equal(await p.locator('[data-view]').count(),0)
+ assert.equal(await p.locator('.st-pane:has(.st-source)').count(),6)
+ await p.locator('#splitter').focus()
+ const size=async()=> (await p.locator('#lc-lines').boundingBox()).width
+ const initial=await size()
+ await p.keyboard.press('ArrowRight')
+ assert((await size())>initial)
+ await p.keyboard.press('Enter')
  assert.equal(await p.locator('body').getAttribute('data-scene'),'stack')
  const key='stack'
  for(const [width,height] of [[1440,900],[1280,720],[1080,760],[586,620],[390,844]]){

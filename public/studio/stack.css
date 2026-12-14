@@ -68,6 +68,16 @@
  text-shadow:0 0 28px color-mix(in srgb,var(--st-ink) 30%,transparent);
 }
 .viz-stack .st-line:nth-child(n+4){opacity:.7}
+.viz-stack .st-line[data-kind=excerpt]{opacity:1;color:#b8cadd}
+.viz-stack .st-line[data-kind=excerpt] .st-verb{color:var(--st-ink)}
+.viz-stack .st-line:is([data-kind=added],[data-kind=removed]){
+ opacity:1;padding-inline:.6em;gap:.65em;background:color-mix(in srgb,currentColor 8%,transparent);
+ border-left:2px solid color-mix(in srgb,currentColor 42%,transparent);letter-spacing:-.025em;
+}
+.viz-stack .st-line[data-kind=added]{color:#82e9b0}
+.viz-stack .st-line[data-kind=removed]{color:#ff97a7}
+.viz-stack .st-op{font-weight:700;flex:none}
+.viz-stack .st-source{white-space:pre;text-overflow:ellipsis;overflow:hidden;font:inherit;color:inherit;background:none;border:none;padding:0}
 .viz-stack .st-clock{color:#61758d;flex:none;font-size:.88em}
 .viz-stack .st-verb{color:#b6c5d6;min-width:5ch;flex:none}
 .viz-stack .st-path{letter-spacing:-.03em;flex:1}

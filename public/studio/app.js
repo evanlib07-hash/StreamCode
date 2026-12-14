@@ -1,3 +1,5 @@
+import {permissions,dictation} from './composer.js'
+import {splitter} from './resize.js'
 import {studioBoard} from './board.js'
 import {cast} from './stream-ui.js'
 import {renderMessage} from './markdown.js'
@@ -26,7 +28,10 @@ let paper=[],filter='all',reading=false
 const preference=k=>(lab?'lab:':'live:')+k
 let modeOwner=null,loading=true
 const streamHeader=$('#lc-bar'),streamStage=$('#lc-stage')
-let streamEnabled=false
+let streamEnabled=false,compactSplit=false
+const access=permissions({openSheet,sheet,content,button:appendButton,box})
+const voice=dictation({box,api,resize,lab})
+if(!lab&&!display)splitter(studio,$('#splitter'),storage)
 const streamer=cast({header:streamHeader,stage:streamStage,wrapper:document.body,display,exit:()=>setStreaming(false)})
 const obsButton=streamHeader.querySelector('.lc-obs')
 if(!display&&!lab){
@@ -39,7 +44,7 @@ if(!display&&!lab){
 }
 if(obsButton){obsButton.disabled=true;obsButton.onclick=()=>$('#obs').click()}
 function setStreaming(enable){
- streamEnabled=enable
+ streamEnabled=enable;compactSplit=false
  if(!display&&!lab)history.replaceState(null,'',location.pathname+(enable?'?stream=1':'?stream=0')+location.hash)
  document.body.classList.toggle('lc-on',enable)
  streamHeader.hidden=streamStage.hidden=!enable
@@ -59,7 +64,7 @@ function setStreaming(enable){
 function updateStream(){
  if(!streamEnabled)return
  const seconds=s?.createdAt?(Date.now()-s.createdAt)/1000:0
- streamer.update(s?.events||[],seconds,s?.status||'idle',s?.id||'empty')
+ streamer.update(s?.events||[],seconds,s?.status||'idle',s?.id||'empty',s?.snippets)
 }
 setInterval(()=>{if(streamEnabled&&isActive()&&!document.hidden)updateStream()},1000)
 $('#streamMode').onclick=()=>setStreaming(true)
@@ -78,6 +83,7 @@ async function api(method,body={}){
 function toast(message){clearTimeout(toastTimer);$('#toast').hidden=false;$('#toast').textContent=message;toastTimer=setTimeout(()=>$('#toast').hidden=true,3000)}
 async function copy(value){try{await navigator.clipboard.writeText(value);toast('Copied')}catch{window.prompt('Copy this text',value)}}
 function openSheet(title){
+ voice.cancel()
  $('#sheet strong').textContent=title;content.replaceChildren()
  if(!sheet.open)sheet.showModal()
 }
@@ -163,9 +169,16 @@ $('#obs').onclick=()=>{
  const label=node('label'),toggle=node('input');toggle.type='checkbox'
  label.className='lc-obsCheck';label.append(toggle,'Show agents and stats only')
  toggle.checked=document.body.classList.contains('lc-expanded')
- toggle.onchange=()=>{link.href=toggle.checked?url.replace('#','&focus=1#'):url}
+ const code=document.createElement('input'),show=node('label')
+ code.type='checkbox';show.className='lc-obsCheck';show.append(code,'Show code diffs in terminals')
+ toggle.onchange=code.onchange=()=>{
+  const target=new URL(url)
+  if(toggle.checked)target.searchParams.set('focus','1')
+  if(code.checked)target.searchParams.set('code','1')
+  link.href=target.href
+ }
  toggle.onchange()
- content.append(label)
+ content.append(label,show,node('p','Code previews can expose private source. Leave this off for sensitive workspaces.'))
  appendButton(content,'Copy OBS URL',()=>copy(link.href),'popup primary')
  content.append(link)
 }
@@ -198,6 +211,7 @@ $('#monitor').onclick=$('#back').onclick=()=>showBoard($('#monitor').getAttribut
 $('#usage').onclick=()=>lab?showBoard(true,'activity'):setStreaming(true)
 $('#new').onclick=$('#quickNew').onclick=()=>switchTo('',project)
 function switchTo(chat,pid){
+ voice.clear();access.restore('edit')
  drafts.set(id||project,{text:box.value,files:paper})
  id=chat;project=pid;revision=0;s=null;lastChoice=null;lastDecision=null;lastNav=null;loading=true;modeOwner=null
  updateStream()
@@ -268,7 +282,7 @@ const selectedModel=()=>data.models?.find(m=>m.id===$('#model').value)
 $('#model').onchange=()=>{storage.setItem(preference('model'),$('#model').value);efforts();renderInputs()}
 function controls(){
  const current=id||project
- if(modeOwner!==current){$('#mode').value=s?.mode||'edit';modeOwner=current}
+ if(modeOwner!==current){access.restore(s?.mode);modeOwner=current}
  const list=data.models
  const key=JSON.stringify([id,list.map(m=>m.id)])
  if(lastChoice===key)return
@@ -281,9 +295,11 @@ function controls(){
 function renderInputs(){
  if(display)return
  const active=isActive()
- $('#send').disabled=loading||busy||reading||!ready()||(!box.value.trim()&&!paper.length)||!!s?.queued||s?.status==='stopping'
- $('#videoPrompt').disabled=$('#attach').disabled=busy||loading||reading
- $('#mode').disabled=loading
+ $('#send').disabled=loading||voice.active||busy||reading||!ready()||(!box.value.trim()&&!paper.length)||!!s?.queued||s?.status==='stopping'
+ $('#videoPrompt').disabled=$('#attach').disabled=$('#dictate').disabled=busy||loading||reading||voice.active
+ $('#mode').disabled=loading||busy||voice.active
+ $('#accessNote').classList.toggle('full',active&&s?.mode==='full')
+ $('#accessNote').textContent=active?(s.mode==='full'?'Full access running':'For next prompt'):''
  $('#stop').hidden=!active;$('#stop').disabled=s?.status==='stopping'
  $('#obs').disabled=!s
  if(obsButton){obsButton.disabled=!s;obsButton.title=s?'Stream this chat in OBS':'Start a thread to get its OBS link'}
@@ -311,7 +327,7 @@ function files(){
  })
 }
 function openClip(file,existing){
- if(display||sheet.open||busy||reading)return
+ if(display||sheet.open||busy||reading||voice.active)return
  if(!existing&&paper.length>=4)return toast('Attach up to four files.')
  if(!existing&&paper.some(x=>x.type===clipType))return toast('Remove the attached clip before adding another.')
  const source=id||project
@@ -327,7 +343,7 @@ function openClip(file,existing){
 $('#videoPrompt').onclick=()=>openClip(undefined,paper.find(x=>x.type===clipType))
 async function attach(selected){
  const source=id||project
- if(reading||display||busy||sheet.open)return
+ if(reading||display||busy||sheet.open||voice.active)return
  const video=selected.find(f=>f.type.startsWith('video/')||/\.(mp4|m4v|webm|mov|mkv)$/i.test(f.name))
  if(video)return selected.length===1?openClip(video):toast('Attach the video separately so you can review it first.')
  reading=true;renderInputs()
@@ -365,7 +381,7 @@ $('#compose').onsubmit=async e=>{
  const text=box.value,initial=id,initialProject=project
  const queueing=isActive(),sending=paper
  if(sending.some(item=>item.audio)&&!selectedModel()?.audio)return toast('Choose a model with audio support or turn off audio in your clip.')
- const args={id,project,text,attachments:sending.map(({name,type,data,duration,audio})=>({name,type,data,duration,audio})),model:$('#model').value,effort:$('#effort').value,mode:$('#mode').value}
+ const args={id,project,text,attachments:sending.map(({name,type,data,duration,audio})=>({name,type,data,duration,audio})),model:$('#model').value,effort:$('#effort').value,...access.params()}
  busy=true;renderInputs()
  try{
   const reply=await api(queueing?'queue':'send',args)
@@ -545,7 +561,7 @@ function render(){
  if(s&&!s.queued&&!s.draft)queuedDrafts.delete(s.id)
  if(s?.queued||s?.draft){
   const draft=!s.queued,text=s.queued||s.draft
-  $('#pending').replaceChildren(node('span',(draft?'Unsent · ':'Queued · ')+text))
+  $('#pending').replaceChildren(node('span',(draft?'Unsent · ':'Queued · '+(s.queuedMode?access.label(s.queuedMode)+' · ':''))+text))
   appendButton($('#pending'),draft?'Restore':'Remove',async()=>{
    try{
     const prev=queuedDrafts.get(id)
@@ -563,7 +579,7 @@ async function refresh(force=false){
  clearTimeout(pollTimer)
  const t=++epoch
  try{
-  const next=await api(display?'display':'state',{id,since:force?0:revision,...(display?{agentsOnly:params.get('focus')==='1'}:{})})
+  const next=await api(display?'display':'state',{id,since:force?0:revision,...(display?{agentsOnly:params.get('focus')==='1',showCode:params.get('code')==='1'}:{})})
   if(t!==epoch)return
   if(err){err='';if(!display)warning()}
   if('session' in next||next.projects){
@@ -576,7 +592,13 @@ async function refresh(force=false){
  finally{if(t===epoch)pollTimer=setTimeout(()=>refresh(),isActive()?185:1100)}
 }
 studio.classList.toggle('display',display)
-if(display||!lab&&params.get('stream')!=='0'&&(params.has('view')||params.get('stream')==='1'||innerWidth>=735))setStreaming(true)
+if(!lab&&!display)matchMedia('(max-width:734px)').addEventListener('change',e=>{
+ if(e.matches&&streamEnabled&&!document.body.classList.contains('lc-expanded')){
+  setStreaming(false);compactSplit=true
+ }else if(!e.matches&&compactSplit)setStreaming(true)
+})
+if(display||!lab&&params.get('stream')!=='0'&&innerWidth>=735)setStreaming(true)
+streamHeader.querySelector('.lc-focus')?.addEventListener('click',()=>voice.cancel())
 if(lab)mock.mount({designs,switchTo,showDesign:key=>{showDesign(key);layoutForDesign()},getDesign:()=>design,refresh:()=>refresh(true)})
 if(!lab&&!display)window.addEventListener('storage',e=>{
  if(e.key==='design'&&designs.some(d=>d[0]===e.newValue)){showDesign(e.newValue,false);layoutForDesign()}

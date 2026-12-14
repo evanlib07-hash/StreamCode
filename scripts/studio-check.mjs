@@ -15,7 +15,7 @@ function transport({onNotification:notice,onRequest:request}){
    case 'model/list':return {data:[{model:'test-model',displayName:'Codex',defaultReasoningEffort:'low',supportedReasoningEfforts:[{reasoningEffort:'low'}],isDefault:true}]}
    case 'account/rateLimits/read':return {rateLimits:{primary:{windowDurationMins:300,usedPercent:6},secondary:{windowDurationMins:10080,usedPercent:32}}}
    case 'thread/resume':resumed=true
-   case 'thread/start':return {thread:{id:p.threadId||'t'+(++thread)},sandbox:{type:'workspaceWrite'},modelProvider:'openai'}
+   case 'thread/start':return {thread:{id:p.threadId||'t'+(++thread)},sandbox:{type:p.sandbox==='read-only'?'readOnly':'workspaceWrite'},approvalPolicy:p.approvalPolicy,approvalsReviewer:p.approvalsReviewer,modelProvider:'openai'}
    case 'turn/start':{
     const id=String(++turn)
     notice('turn/started',{threadId:p.threadId,turn:{id}})
@@ -102,18 +102,39 @@ try{
  note('item/completed',{item:{id:'3',type:'agentMessage',text:'Here is the change.\n\n```html\n<main>Hi</main>\n```'}})
  note('turn/completed',{turn:{id:'3',status:'completed'}})
  await show('pre')
+ api.notice('item/completed',{threadId:'sub1',item:{type:'fileChange',id:'subdiff',status:'completed',changes:[
+  {path:'src/private/map.ts',kind:{type:'update'},diff:'@@ -5 +5 @@\n-const level = 1\n+const level = 7\n'}
+ ]}})
  await p.screenshot({path:'.tmp/studio-run.png'})
  await p.locator('.open-diff').click()
  await show('.sb-file')
  assert.match(await p.locator('.sb-file').first().innerText(),/\+<main>Hi<\/main>/)
  await p.reload();await show('.assistant')
+ await p.locator('#streamMode').click()
+ await show('.st-source')
+ const map=p.locator('.st-pane').filter({hasText:'Map'}).first()
+ assert.match(await map.innerText(),/const level = 7/)
+ assert.equal(await p.locator('.st-pane').filter({hasText:'const level = 7'}).count(),1)
+ await p.locator('.lc-obs').click()
+ const link=p.locator('#sheetBody a')
+ assert.doesNotMatch(await link.getAttribute('href'),/code=1/)
+ await p.getByLabel('Show code diffs in terminals').check()
+ assert.match(await link.getAttribute('href'),/code=1/)
+ await p.keyboard.press('Escape')
  await p.goto(server.url+'/display'+first);await show('.assistant')
  await show('.lc-stage [data-unit]')
  assert.equal(await p.locator('.lc-count strong').innerText(),'6')
  const focusReply=p.waitForResponse(r=>r.url().endsWith('/api/display')&&r.request().postDataJSON().agentsOnly===true)
  await p.goto(server.url+'/display?focus=1&view=stack'+first);await show('.viz-stack [data-unit]')
  assert(!await p.locator('#room').isVisible())
- assert.deepEqual((await (await focusReply).json()).session.messages,[])
+ const statsResponse=(await (await focusReply).json()).session
+ assert.deepEqual(statsResponse.messages,[])
+ assert(!('snippets' in statsResponse))
+ assert.doesNotMatch(JSON.stringify(statsResponse),/const level = 7/)
+ await p.goto(server.url+'/display?focus=1&code=1'+first)
+ await show('.st-source')
+ assert.match(await p.locator('.viz-stack').innerText(),/const level = 7/)
+ assert.doesNotMatch(await p.locator('.viz-stack').innerText(),/src\/private/)
  assert(!await p.locator('#composer').isVisible())
  assert(!await p.locator('[data-page="changes"]').isVisible())
  await p.goto(server.url+first);await show('.viz-stack [data-unit]')
@@ -125,6 +146,8 @@ try{
  await launched.close()
  await p.goto(server.url+first);await show('.viz-stack [data-unit]')
  await p.setViewportSize({width:390,height:844})
+ await show('#prompt')
+ await p.locator('#streamMode').click();await show('.lc-stage')
  await p.locator('.lc-close').click()
  await p.locator('#monitor').click();await show('#board');await p.locator('#back').click()
  await p.setViewportSize({width:1440,height:900})

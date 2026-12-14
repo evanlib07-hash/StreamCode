@@ -49,21 +49,29 @@
     <form id="compose">
      <div id="files" hidden></div>
      <textarea id="prompt" rows="2" maxlength="48000" aria-label="Prompt" placeholder="Ask anything…" spellcheck="false"></textarea>
+     <div id="voice" hidden>
+      <button type="button" id="discardVoice" data-icon="x" aria-label="Discard dictation"></button>
+      <span id="voiceStatus" role="status"></span><span id="voiceWave" aria-hidden="true"></span><time id="voiceTime"></time>
+      <button type="button" id="useVoice" data-icon="check" aria-label="Finish dictation"></button>
+     </div>
      <div id="controls">
       <button type="button" id="attach" aria-label="Attach images or text files" data-icon="clip"></button>
       <button type="button" id="videoPrompt" aria-label="Record or attach video" data-icon="video"></button>
       <input id="file" type="file" hidden multiple accept="video/*,image/png,image/jpeg,image/webp,text/*,.md,.json,.ts,.tsx,.jsx,.js,.py,.log,.csv,.yml,.yaml,.rs,.go,.lua,.luau,.sql">
-      <label class="select permission"><i data-icon="shield"></i><select id="mode" aria-label="File permissions" title="File permissions"><option value="edit">Edit project files</option><option value="read">Read only</option></select></label>
       <div class="spacer"></div>
       <label class="select model"><i data-icon="codex"></i><select id="model" aria-label="Model" title="Model"></select></label>
       <label class="select effort"><select id="effort" aria-label="Reasoning" title="Reasoning"></select><i data-icon="chevron"></i></label>
+      <button type="button" id="dictate" aria-label="Dictate" aria-pressed="false" aria-keyshortcuts="Control+Shift+M" data-icon="mic"></button>
       <button type="button" id="stop" aria-label="Stop" data-icon="stop" hidden></button>
       <button type="submit" id="send" aria-label="Send" data-icon="up"></button>
      </div>
     </form>
+    <div id="access"><button type="button" id="mode" aria-haspopup="dialog"></button><small id="accessNote"></small></div>
+    <div id="voiceError" role="alert" hidden></div>
    </div>
   </div>
  </section>
+ <div id="splitter" role="separator" tabindex="0" aria-label="Resize chat and agents" aria-orientation="vertical" aria-controls="room lc-stage" title="Drag to resize · Double-click to reset"></div>
  <section id="board" aria-label="Live workspace"></section>
  <section id="lc-stage" aria-label="Stream stats and agents" hidden></section>
  <button id="back" hidden>← Chat</button>

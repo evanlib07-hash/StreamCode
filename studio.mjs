@@ -7,11 +7,13 @@ import {randomBytes} from 'node:crypto'
 import {execFile} from 'node:child_process'
 import {promisify} from 'node:util'
 import {createStudio} from './adapters/studio.mjs'
+import {transcribe} from './adapters/dictation.mjs'
+import {displaySnippets} from './adapters/snippets.mjs'
 import {redact} from './shared/safe.js'
 
 const root=fileURLToPath(new URL('.',import.meta.url))
 const content={'.js':'text/javascript; charset=utf-8','.css':'text/css','.html':'text/html; charset=utf-8','.woff2':'font/woff2','.svg':'image/svg+xml'}
-const assets=/^\/(?:studio\/(?:inter\.woff2|(?:app|board|markdown|ui|lab|style|mark|index|video|frames|audio|larp|cast|stream|stream-ui|stream-demo|preview|stack)\.(?:html|js|css|svg))|stream\/(?:agents\.(?:js|css)|model\.js|fonts\/(?:figtree|jetbrains-mono)-[4-9]00\.woff2)|shared\/(?:state|chat|stream-stats)\.js)$/
+const assets=/^\/(?:studio\/(?:inter\.woff2|(?:app|composer|resize|board|markdown|ui|lab|style|mark|index|video|frames|audio|larp|cast|stream|stream-ui|stream-demo|preview|stack)\.(?:html|js|css|svg))|stream\/(?:agents\.(?:js|css)|model\.js|fonts\/(?:figtree|jetbrains-mono)-[4-9]00\.woff2)|shared\/(?:state|chat|stream-stats)\.js)$/
 const key=()=>randomBytes(24).toString('hex')
 // Only invoked by the user's Browse button. The command contains no user input.
 async function chooseFolder(){
@@ -65,12 +67,14 @@ export async function serveStudio({port=0,home,projectsDir,transport}={}){
     }
     const body=JSON.parse(Buffer.concat(chunks).toString())
     const method=route.slice(5)
+    if(method==='dictate')return send(200,{text:await transcribe(body.data)})
     if(method==='browse'&&process.platform==='win32')return send(200,await chooseFolder())
     if(method==='display'){
      const result=await studio.action('state',body)
      const s=result.session
      // Only the explicitly selected chat, never operator controls or patches.
      return send(200,{version:result.version,session:s?{id:s.id,status:s.status,model:s.model,createdAt:s.createdAt,updatedAt:s.updatedAt,events:s.events,diff:'',
+      ...(body.showCode===true?{snippets:displaySnippets(s.snippets)}:{}),
       messages:body.agentsOnly===true?[]:s.messages.filter(m=>m.role!=='notice').map(m=>({role:m.role,text:redact(m.text)}))}:undefined})
     }
     return send(200,await studio.action(method,body))

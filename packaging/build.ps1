@@ -13,8 +13,13 @@ $work = Join-Path $PSScriptRoot '.work'
 $stage = Join-Path $work ('build-' + [Guid]::NewGuid().ToString('N').Substring(0,10))
 $files = Join-Path $stage 'files'
 $dist = Join-Path $PSScriptRoot 'dist'
+$version = '2.2.0'
+$shellVersion = "$version.0"
+$manifest = [xml][IO.File]::ReadAllText((Join-Path $root 'desktop\LarpCode.manifest'))
+if ($manifest.assembly.assemblyIdentity.version -ne $shellVersion) {
+    throw "Expected desktop\LarpCode.manifest to declare Larp Code $shellVersion."
+}
 $null = New-Item -ItemType Directory -Path $work,$stage,$files,$dist -Force
-$version = '2.1.0'
 # Build into a clean directory so an open desktop/bin/Larp Code.exe can keep running.
 if ($ShellDir) {
     $ShellDir = (Resolve-Path -LiteralPath $ShellDir).Path
@@ -25,8 +30,8 @@ if ($ShellDir) {
     & (Join-Path $root 'desktop\build.ps1') -Offline:$Offline -OutDir $ShellDir
 }
 $shell = Get-Item -LiteralPath (Join-Path $ShellDir 'Larp Code.exe')
-if ($shell.VersionInfo.FileVersion -ne "$version.0") {
-    throw "Expected Larp Code $version.0. Rebuild the shell or select the correct directory with -ShellDir."
+if ($shell.VersionInfo.FileVersion -ne $shellVersion) {
+    throw "Expected Larp Code $shellVersion. Rebuild the shell or select the correct directory with -ShellDir."
 }
 
 # Pin the compiler and extract it only into this build's private directory.
@@ -52,22 +57,23 @@ function Copy-LarpRuntimeFile([string]$SourcePath,[string]$RelativeName) {
 }
 $required = @('Start Larp Code.cmd','setup.mjs','studio.mjs','SETUP.md','Stack.html',
     'adapters\studio.mjs','adapters\studio-rpc.mjs','adapters\studio-events.mjs',
+    'adapters\dictation.mjs','adapters\snippets.mjs',
     'shared\state.js','shared\chat.js','shared\safe.js','shared\stream-stats.js',
     'public\stream\agents.js','public\stream\agents.css','public\stream\model.js',
     'public\stream\fonts\jetbrains-mono-400.woff2','public\stream\fonts\jetbrains-mono.LICENSE')
 # Keep experimental layouts and the comparison gallery in the development tree.
-$studio = @('app.js','audio.js','board.css','board.js','cast.css','frames.js','index.html',
+$studio = @('app.js','audio.js','board.css','board.js','cast.css','composer.js','frames.js','index.html',
     'Inter.LICENSE','inter.woff2','lab.js','larp.ico','larp.svg','mark.svg','markdown.css',
-    'markdown.js','preview.js','stack.css','stack.js','stream-demo.js','stream-ui.js',
+    'markdown.js','preview.js','resize.js','stack.css','stack.js','stream-demo.js','stream-ui.js',
     'stream.html','style.css','T3-Code.LICENSE','ui.js','video.js')
 foreach ($name in $studio) { $required += "public\studio\$name" }
 foreach ($file in $required) { Copy-LarpRuntimeFile (Join-Path $root $file) $file }
-# Catch dangling JS/CSS references before an otherwise successful installation.
-foreach ($name in $studio) {
-    if ($name -notmatch '\.(js|css|html)$') { continue }
-    $source = Join-Path $files "public\studio\$name"
+# Check both server imports and client assets before assembling the installer.
+foreach ($name in $required) {
+    if ($name -notmatch '\.(m?js|css|html)$' -or $name -eq 'Stack.html') { continue }
+    $source = Join-Path $files $name
     $references = [regex]::Matches([IO.File]::ReadAllText($source),
-        '(?:\bfrom\s*|\bimport\s*\(\s*|\burl\(\s*|(?:href|src)=)["''](\.{1,2}/[^"'']+|/(?:studio|stream|shared)/[^"'']+)["'']')
+        '(?:\bfrom\s*|\bimport\s*(?:\(\s*)?|\burl\(\s*|(?:href|src)=)["''](\.{1,2}/[^"'']+|/(?:studio|stream|shared)/[^"'']+)["'']')
     foreach ($match in $references) {
         $ref = $match.Groups[1].Value
         if ($ref.StartsWith('/shared/')) { $dep = Join-Path $files $ref.TrimStart('/') }

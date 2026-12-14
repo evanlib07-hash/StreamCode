@@ -3,6 +3,8 @@ import {existsSync,mkdirSync,readFileSync,renameSync,writeFileSync,statSync,real
 import {join,basename,isAbsolute,parse,relative} from 'node:path'
 import {codexRPC} from './studio-rpc.mjs'
 import {studioEvents} from './studio-events.mjs'
+import {trackSnippet} from './snippets.mjs'
+import {isClipAudio,maxWavBytes} from './dictation.mjs'
 import {redact} from '../shared/safe.js'
 
 const requireThat=(condition,reason)=>{if(!condition)throw Error(reason)}
@@ -11,21 +13,36 @@ const msg=error=>redact(error?.message||'Could not complete the request.').slice
 const limited=limits=>limits?{primary:limits.primary,secondary:limits.secondary}:null
 const field=(s,n=200)=>typeof s==='string'?s.trim().slice(0,n):''
 const summary=({id,project,title,status,updatedAt,model,mode,effort})=>({id,project,title,status,updatedAt,model,mode,effort})
-const access=mode=>({approvalPolicy:'on-request',approvalsReviewer:'user',sandbox:mode==='read'?'read-only':'workspace-write'})
-const policy=mode=>mode==='read'?{type:'readOnly',networkAccess:false}:{type:'workspaceWrite',writableRoots:[],networkAccess:false,excludeTmpdirEnvVar:true,excludeSlashTmp:true}
+// The app-server uses different sandbox names on thread and turn requests.
+// Always send the full policy on each turn because Codex otherwise inherits it.
+function permissionMode({mode,confirmFullAccess},previous){
+ if(mode===undefined)return previous?.mode==='read'?'read':'edit'
+ requireThat(['read','edit','auto','full'].includes(mode),'Choose a supported permission mode.')
+ requireThat(mode!=='full'||confirmFullAccess===true,'Confirm full access for this chat before sending.')
+ return mode
+}
+function permissions(mode){
+ const full=mode==='full',read=mode==='read'
+ const review={approvalPolicy:full?'never':'on-request',approvalsReviewer:mode==='auto'?'auto_review':'user'}
+ const sandbox=full?'danger-full-access':read?'read-only':'workspace-write'
+ const sandboxPolicy=full?{type:'dangerFullAccess'}:read?{type:'readOnly',networkAccess:false}:
+  {type:'workspaceWrite',writableRoots:[],networkAccess:false,excludeTmpdirEnvVar:true,excludeSlashTmp:true}
+ return {thread:{...review,sandbox},turn:{...review,sandboxPolicy}}
+}
+function acceptsPermissions(mode,settings){
+ const sandbox=settings.sandboxPolicy||settings.sandbox
+ const {turn}=permissions(mode)
+ // Older manual-review servers may omit review metadata. Never assume support
+ // for automated review or unrestricted operation without an explicit match.
+ const manual=mode==='read'||mode==='edit'
+ return settings.modelProvider==='openai'&&sandbox?.type===turn.sandboxPolicy.type&&
+  (mode==='full'||sandbox.networkAccess!==true)&&
+  (settings.approvalPolicy===turn.approvalPolicy||(manual&&settings.approvalPolicy===undefined))&&
+  (settings.approvalsReviewer===turn.approvalsReviewer||(manual&&settings.approvalsReviewer===undefined))
+}
+const permissionError='Codex did not confirm the selected permissions or provider. Review the permission mode and try again.'
 
 const maxMediaBytes=6*1024*1024
-const maxWavBytes=44+60*16000*2
-function isClipAudio(b){
- // Canonical RIFF/WAVE, 16 kHz mono, signed 16-bit little-endian PCM.
- return b.length>44&&b.length<=maxWavBytes&&b.length%2===0&&
-  b.toString('latin1',0,4)==='RIFF'&&b.readUInt32LE(4)===b.length-8&&
-  b.toString('latin1',8,16)==='WAVEfmt '&&b.readUInt32LE(16)===16&&
-  b.readUInt16LE(20)===1&&b.readUInt16LE(22)===1&&
-  b.readUInt32LE(24)===16000&&b.readUInt32LE(28)===32000&&
-  b.readUInt16LE(32)===2&&b.readUInt16LE(34)===16&&
-  b.toString('latin1',36,40)==='data'&&b.readUInt32LE(40)===b.length-44
-}
 const imageTypes=new Map([
  ['image/png',b=>b.subarray(0,8).toString('hex')==='89504e470d0a1a0a'],
  ['image/jpeg',b=>b.subarray(0,3).toString('hex')==='ffd8ff'],
@@ -151,7 +168,10 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
  function save(){
   clearTimeout(saveTimer);saveTimer=null
   try{
-   writeFileSync(db+'.next',JSON.stringify({projects,sessions:[...sessions.values()]}),{mode:0o600})
+   // Full access is never a saved preference. Its confirmation belongs to the
+   // incoming request or the pending in-memory follow-up, never to chats.json.
+   const saved=[...sessions.values()].map(s=>s.mode==='full'?{...s,mode:'edit'}:s)
+   writeFileSync(db+'.next',JSON.stringify({projects,sessions:saved}),{mode:0o600})
    renameSync(db+'.next',db)
    storageError=''
   }catch{storageError='Unable to save history. Check local storage.';version++}
@@ -178,6 +198,7 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
  }
  if(!projects.length)project({name:'Playground'})
  for(const s of sessions.values()){
+  if(!['read','edit','auto'].includes(s.mode))s.mode=s.mode==='full'||s.mode===undefined?'edit':'read'
   if((running(s)||s.status==='error')&&endTracking(s,s.updatedAt))changed(s)
   if(running(s)){finishTurn(s);s.status='error';s.messages.push({role:'notice',text:'Studio stopped during this task. Check the project before continuing.'});changed(s)}
  }
@@ -291,9 +312,18 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
    if(turnId&&rt.completed.has(turnId))return
    if(turnId&&rt.turnId&&turnId!==rt.turnId)return
    if(!running(s)&&method!=='thread/tokenUsage/updated')return
+   if(method==='thread/settings/updated'&&s.status==='running'&&p.threadSettings&&!acceptsPermissions(s.mode,p.threadSettings)){
+    // A running thread can be reconfigured elsewhere. Stop before accepting
+    // another request or dispatching a queued prompt under changed permissions.
+    rt.permissionRefused=true;s.status='stopping'
+    holdQueue(s);closeRequests(s);changed(s)
+    void interrupt(s).catch(()=>failed(s,permissionError))
+    return
+   }
   }
   if(p.item?.type==='collabAgentToolCall')for(const id of [...(p.item.receiverThreadIds||[]),...Object.keys(p.item.agentsStates||{})])owners.set(id,s)
   if(p.item?.agentThreadId)owners.set(p.item.agentThreadId,s)
+  if(trackSnippet(s,rt.tracker.idFor(thread),method,p))changed(s)
   if(p.item?.type==='fileChange'){
    if(method==='item/started')rt.patches.set(p.item.id,p.item.changes)
    if(method==='item/completed'){
@@ -326,6 +356,7 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
    rt.turnId=null
    rt.completed.add(p.turn.id)
    closeRequests(s)
+   if(rt.permissionRefused){failed(s,permissionError);return}
    if(p.turn.status==='failed'){failed(s,msg(p.turn.error));return}
    finishTurn(s)
    if(p.turn.status==='interrupted'||s.status==='stopping'){
@@ -345,18 +376,20 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
   requireThat(choice.audio||!prompt.labels.some(file=>file.audio),'This model does not accept audio. Choose an audio-capable model or send a silent clip.')
   return choice
  }
- function startSession({project:pid,id,prompt,model,effort,mode}){
+ function startSession(request){
+  const {project:pid,id,prompt,model,effort}=request
   requireThat(account.state==='ready'&&rpc,'Connect your ChatGPT subscription to continue.')
   const previous=sessions.get(id)
   requireThat(!id||previous,'Chat not found.')
+  const mode=permissionMode(request,previous)
   const p=projects.find(x=>x.id===(previous?.project||pid))
   requireThat(p&&statSync(p.path,{throwIfNoEntry:false})?.isDirectory(),'The project folder is unavailable.')
   requireThat(!previous||!running(previous),'This chat is already running.')
   const choice=chooseModel(model,prompt)
   const {text,labels,input}=prompt
   const s=previous||{id:randomUUID(),project:p.id,title:(text||labels[0].name).replace(/\s+/g,' ').slice(0,64),createdAt:Date.now(),messages:[],events:[],threadId:null}
-  s.model=choice.id;s.effort=choice.efforts.includes(effort)?effort:choice.effort;s.mode=mode==='read'?'read':'edit'
-  s.status='running';s.diff=''
+  s.model=choice.id;s.effort=choice.efforts.includes(effort)?effort:choice.effort;s.mode=mode
+  s.status='running';s.diff='';s.snippets={}
   s.messages.push({role:'user',text,attachments:labels,startedAt:Date.now(),eventStart:s.events.length})
   sessions.set(s.id,s);changed(s);save()
   run(s,p,input,rpc).catch(e=>failed(s,msg(e)))
@@ -364,10 +397,11 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
  }
  async function run(s,p,input,client){
   let rt=runtime.get(s.id)
+  const access=permissions(s.mode)
   if(!rt){
-   const common={cwd:p.path,model:s.model,modelProvider:'openai',...access(s.mode)}
+   const common={cwd:p.path,model:s.model,modelProvider:'openai',...access.thread}
    const response=s.threadId?await client.call('thread/resume',{...common,threadId:s.threadId}):await client.call('thread/start',common)
-   requireThat(response.modelProvider==='openai'&&['readOnly','workspaceWrite'].includes(response.sandbox.type),'Codex returned unexpected provider or project permissions.')
+   requireThat(acceptsPermissions(s.mode,response)&&response.thread?.id&&(!s.threadId||response.thread.id===s.threadId),permissionError)
    s.threadId=response.thread.id
    owners.set(s.threadId,s)
    const tracker=studioEvents({rootId:s.threadId,restore:s.events.slice(),clock:()=>Math.max(0,(Date.now()-s.createdAt)/1000),emit:event=>{s.events.push(event);changed(s)}})
@@ -375,8 +409,7 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
   }
   if(s.status==='stopping'){finishTurn(s);holdQueue(s);s.status='idle';s.messages.push({role:'notice',text:'Stopped before sending.'});changed(s);return}
   rt.replies=new Map();rt.cwd=p.path;rt.applied=new Set();rt.hasDiff=false;rt.tracker.resetTurn()
-  const {sandbox,...review}=access(s.mode)
-  const params={threadId:s.threadId,input,cwd:p.path,model:s.model,effort:s.effort,...review,sandboxPolicy:policy(s.mode)}
+  const params={threadId:s.threadId,input,cwd:p.path,model:s.model,effort:s.effort,...access.turn}
   const result=await client.call('turn/start',params,60000)
   if(running(s)&&!rt.turnId&&!rt.completed.has(result.turn.id)){rt.turnId=result.turn.id;if(s.status==='stopping')await interrupt(s)}
  }
@@ -390,8 +423,8 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
  function state({id,since}){
   if(since===version)return {version}
   const s=sessions.get(id)
-  const pending=queues.get(id)?.prompt
-  const session=s?{...summary(s),createdAt:s.createdAt,messages:s.messages,events:s.events,diff:s.diff,draft:s.draft,draftAttachments:s.draftAttachments,queued:pending?.text||pending?.labels[0].name,queuedAttachments:pending?.labels,request:[...requests.values()].find(r=>r.s===s)?.request}:null
+  const queued=queues.get(id),pending=queued?.prompt
+  const session=s?{...summary(s),createdAt:s.createdAt,messages:s.messages,events:s.events,diff:s.diff,snippets:s.snippets||{},draft:s.draft,draftAttachments:s.draftAttachments,queued:pending?.text||pending?.labels[0].name,queuedMode:queued?.mode,queuedAttachments:pending?.labels,request:[...requests.values()].find(r=>r.s===s)?.request}:null
   const waiting=new Set([...requests.values()].map(r=>r.s))
   return {version,account,models,limits,projects,session,storageError,chats:[...sessions.values()].map(s=>({...summary(s),pendingApproval:waiting.has(s)})).sort((a,b)=>b.updatedAt-a.updatedAt)}
  }
@@ -402,9 +435,10 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
   if(method==='queue'){
    const s=sessions.get(body.id)
    requireThat(s&&s.status==='running'&&!queues.has(s.id),'Only one follow-up can be queued during a task.')
-   const {id,model,effort,mode}=body
+   const {id,model,effort}=body
+   const mode=permissionMode(body,s)
    const prompt=preparePrompt(body),choice=chooseModel(model,prompt)
-   queues.set(id,{id,model:choice.id,effort,mode,prompt});version++;return {id:s.id}
+   queues.set(id,{id,model:choice.id,effort,mode,confirmFullAccess:mode==='full',prompt});version++;return {id:s.id}
   }
   if(method==='unqueue'){
    const s=sessions.get(body.id)

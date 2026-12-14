@@ -182,5 +182,5 @@ export function studioEvents({emit,leadId='lead',clock,rootId,restore=[]}){
   else if(method==='thread/status/changed'&&p.status?.type==='systemError')stop(id,'Session error')
   else if(method==='thread/closed')stop(id)
  }
- return {accept,resetTurn(){started.clear();completed.clear()}}
+ return {accept,idFor,resetTurn(){started.clear();completed.clear()}}
 }

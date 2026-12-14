@@ -105,6 +105,11 @@ function pane(root,a){
   for(const [time,kind,verb,file,diff] of rows){
    const row=add(fragment,'st-line','div')
    row.dataset.kind=kind
+   if(kind==='removed'||kind==='added'){
+    row.title=verb+' '+file
+    add(row,'st-op','span',verb);add(row,'st-source','code',file)
+    continue
+   }
    row.title=[stamp(time),verb,file,diff].filter(Boolean).join(' ')
    add(row,'st-clock','time',stamp(time))
    add(row,'st-verb','span',verb)
@@ -193,8 +198,8 @@ function arrange(view){
  for(const pane of panes.values())pane.alignLog()
 }
 
-export function stack(root,stats,selected,events=[]){
- const agents=stats.agents.length>1?stats.agents.slice(1):stats.agents
+export function stack(root,stats,selected,events=[],snippets={}){
+ const agents=stats.agents.length>1?(stats.agents[0].id===selected?[stats.agents[0]]:stats.agents.slice(1)):stats.agents
  let view=screens.get(root)
  if(!view){
   view={root,panes:new Map(),agents:[]}
@@ -208,7 +213,7 @@ export function stack(root,stats,selected,events=[]){
  }
  const byId=new Map(stats.agents.map(a=>[a.id,a]))
  const logs=new Map(agents.map(a=>[a.id,[]]))
- // Short, display-safe labels only. Never forward prompts, command lines or patches.
+ // The event stream contains labels only. Code excerpts arrive separately.
  for(let i=events.length-1;i>=0;i--){
   const e=events[i],log=logs.get(e.id)
   if(!log||log.length>=36||e.t>stats.elapsed)continue
@@ -233,6 +238,16 @@ export function stack(root,stats,selected,events=[]){
   // The prompt line already shows the latest action while it is in progress.
   const latest=rows.findIndex(row=>row[1]!=='usage'&&row[1]!=='context')
   if(['tool','finish','crash'].includes(rows[latest]?.[1]))rows.splice(latest,1)
+  const patch=snippets[a.id]
+  if(patch?.lines?.length){
+   const sample=patch.lines.slice(0,agents.length===1||a.id===selected?5:3)
+   const added=patch.lines.find(line=>line.startsWith('+'))
+   if(added&&!sample.includes(added))sample[sample.length-1]=added
+   const index=rows.findIndex(row=>row[1]==='file'&&row[3]===patch.name)
+   const item=index<0?null:rows.splice(index,1)[0]
+   rows.unshift([item?.[0]??rows[0]?.[0]??a.started,'excerpt',patch.proposed?'Draft':'Diff',patch.name,item?.[4]])
+   for(const line of sample)rows.unshift([0,line[0]==='+'?'added':'removed',line[0],line.slice(1)])
+  }
   view.panes.get(a.id).paint(a,i,rows,selected,agents.length===1)
  }
  if(wasFocused&&!root.contains(document.activeElement))root.firstElementChild?.focus({preventScroll:true})

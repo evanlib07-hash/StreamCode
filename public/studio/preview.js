@@ -1,13 +1,17 @@
 import {cast,symbol,stamp} from './stream-ui.js'
-import {sampleChat,sampleEvents,length} from './stream-demo.js'
+import {splitter} from './resize.js'
+import {sampleChat,sampleEvents,sampleSnippets,length} from './stream-demo.js'
 const $=s=>document.querySelector(s)
 const visual=cast({header:$('#lc-bar'),stage:$('#lc-stage'),wrapper:document.body,preview:true})
 const updateChat=sampleChat($('#lc-lines')),feed=sampleEvents()
+let storage
+try{storage=window.localStorage}catch{storage={getItem(){},setItem(){}}}
+splitter($('main'),$('#splitter'),storage,'replaySplit')
 const slider=$('#lc-controls input'),select=$('#lc-controls select'),play=$('.lc-toggle'),speed=$('.lc-speed')
 let now=345,paused=matchMedia('(prefers-reduced-motion:reduce)').matches,rate=2,previous=performance.now()
 function paint(){
  const events=feed.filter(e=>e.t<=now)
- const stats=visual.update(events,now,now<715?'running':'idle')
+ const stats=visual.update(events,now,now<715?'running':'idle','preview',sampleSnippets(events))
  updateChat(stats,now)
  slider.style.setProperty('--pos',now/length*100+'%');slider.value=now
  $('#lc-controls time').textContent=stamp(now)+' / '+stamp(length)
