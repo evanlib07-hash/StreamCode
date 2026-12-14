@@ -12,7 +12,7 @@ import {redact} from './shared/safe.js'
 
 const root=fileURLToPath(new URL('.',import.meta.url))
 const content={'.js':'text/javascript; charset=utf-8','.css':'text/css','.html':'text/html; charset=utf-8','.woff2':'font/woff2','.svg':'image/svg+xml'}
-const assets=/^\/(?:studio\/(?:(?:inter|geist|race)\.woff2|(?:app|model-picker|composer|speech|stream-safe|visualizations|resize|board|markdown|ui|lab|style|mark|index|video|frames|audio|larp|cast|stream|stream-ui|stream-demo|preview|crew|sidecar|timeline|presence|player|float|race|replay)\.(?:html|js|css|svg))|stream\/(?:agents\.(?:js|css)|model\.js|fonts\/(?:figtree|jetbrains-mono)-[4-9]00\.woff2)|shared\/(?:state|chat|stream-stats|safe)\.js)$/
+const assets=/^\/(?:studio\/(?:(?:inter|geist|race)\.woff2|(?:app|model-picker|full-talk|talk|ideas|composer|speech|stream-safe|visualizations|resize|board|markdown|ui|lab|style|mark|index|video|frames|audio|larp|cast|stream|stream-ui|stream-demo|preview|crew|sidecar|timeline|presence|player|float|race|replay)\.(?:html|js|css|svg))|stream\/(?:agents\.(?:js|css)|model\.js|fonts\/(?:figtree|jetbrains-mono)-[4-9]00\.woff2)|shared\/(?:state|chat|stream-stats|safe)\.js)$/
 // WebKit uses range requests even to start a short clip. Stream only the
 // requested bytes so hovering a chip never buffers every clip on the server.
 function serveClip(req,res,file,size){
@@ -82,7 +82,7 @@ export async function serveStudio({port=0,home,projectsDir,transport}={}){
   res.setHeader('Cross-Origin-Resource-Policy','same-origin')
   res.setHeader('Referrer-Policy','no-referrer')
   res.setHeader('X-Frame-Options','DENY')
-  res.setHeader('Content-Security-Policy',"default-src 'self'; frame-src http://127.0.0.1:*; img-src 'self' data:; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; style-src 'self' 'unsafe-inline'")
+  res.setHeader('Content-Security-Policy',"default-src 'self'; connect-src 'self' wss://irc-ws.chat.twitch.tv:443 https://youtube.googleapis.com; frame-src http://127.0.0.1:*; img-src 'self' data:; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; style-src 'self' 'unsafe-inline'")
   function send(status,data,type='application/json'){
    res.writeHead(status,{'Content-Type':type})
    res.end(type==='application/json'?JSON.stringify(data):data)

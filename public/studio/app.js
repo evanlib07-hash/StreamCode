@@ -6,6 +6,7 @@ import {renderMessage} from './markdown.js'
 import {clipType,clipTitle,videoDialog} from './video.js'
 import {mountIcons,badge,designs,icon,since,filesChanged,workLog} from './ui.js'
 import {modelPicker} from './model-picker.js'
+import {ideas} from './ideas.js'
 import {streamSafety,studioNode as $} from './stream-safe.js'
 const attr=(el,key,value)=>el.setAttribute(key,String(value))
 const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n}
@@ -34,6 +35,7 @@ const access=permissions({openSheet,sheet,content,button:appendButton,box})
 const voice=dictation({box,api,resize,lab})
 if(!lab)splitter(studio,$('#splitter'),storage)
 const streamer=cast({header:streamHeader,stage:streamStage,wrapper:document.body,exit:()=>setStreaming(false)})
+ideas({header:streamHeader,box,lab})
 const privacy=streamSafety({header:streamHeader,lab,showMain:()=>setStreaming(true),onChange:()=>{updateStream();resize()}})
 if(!lab){
  const review=appendButton(streamHeader.querySelector('.lc-right'),'Review request',()=>{
