@@ -96,9 +96,12 @@
   function fitPreview(){
     const root=document.documentElement
     root.style.setProperty('overflow','hidden','important')
-    const resize=new ResizeObserver(later)
-    resize.observe(root)
-    resize.observe(document.body)
+    // The window already reports viewport changes. Only observe the
+    // content box separately when a page needs to grow beyond it.
+    if(root.scrollHeight>innerHeight||root.scrollWidth>innerWidth){
+      new ResizeObserver(later).observe(document.body)
+    }
+    addEventListener('load',later,true)
     later()
   }
   function measure(){
@@ -112,7 +115,7 @@
       const key=[width,height,innerWidth,innerHeight].join()
       if(lastSize!==key){
         lastSize=key
-        send('size',{width,height})
+        send('size',{width,height,viewportWidth:innerWidth,viewportHeight:innerHeight})
       }
     }
     const elements=new Set()

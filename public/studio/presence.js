@@ -336,7 +336,7 @@ export function presence(layout){
  }
  const resize=new ResizeObserver(schedule)
  resize.observe(media)
- resize.observe(frame)
+ new MutationObserver(schedule).observe(frame,{attributes:true,attributeFilter:['style']})
  if(feed)resize.observe(feed)
  new MutationObserver(mount).observe(game,{attributes:true,attributeFilter:['class']})
  reduced.addEventListener('change',()=>{

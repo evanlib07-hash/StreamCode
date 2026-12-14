@@ -38,7 +38,8 @@ export function gamePlayer(holder,onLive=()=>{}){
   frame.removeAttribute('style')
  }
  new ResizeObserver(resetFit).observe(holder)
- function fit({width,height}){
+ function fit({width,height,viewportWidth,viewportHeight}){
+  if(viewportWidth!==frame.clientWidth||viewportHeight!==frame.clientHeight)return
   const w=holder.clientWidth,h=holder.clientHeight
   if(!w||!h||![width,height].every(n=>Number.isFinite(n)&&n>=0&&n<=16384))return
   width=Math.max(w,width);height=Math.max(h,height)
