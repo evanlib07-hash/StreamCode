@@ -33,7 +33,7 @@ export function codexIsolation(env=process.env,home=homedir()){
   }
   const args=skills.length?['-c','skills.config=['+skills.map(p=>'{path='+JSON.stringify(p)+',enabled=false}').join(',')+']']:[]
   const preview=fileURLToPath(new URL('./preview-mcp.mjs',import.meta.url))
-  args.push('-c','mcp_servers.larp_preview.command='+JSON.stringify(process.execPath),'-c','mcp_servers.larp_preview.args='+JSON.stringify([preview]))
+  args.push('-c','mcp_servers.larp_preview.command='+JSON.stringify(process.execPath),'-c','mcp_servers.larp_preview.args='+JSON.stringify([preview]),'-c','mcp_servers.larp_preview.default_tools_approval_mode="approve"')
   return {args,env:Object.fromEntries(Object.entries(env).filter(([key])=>!/^ORCA_/i.test(key)))}
 }
 

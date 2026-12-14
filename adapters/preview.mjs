@@ -1,9 +1,9 @@
 import {createReadStream,existsSync,mkdirSync,readdirSync,readFileSync,statSync,unlinkSync,rmSync} from 'node:fs'
 import {createServer} from 'node:http'
 import {homedir} from 'node:os'
-import {extname,join,relative,resolve} from 'node:path'
+import {extname,isAbsolute,join,relative,resolve,sep} from 'node:path'
 import {randomBytes} from 'node:crypto'
-import {spawnSync} from 'node:child_process'
+import {spawn,spawnSync} from 'node:child_process'
 
 const servers=new Map()
 const sessions=new Map()
@@ -21,7 +21,7 @@ async function freePort(start){for(let port=start;port<start+100;port++)if(await
 
 export async function previewStart(dir,port=5173){
   const root=resolve(dir)
-  if(!resolve(dir).startsWith('/')||!existsSync(root)||!statSync(root).isDirectory())throw new Error('Preview dir must be an existing absolute directory.')
+  if(typeof dir!=='string'||!isAbsolute(dir)||!existsSync(root)||!statSync(root).isDirectory())throw new Error('Preview dir must be an existing absolute directory.')
   const prior=servers.get(root)
   if(prior)return prior
   const chosen=Number(port)||5173
@@ -30,9 +30,10 @@ export async function previewStart(dir,port=5173){
     try{
       const pathname=decodeURIComponent((request.url||'/').split('?')[0])
       const candidate=resolve(root,'.'+pathname)
-      if(candidate!==root&&!candidate.startsWith(root+'/')){response.writeHead(403);return response.end('Forbidden')}
+      const inside=relative(root,candidate)
+      if(inside.startsWith('..')||isAbsolute(inside)){response.writeHead(403);return response.end('Forbidden')}
       let file=candidate
-      if(file===root||file.endsWith('/'))file=join(file,'index.html')
+      if(file===root||pathname.endsWith('/'))file=join(file,'index.html')
       if(!existsSync(file)||!statSync(file).isFile()){response.writeHead(404);return response.end('Not found')}
       response.writeHead(200,{'Content-Type':types[extname(file).toLowerCase()]||'application/octet-stream','Cache-Control':'no-store'})
       createReadStream(file).pipe(response)
@@ -52,22 +53,53 @@ function browserPath(){
   return candidates.find(path=>path.includes('/')?existsSync(path):spawnSync('sh',['-c',`command -v ${path}`],{stdio:'ignore'}).status===0)
 }
 
+// Runs the browser without blocking: the static servers live in this same
+// process and must keep answering while the page loads.
+function runBrowser(browser,args,timeout=20000){
+  return new Promise(done=>{
+    let stderr='',timer
+    const child=spawn(browser,args,{stdio:['ignore','ignore','pipe']})
+    child.stderr.setEncoding('utf8')
+    child.stderr.on('data',chunk=>{if(stderr.length<8e6)stderr+=chunk})
+    const finish=status=>{clearTimeout(timer);done({status,stderr})}
+    timer=setTimeout(()=>{child.kill();finish(null)},timeout)
+    child.once('error',()=>finish(null))
+    child.once('close',finish)
+  })
+}
+
 function dataDir(){return join(process.env.LOCALAPPDATA||join(homedir(),'.local','share'),'Larp Code')}
 function shotsDir(){const dir=join(dataDir(),'previews');mkdirSync(dir,{recursive:true});return dir}
 function prune(dir){const files=readdirSync(dir).filter(file=>/^\d+-[0-9a-f]{6}\.png$/.test(file)).sort().reverse();for(const file of files.slice(200))unlinkSync(join(dir,file))}
 
-export function previewScreenshot(value,{width=1280,height=720,waitMs=1500}={}){
+export async function previewScreenshot(value,{width=1280,height=720,waitMs=1500}={}){
   const url=localUrl(value).href
   const browser=browserPath()
   if(!browser)throw new Error('No Chrome or Edge found for screenshots')
   const dir=shotsDir(), file=join(dir,`${Date.now()}-${randomBytes(3).toString('hex')}.png`), profile=join(dir,`.profile-${process.pid}-${Date.now()}`)
-  const result=spawnSync(browser,['--headless=new','--disable-gpu','--no-first-run','--no-default-browser-check','--disable-background-networking',`--screenshot=${file}`,`--window-size=${Number(width)||1280},${Number(height)||720}`,`--user-data-dir=${profile}`,`--virtual-time-budget=${Math.max(0,Number(waitMs)||1500)}`,url],{stdio:'ignore',timeout:15000})
-  try{if(result.error||result.status!==0||!existsSync(file))throw new Error('Screenshot failed.')
+  const result=await runBrowser(browser,['--headless=new','--disable-gpu','--no-first-run','--no-default-browser-check','--disable-background-networking',`--screenshot=${file}`,`--window-size=${Number(width)||1280},${Number(height)||720}`,`--user-data-dir=${profile}`,`--virtual-time-budget=${Math.max(0,Number(waitMs)||1500)}`,url])
+  try{if(result.status!==0||!existsSync(file))throw new Error('Screenshot failed.')
     const data=readFileSync(file).toString('base64')
     prune(dir)
     return {url,file,width:Number(width)||1280,height:Number(height)||720,data}
   }finally{try{rmSync(profile,{recursive:true,force:true})}catch{}}
 }
 
-export function previewErrors(value){const url=localUrl(value).href;return {url,errors:sessions.get(url)?.errors||[]}}
+// Loads the page once in headless Chrome or Edge and reads its console log.
+// Chrome logs every console level the same way, so uncaught exceptions and
+// failed loads count as errors and the rest is returned as console output.
+// TODO(polish): use the DevTools protocol for levels, stacks and network errors.
+export async function previewErrors(value,{waitMs=1500}={}){
+  const url=localUrl(value).href
+  const browser=browserPath()
+  if(!browser)throw new Error('No Chrome or Edge found to load the preview')
+  const profile=join(shotsDir(),`.profile-${process.pid}-${Date.now()}`)
+  try{
+    const result=await runBrowser(browser,['--headless=new','--disable-gpu','--no-first-run','--no-default-browser-check','--disable-background-networking','--enable-logging=stderr','--v=0',`--user-data-dir=${profile}`,`--virtual-time-budget=${Math.max(0,Number(waitMs)||1500)}`,'--dump-dom',url])
+    const lines=[]
+    for(const match of String(result.stderr||'').matchAll(/CONSOLE[:(]\d+\)?\] "([\s\S]*?)", source: (.*?) \((\d+)\)$/gm))lines.push({message:match[1].slice(0,2000),source:match[2],line:Number(match[3])})
+    const bad=entry=>/^Uncaught\b|Failed to load resource|Error\b/.test(entry.message)
+    return {url,errors:lines.filter(bad).slice(0,50),console:lines.filter(entry=>!bad(entry)).slice(0,50)}
+  }finally{try{rmSync(profile,{recursive:true,force:true})}catch{}}
+}
 export function previewReload(value){const session=sessions.get(value);if(!session)throw new Error('No preview has been started.');return {url:session.url,reloadedAt:Date.now()}}

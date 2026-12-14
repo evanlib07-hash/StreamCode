@@ -2,17 +2,17 @@ import {previewStart,previewScreenshot,previewErrors,previewReload} from './prev
 import {createInterface} from 'node:readline'
 
 const tools=[
-  {name:'preview_start',description:'Start a local static preview server.',inputSchema:{type:'object',properties:{dir:{type:'string'},port:{type:'number'}},required:['dir']}},
-  {name:'preview_screenshot',description:'Capture a local preview screenshot.',inputSchema:{type:'object',properties:{url:{type:'string'},width:{type:'number'},height:{type:'number'},waitMs:{type:'number'}}}},
-  {name:'preview_errors',description:'Read preview console errors.',inputSchema:{type:'object',properties:{url:{type:'string'}}}},
-  {name:'preview_reload',description:'Signal that the current preview should reload.',inputSchema:{type:'object',properties:{}}}
+  {name:'preview_start',description:'Serve a project folder (static files, index.html) on 127.0.0.1 so you and the user can see it. Call this early when building anything visual, with the absolute project folder. Returns the URL; Larp Code shows it in Sidecar.',inputSchema:{type:'object',properties:{dir:{type:'string'},port:{type:'number'}},required:['dir']}},
+  {name:'preview_screenshot',description:'Take a screenshot of the running preview (default: the last started one) and return it as an image. Use it after meaningful visual changes and before saying visual work is done.',inputSchema:{type:'object',properties:{url:{type:'string'},width:{type:'number'},height:{type:'number'},waitMs:{type:'number'}}}},
+  {name:'preview_errors',description:'Load the preview once and return uncaught errors, failed loads and console output. Use it when the preview is blank or looks wrong.',inputSchema:{type:'object',properties:{url:{type:'string'}}}},
+  {name:'preview_reload',description:'Tell Larp Code to reload the preview the user is watching, for example after changing assets that are not code files.',inputSchema:{type:'object',properties:{}}}
 ]
 let last
 function result(value,text=JSON.stringify(value),extra=[]){return {structuredContent:value,content:[{type:'text',text},...extra]}}
 async function call(name,args={}){
   if(name==='preview_start'){last=await previewStart(args.dir,args.port);return result({url:last.url,dir:last.dir})}
-  if(name==='preview_screenshot'){const value=previewScreenshot(args.url||last?.url,args);return result({url:value.url,file:value.file,width:value.width,height:value.height},JSON.stringify({url:value.url,file:value.file,width:value.width,height:value.height}),[{type:'image',data:value.data,mimeType:'image/png'}])}
-  if(name==='preview_errors')return result(previewErrors(args.url||last?.url))
+  if(name==='preview_screenshot'){const value=await previewScreenshot(args.url||last?.url,args);return result({url:value.url,file:value.file,width:value.width,height:value.height},JSON.stringify({url:value.url,file:value.file,width:value.width,height:value.height}),[{type:'image',data:value.data,mimeType:'image/png'}])}
+  if(name==='preview_errors')return result(await previewErrors(args.url||last?.url))
   if(name==='preview_reload')return result(previewReload(last?.url))
   throw new Error('Unknown tool: '+name)
 }

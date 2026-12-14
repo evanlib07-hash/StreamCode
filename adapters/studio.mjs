@@ -158,6 +158,9 @@ export function patchText(cwd,changes){
  }).join('')
 }
 
+// Standing guidance for the larp_preview tools that Larp Code gives its Codex.
+const PREVIEW_GUIDE='When you build or change something visual (a game, page or UI), use the larp_preview tools. Call preview_start early with the absolute project folder so the user can watch it in Sidecar. Run preview_screenshot after meaningful visual changes and look at the image. If the page is blank or looks wrong, call preview_errors. Check a screenshot before saying visual work is done. Subagents doing visual work should do the same. Skip these tools for work with nothing to look at.'
+
 export function createStudio({home,projectsDir,transport=codexRPC}){
  mkdirSync(home,{recursive:true})
  const db=join(home,'chats.json')
@@ -399,7 +402,7 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
   let rt=runtime.get(s.id)
   const access=permissions(s.mode)
   if(!rt){
-   const common={cwd:p.path,model:s.model,modelProvider:'openai',...access.thread}
+   const common={cwd:p.path,model:s.model,modelProvider:'openai',developerInstructions:PREVIEW_GUIDE,...access.thread}
    const response=s.threadId?await client.call('thread/resume',{...common,threadId:s.threadId}):await client.call('thread/start',common)
    requireThat(acceptsPermissions(s.mode,response)&&response.thread?.id&&(!s.threadId||response.thread.id===s.threadId),permissionError)
    s.threadId=response.thread.id
