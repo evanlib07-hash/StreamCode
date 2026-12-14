@@ -43,6 +43,10 @@ For a source checkout, run `npm ci` with optional packages enabled. English dict
 
 The Windows x64 runtime requires the [Visual C++ 2015–2022 x64 Redistributable](https://aka.ms/vs/17/release/vc_redist.x64.exe) 14.40 or newer. If the model is missing you can explicitly choose Windows speech with an installed recognizer. If system policy blocks the native package, leave the policy in place. You can always type your prompt.
 
+## Full talk
+
+Choose **Full talk** in Main. Type in the pill or tap **F8** to toggle dictation. Hold **F8** for push-to-talk. **Escape** cancels a recording. Check the words and send the draft. The stage shows the plan, switches to the live game as the build takes shape and returns to the prompt when the task finishes. The arrow keys revisit earlier stages outside an active text edit. **Transcript** opens the conversation. In Stream safe, the microphone can still add to the private draft. Pause capture and turn protection off to read it or review a pending approval.
+
 ## Choose permissions
 
 Open the shield below the prompt. Each change applies to the next prompt. A queued follow-up keeps the choice made when it was queued.
@@ -61,6 +65,12 @@ Open the shield below the prompt. Each change applies to the next prompt. A queu
 Select **Stream safe** or press **Ctrl+Shift+S** (**Command+Shift+S** on Mac) before capturing the window. Check for the highlighted badge. Studio removes the conversation, draft, project list, account information and toasts from the page, masks paths and filters code excerpts. Private decisions show a generic alert. Pause capture before turning protection off to review a request. The game, captured windows and preview recordings may contain their own private information. Always review them yourself.
 
 Choose **Style** to switch between Terminal, Arcade and Broadcast. Terminal uses compact rows. Arcade adds pixel badges and relative token meters. Broadcast emphasizes totals and the latest activity. Your browser remembers these preferences for this address. The replay also includes all three styles.
+
+## Collect viewer ideas
+
+Open **Ideas** in Main and enter a Twitch channel. For a public YouTube live chat, enter its video ID and a YouTube Data API project key. This uses the project's quota. The key stays in the current connection's memory. Disconnect when finished. Set up the connection before capturing your window.
+
+Viewers can type `!idea add a lap timer` or `!vote 1`. The queue accepts 30 suggestions up to 180 characters each. A viewer can suggest once every 15 seconds and vote once every two seconds, with one vote per suggestion. Review the text even after filtering. **Send** on a suggestion adds a quote to your draft. Only submitting the composer sends it to Codex.
 
 ## Try the replay
 

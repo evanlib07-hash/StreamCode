@@ -2,6 +2,14 @@
 
 This supersedes preview-contract.md for the visual-preview branch. Node 22+, plain modules. The preview server runs without the optional speech runtime. Only local HTTP on 127.0.0.1, on a separate port from Studio. Keep the iframe sandbox. Treat project content as untrusted.
 
+## 3D previews
+
+Load Three.js 0.180.0 through an import map, render a lit scene immediately, and keep a demo camera or bot running until the user takes over. Provide `window.larpDemo()` returning a cleanup function. The recorder sets `?demo=1`, waits for a painted frame and reads the composited surface. Use `preserveDrawingBuffer: true` for reliable readback. Check each clip for a visible scene.
+
+Call `window.larp?.mark('car', {x,y,w,h}, canvas)` each frame with the projected bounds in canvas backing pixels. The canvas argument defaults to the first canvas. Use `null` for the rectangle when the object leaves the screen. Ask for `preview_focus` with `selector: "3d:car"`. Names use 1–64 letters, digits, underscores, dots or hyphens, cannot start with a dot, and are limited to 256 active marks. A mark covering the whole canvas is ignored. Ordinary 2D rectangles still use page CSS pixels.
+
+Listen for `larp:viewport`. Use the bridge's `pixelRatio`, skip rendering while `visible` is false, and divide mouse movement by the current `scale` on fitted previews. Request pointer lock only from a user gesture. Escape releases it. See [the fixture](../scripts/fixtures/three/index.html).
+
 ## MCP and storage
 
 All calls use the larp_preview server and structuredContent. Failed calls use isError. Clean notes of control characters and surrounding whitespace, redact secrets, limit to 80 characters. A target is either `{selector:string}` or `{rect:{x,y,w,h}}` in page CSS pixels with finite positive size.

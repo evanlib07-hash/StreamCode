@@ -31,6 +31,8 @@ See [SETUP.md](SETUP.md) for the browser version on other systems, project setup
 - Drag the game badge to float the preview over the workspace. Resize from the bottom right or double-click the badge to dock. Use the diagonal arrow for a separate window with **Always on top** on Windows.
 - Drag the dividers to resize chat, game and agents. Double-click a divider to reset it. Press **F11** for full screen.
 - Select an agent card for details. During a live build, hover it to highlight that agent’s work and versions.
+- **Full talk** centers the prompt, plan and game one at a time. Tap or hold **F8** to dictate. Use **Transcript** to review the chat.
+- **Ideas** collects suggestions and votes from Twitch or YouTube. Add a quoted suggestion to your draft, edit it and decide whether to send it.
 - Use the microphone or **Ctrl+Shift+M** to dictate up to a minute of editable text. The first use offers a one-time download for local English recognition. Windows users can also select the installed Windows recognizer if the model is missing.
 - The shield under the prompt offers **Read only**, **Default permissions**, **Approve for me** and **Full access**. Full access permits changes outside the project without prompting and requires explicit confirmation.
 - Select **Style** for Terminal, Arcade or Broadcast. Press **Ctrl+Shift+S** for **Stream safe** before capturing the window. It hides chat and filters Studio labels. Check the game pixels yourself. Pause capture before revealing private details or approvals.
