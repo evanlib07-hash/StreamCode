@@ -56,7 +56,12 @@ try{
  await server.ready
  const p=await b.newPage({viewport:{width:1320,height:800}}),errors=[]
  p.setDefaultTimeout(10000)
- p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,200))})
+ p.on('pageerror',e=>errors.push(e.message))
+ p.on('console',m=>{
+  if(m.type()!=='error')return
+  if(m.location().url.endsWith('/api/dictate')&&failRecognition&&m.text().includes('400'))return
+  console.log(m.text().slice(0,200))
+ })
  const button=name=>p.getByRole('button',{name,exact:true})
  const seen=async css=>p.locator(css).first().waitFor({state:'visible'})
  const text=async()=>console.log((await p.locator('.clip-status').allTextContents()).join(' ').slice(0,180))
@@ -65,7 +70,9 @@ try{
   assert.equal(await p.locator('.clip-stage video').evaluate(v=>v.muted),false)
  }
  const transcript='The track disappears when I turn left.'
- let modelReady=false,downloads=0
+ const corrected='The track disappears when I turn right.',manual='Please increase the contrast of the score.'
+ const editor=p.getByRole('textbox',{name:'Video transcript'})
+ let modelReady=false,downloads=0,failRecognition=false
  const dictated=[]
  await p.route('**/api/speech',route=>{
   if(route.request().postDataJSON().action==='download'){modelReady=true;downloads++}
@@ -73,6 +80,7 @@ try{
  })
  await p.route('**/api/dictate',route=>{
   dictated.push(route.request().postDataJSON().data)
+  if(failRecognition)return route.fulfill({status:400,json:{error:'No speech detected.'}})
   return route.fulfill({json:{text:transcript}})
  })
  // Generate frames directly. The test never asks the OS for camera, mic or screen access.
@@ -142,13 +150,23 @@ try{
   await p.screenshot({path:join(out,'clip-local-speech.png')})
   await button('Cancel').click();await seen('.clip-status.notice')
   assert.equal(dictated.length,0)
-  await button('Attach clip').click();await button('Download').click();await seen('.clip-badge')
+  await button('Attach clip').click();await button('Download').click()
+  await editor.waitFor()
+  assert.equal(await editor.inputValue(),transcript)
+  assert.equal(turnCount,1)
+  await editor.fill(corrected)
+  await p.screenshot({path:join(out,'clip-edit-transcript.png')})
+  await button('Attach clip').click();await seen('.clip-badge')
+  await p.locator('.clip-badge').click();await editor.waitFor()
+  assert.equal(await editor.inputValue(),corrected)
+  await editor.fill('Unsaved change')
+  await button('Close').click()
   assert.equal(downloads,1)
   assert.equal(dictated.length,1)
   checkTones(dictated[0],[440,880])
   assert.match(await p.locator('.clip-badge').innerText(),/\+ audio/)
   await button('Send').click();await button('Queue follow-up').waitFor()
-  assert(turn.input[0].text.includes(transcript))
+  assert(turn.input[0].text.endsWith(corrected))
   assert(turn.input.some(x=>x.type==='image'))
   assert(!turn.input.some(x=>x.type==='audio'))
   assert.equal(await p.locator('.file-labels').filter({hasText:'+ audio'}).count(),2)
@@ -162,11 +180,23 @@ try{
  await button('Attach clip').click()
  try{await seen('.clip-badge')}catch(e){await text();throw e}
  assert.match(await p.locator('.clip-badge').innerText(),/audio/)
- // Choosing a different model after review must also route the WAV locally.
+ // Switching models reopens the clip before sending. Simulate the Windows
+ // recognizer reporting silence and fill in the narration manually.
+ failRecognition=true
  await p.locator('#modelPick').click()
  await p.locator('.mp-row[data-value=silent]').click()
+ await button('Send').click();await editor.waitFor()
+ assert.equal(turnCount,2)
+ assert.match(await p.locator('.clip-status').innerText(),/missing narration/)
+ assert.equal(await editor.inputValue(),'')
+ await editor.fill('  ')
+ assert(await button('Update clip').isDisabled())
+ await editor.fill(manual)
+ await p.screenshot({path:join(out,'clip-manual-transcript.png')})
+ await button('Update clip').click()
+ assert.equal(turnCount,2)
  await button('Send').click();await button('Queue follow-up').waitFor()
- assert(turn.input[0].text.includes(transcript))
+ assert(turn.input[0].text.endsWith(manual))
  assert(!turn.input.some(x=>x.type==='audio'))
  assert.equal(dictated.length,2)
  checkTones(dictated.at(-1),[520])
@@ -190,8 +220,8 @@ try{
   await p.waitForTimeout(350)
   const history=readFileSync(join(home,'chats.json'),'utf8')
   assert.doesNotMatch(history,/data:(image|audio)/)
-  assert(!history.includes(transcript))
+  for(const words of [transcript,corrected,manual])assert(!history.includes(words))
  }
  assert.deepEqual(errors,[])
- console.log('Passed camera mic, mixed screen mic + tab tones, discard, unmuted review, local transcript download/cancel, audio models, queued uploads and private history.')
+ console.log('Passed camera mic, mixed screen mic + tab tones, discard, unmuted review, local transcript download/cancel, corrections, manual narration, model changes, queued uploads and private history.')
 }finally{await b.close();server.close()}

@@ -15,10 +15,15 @@ export function videoDialog({sheet,content,node,appendButton,icon,save,model,voi
  const status=node('p','','clip-status'),actions=node('div','','clip-actions'),note=node('div','','clip-note')
  const stage=node('div','','clip-stage'),player=node('video'),strip=node('div','','clip-strip')
  const audioRow=node('label'),audio=node('input'),audioLabel=node('span')
+ const editor=node('textarea','','clip-transcript-editor')
+ editor.hidden=true;editor.rows=3;editor.maxLength=80000
+ editor.setAttribute('aria-label','Video transcript')
+ editor.setAttribute('spellcheck','false')
+ editor.placeholder='Type what you said in the recording'
  const picker=node('input')
  const inputs=new Set(),caption=node('div','','clip-transcript')
  const fullTalk=()=>document.body.classList.contains('full-talk')&&!document.body.classList.contains('stream-safe')
- let stream,mixer,recorder,timeout,tick,objectURL,selected,previewing=false,interim
+ let stream,mixer,recorder,timeout,tick,objectURL,selected,previewing=false,interim,attach,editing=false
  const alive=()=>sheet.open&&!signal.aborted
  sheet.classList.add('video-dialog')
  player.playsInline=true;player.muted=true;player.disablePictureInPicture=true
@@ -28,12 +33,38 @@ export function videoDialog({sheet,content,node,appendButton,icon,save,model,voi
  audio.type='checkbox';audio.checked=true
  audioRow.append(audio,audioLabel);audioRow.className='clip-audio'
  status.setAttribute('role','status')
- content.append(stage,strip,status,audioRow,picker,actions,note)
+ content.append(stage,strip,status,audioRow,editor,picker,actions,note)
  const setNote=()=>{
   const narration=model?.audio?'audio':'a local transcript of the audio'
   note.textContent=lab?'Style lab uses a local preview. Nothing is sent to Codex.':'When you send, Codex receives up to 10 timed frames'+(audio.checked?' and '+narration:'')+'. The video stays in this tab.'
  }
- audio.onchange=setNote
+ function updateReview(){
+  editor.hidden=!editing||!audio.checked
+  attach.disabled=!editor.hidden&&!editor.value.trim()
+  setNote()
+ }
+ editor.oninput=()=>{
+  if(editor.value.trim()){
+   status.className='clip-status'
+   status.textContent='Review your transcript before attaching the clip.'
+  }
+  updateReview()
+ }
+ audio.onchange=()=>{
+  if(editing){
+   status.className='clip-status'
+   status.textContent=audio.checked?'Review your transcript before attaching the clip.':'Only the sampled frames will be attached.'
+  }
+  updateReview()
+ }
+ function editTranscript(text,error){
+  editing=true
+  editor.value=text||''
+  status.className='clip-status'+(error?' notice':'')
+  status.textContent=error?'Couldn’t transcribe the recording. Enter the missing narration below.':'Review the transcript. Correct any words before attaching the clip.'
+  updateReview()
+  editor.focus()
+ }
  function release(){
   clearTimeout(timeout);clearInterval(tick)
   if(recorder&&recorder.state!=='inactive'){recorder.onstop=null;recorder.stop()}
@@ -61,7 +92,8 @@ export function videoDialog({sheet,content,node,appendButton,icon,save,model,voi
  }
  function choices(error){
   release()
-  selected=null;previewing=false
+  selected=null;previewing=false;editing=false
+  editor.hidden=true;editor.value=''
   stage.hidden=true;strip.hidden=true;audioRow.hidden=true
   audio.disabled=false;audio.checked=true
   actions.replaceChildren();actions.className='clip-actions sources'
@@ -199,11 +231,15 @@ export function videoDialog({sheet,content,node,appendButton,icon,save,model,voi
    }
    status.textContent=clock(Math.max(1,Math.round(sample.duration)))+' · '+sample.data.length+' sampled '+(sample.data.length===1?'frame':'frames')
    action('Start over',()=>{existing=null;choices()})
-   action(existing?'Update clip':'Attach clip',commit,true)
+   attach=action(existing?'Update clip':'Attach clip',commit,true)
+   if(audio.checked&&!model?.audio&&!lab&&existing){
+    if(selected.transcript)editTranscript(selected.transcript)
+    else await commit()
+   }
   }catch(e){if(alive())choices(e.message||'Unable to decode this video. Try MP4 or WebM.')}
  }
  async function commit(){
-  if(previewing||!selected)return
+  if(previewing||!selected||attach.disabled)return
   previewing=true
   const buttons=actions.querySelectorAll('button')
   buttons.forEach(b=>b.disabled=true)
@@ -214,13 +250,21 @@ export function videoDialog({sheet,content,node,appendButton,icon,save,model,voi
    const wav=include?(selected.audio||await clipAudio(selected.blob,{signal,duration:selected.duration})):undefined
    if(!alive())return
    let transcript=include?selected.transcript:undefined
-   if(wav&&!model?.audio&&!transcript&&!lab){
+   if(wav&&!model?.audio&&!editing&&!lab){
     status.textContent='Transcribing audio locally…'
     await interim
     if(!alive())return
-    transcript=await voice.transcribe(wav)
+    if(!await voice.ensureReady())throw Error('Local transcription cancelled. Your recording is still available.')
+    if(!alive())return
+    // Keep the original WAV for playback and later model changes. Neither
+    // an inaccurate recognition nor a failed one should submit on its own.
+    selected.audio=wav
+    try{transcript=await voice.transcribe(wav)}catch{transcript=''}
+    if(alive())editTranscript(transcript,!transcript?.trim())
+    return
    }
    if(!alive())return
+   if(include&&editing)transcript=editor.value.trim()
    const bytes=url=>Math.floor((url.length-url.indexOf(',')-1)*.75)
    const size=selected.data.reduce((n,f)=>n+bytes(f.url),0)+(wav?bytes(wav):0)
    save({...selected,size,audio:wav,transcript})
@@ -230,8 +274,10 @@ export function videoDialog({sheet,content,node,appendButton,icon,save,model,voi
    status.textContent=e.message||'Couldn’t read audio. Check your recording and try again.'
    if(!selected.recorded&&/No (readable )?audio/.test(status.textContent))status.textContent='No readable audio track. Uncheck “Include video audio” to attach only the frames.'
    status.className='clip-status notice'
-   buttons.forEach(b=>b.disabled=false);audio.disabled=false
-  }finally{previewing=false}
+  }finally{
+   previewing=false
+   if(alive()){buttons.forEach(b=>b.disabled=false);audio.disabled=false;updateReview()}
+  }
  }
  if(existing)void review(existing.blob)
  else if(file)void review(file)
