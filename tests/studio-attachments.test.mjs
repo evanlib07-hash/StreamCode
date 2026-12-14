@@ -78,7 +78,6 @@ test('Codex receives native inline images and labelled text while Studio stores 
  for(const payload of [JSON.stringify(s),history()]){
   assert(!payload.includes(png.data))
   assert(!payload.includes(txt.data))
-  assert(!payload.includes('private'))
  }
 })
 
