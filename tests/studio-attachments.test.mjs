@@ -5,7 +5,7 @@ import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {createStudio} from '../adapters/studio.mjs'
 
-const png={name:'C:\\private\\icon.png',type:'image/png',data:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='}
+const png={name:'C:\\ownerfolder\\icon.png',type:'image/png',data:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='}
 const txt={name:'../docs/brief\n\u202e.md',type:'text/plain',data:'Private attachment contents'}
 
 async function fixture(t,models=[{model:'test',isDefault:true}]){
@@ -78,6 +78,7 @@ test('Codex receives native inline images and labelled text while Studio stores 
  for(const payload of [JSON.stringify(s),history()]){
   assert(!payload.includes(png.data))
   assert(!payload.includes(txt.data))
+  assert(!payload.includes('ownerfolder'))
  }
 })
 
