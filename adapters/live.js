@@ -87,10 +87,34 @@
     watched=elements
   }
   function later(){
-    if(!pending&&targets.size)pending=requestAnimationFrame(()=>{pending=0;measure()})
+    if(!pending&&(host||targets.size))pending=requestAnimationFrame(()=>{pending=0;measure()})
   }
   if(window.MutationObserver)new MutationObserver(later).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style','hidden'],characterData:true})
+  // Only embedded Studio previews opt into fitting. Standalone games and
+  // capture sessions retain their own viewport and scrolling behavior.
+  let lastSize=''
+  function fitPreview(){
+    const root=document.documentElement
+    root.style.setProperty('overflow','hidden','important')
+    const resize=new ResizeObserver(later)
+    resize.observe(root)
+    resize.observe(document.body)
+    later()
+  }
   function measure(){
+    if(host&&document.body){
+      const root=document.documentElement,body=document.body
+      const width=root.scrollWidth
+      // scrollHeight floors at the viewport height. Let a shorter body
+      // release space when the game replaces a tall screen.
+      const height=root.scrollHeight>innerHeight?root.scrollHeight:
+        Math.ceil(body.getBoundingClientRect().top+body.scrollHeight+(parseFloat(getComputedStyle(body).marginBottom)||0))
+      const key=[width,height,innerWidth,innerHeight].join()
+      if(lastSize!==key){
+        lastSize=key
+        send('size',{width,height})
+      }
+    }
     const elements=new Set()
     for(const [id,target] of targets){
       let rect
@@ -200,7 +224,7 @@
   })
   addEventListener('message',({source,origin,data})=>{
     if(parent===window||source!==parent||!data||typeof data!=='object')return
-    if(!host&&data.larp==='hello'&&/^http:\/\/127\.0\.0\.1:\d+$/.test(origin)&&origin!==location.origin)host=origin
+    if(!host&&data.larp==='hello'&&/^http:\/\/127\.0\.0\.1:\d+$/.test(origin)&&origin!==location.origin){host=origin;fitPreview()}
     if(origin!==host)return
     if(data.larp==='hello'||data.larp==='demo'){
       if(typeof data.demo==='boolean')setMode(data.demo)

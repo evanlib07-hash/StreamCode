@@ -242,7 +242,7 @@ export function presence(layout){
 
  function position(){
   raf=0
-  const origin=layer.getBoundingClientRect(),box=media.getBoundingClientRect()
+  const origin=layer.getBoundingClientRect(),box=(frame.hidden?media:frame).getBoundingClientRect()
   const w=box.width,h=box.height,ox=box.left-origin.left,oy=box.top-origin.top,occupied=[],labels=[]
   if(!w||!h)return
   const header=game.querySelector('.sc-overlay')
@@ -336,6 +336,7 @@ export function presence(layout){
  }
  const resize=new ResizeObserver(schedule)
  resize.observe(media)
+ resize.observe(frame)
  if(feed)resize.observe(feed)
  new MutationObserver(mount).observe(game,{attributes:true,attributeFilter:['class']})
  reduced.addEventListener('change',()=>{

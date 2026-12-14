@@ -30,7 +30,30 @@ export function gamePlayer(holder,onLive=()=>{}){
   if(origin)frame.contentWindow?.postMessage({larp,demo},origin)
  }
  function disconnect(){files.clear();connected=live=false}
+ // The game measures itself across the loopback origin boundary. Start
+ // each new pane size at 100% so responsive games can reflow freely.
+ let passes=0,lastFit=0
+ function resetFit(){
+  passes=0
+  frame.removeAttribute('style')
+ }
+ new ResizeObserver(resetFit).observe(holder)
+ function fit({width,height}){
+  const w=holder.clientWidth,h=holder.clientHeight
+  if(!w||!h||![width,height].every(n=>Number.isFinite(n)&&n>=0&&n<=16384))return
+  width=Math.max(w,width);height=Math.max(h,height)
+  if(width===frame.clientWidth&&height===frame.clientHeight)return
+  // Bound feedback from layouts such as 100vh plus a fixed header.
+  const now=performance.now()
+  if(now-lastFit>250)passes=0
+  lastFit=now
+  if(++passes>4)return
+  const scale=Math.min(w/width,h/height)
+  Object.assign(frame.style,{width:width+'px',height:height+'px',transformOrigin:'0 0',
+   transform:`translate(${(w-width*scale)/2}px,${(h-height*scale)/2}px) scale(${scale})`})
+ }
  frame.addEventListener('load',()=>{
+  resetFit()
   if(!origin)return
   disconnect()
   onLive({larp:'load'})
@@ -40,6 +63,7 @@ export function gamePlayer(holder,onLive=()=>{}){
   const data=event.data
   if(!origin||event.origin!==origin||event.source!==frame.contentWindow||!data)return
   switch(data.larp){
+   case 'size':return fit(data)
    case 'ready':
     if(typeof data.demo!=='boolean'||typeof data.connected!=='boolean'||!Array.isArray(data.files))return
     live=true;connected=data.connected;demo=data.demo
@@ -89,6 +113,7 @@ export function gamePlayer(holder,onLive=()=>{}){
  document.addEventListener('visibilitychange',invalidate)
  Promise.all([raceReady,document.fonts.load('800 87px Race')]).then(()=>{ready=true;invalidate()})
  function show(spec,stream){
+  resetFit()
   source=spec.kind
   origin='';disconnect()
   demo=false
