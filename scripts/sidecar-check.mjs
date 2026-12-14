@@ -120,7 +120,7 @@ try{
  })
  await p.goto(studio.url)
  await q('#account.ready').waitFor({state:'attached'})
- await q('.lc-side[aria-pressed=true]').waitFor()
+ await q('.sc-layout').waitFor()
  // Live Main waits for an agent preview instead of showing a sample game.
  await q('.sc-game[data-source=waiting] .sc-wait').waitFor({state:'visible'})
  assert.equal(await q('.sc-badge span').textContent(),'Waiting for agents')
@@ -202,24 +202,17 @@ try{
  await q('.sc-game[data-source=waiting] .sc-wait').waitFor({state:'visible'})
  assert.equal(await p.evaluate(()=>window.testCapture.track.readyState),'ended')
 
- for(const next of ['.lc-focus','.lc-split','.lc-close']){
-  await click('.sc-source')
-  await click('.sc-sources [data-act=window]')
-  await p.waitForFunction(()=>document.querySelector('.sc-media video').videoWidth===320)
-  await click(next)
-  assert(await p.evaluate(()=>window.testCapture.track.readyState==='ended'&&document.querySelector('.sc-media video').srcObject===null),'Hidden capture on '+next)
-  if(next==='.lc-close')await click('#streamMode')
-  else await click('.lc-side')
- }
- await click('.lc-split')
- await q('.lc-split[aria-pressed=true]').waitFor()
- await q('.lc-wait').waitFor()
+ await click('.sc-source')
+ await click('.sc-sources [data-act=window]')
+ await p.waitForFunction(()=>document.querySelector('.sc-media video').videoWidth===320)
+ await click('.lc-close')
+ assert(await p.evaluate(()=>window.testCapture.track.readyState==='ended'&&document.querySelector('.sc-media video').srcObject===null),'Capture left open in Chat')
  assert(!await q('.sc-game').isVisible())
- await click('.lc-side')
+ await click('#streamMode')
  await q('.sc-game').waitFor()
  assert.deepEqual(errors,[])
 
- console.log('Passed Main layout, divider, floating controls, docking, local URL validation, sandbox, simulated window capture and Stack.')
+ console.log('Passed Main layout, divider, floating controls, docking, local URL validation, sandbox and simulated window capture.')
  // SIDECAR_SHOTS=<dir> also saves building, play and review screenshots there.
  await replayBuild({p,root,origins,studio,notify,errors,record:process.argv.includes('--record'),shots:process.env.SIDECAR_SHOTS})
 }finally{

@@ -1,9 +1,7 @@
-/* Replay-specific sizing. Stack retains its compact moment selector. */
-#lc-lab .replay-sidecar,#lc-lab .replay-stack,#lc-lab .lc-clock span,#lc-lab .lc-chapters,#lc-lab .lc-clean-toggle,#lc-lab .lc-clean-leave{display:none}
-#lc-lab[data-scene=stack] .replay-stack,#lc-lab[data-scene=sidecar] .replay-sidecar,#lc-lab .lc-timeline{display:contents}
-#lc-lab[data-scene=stack] .lc-clock time b{font-weight:inherit}
+/* Replay-specific sizing. */
+#lc-lab .replay-sidecar{display:contents}
+#lc-lab .lc-clean-leave{display:none}
 #lc-lab[data-scene=sidecar]{--lc-head:clamp(58px,7.5vh,74px);--replay-pad:clamp(14px,1.42vw,32px);--replay-green:#bdff4b;grid-template-rows:var(--lc-head) minmax(0,1fr) clamp(66px,8.6vh,84px)}
-#lc-lab[data-scene=sidecar] .lc-jump{display:none}
 #lc-lab[data-scene=sidecar] #lc-controls{position:relative;z-index:4;padding:0 clamp(16px,2vw,40px);gap:clamp(11px,1.22vw,25px);background:var(--lc-base);color:#f5f6f8;border-color:var(--hair);font:14px var(--sans)}
 #lc-lab[data-scene=sidecar] #lc-controls .lc-toggle{flex:none;width:36px;height:36px;background:#17191c;color:white;border:1px solid var(--hair);border-radius:var(--ctl-radius)}
 #lc-lab[data-scene=sidecar] #lc-controls .lc-toggle:hover{background:#41444b}
@@ -15,7 +13,6 @@
 #lc-lab[data-scene=sidecar] .lc-clock b{font-weight:inherit;color:#f1f4ff}
 #lc-lab[data-scene=sidecar] .lc-timeline{position:relative;display:block;flex:1;height:44px;margin:0 1.4vw}
 #lc-lab .lc-track{position:absolute;top:11px;left:0;right:0;height:4px;border-radius:4px;background:linear-gradient(to right,var(--replay-green) var(--pos),#3e424c var(--pos))}
-#lc-lab[data-scene=stack] .lc-track{display:none}
 #lc-lab[data-scene=sidecar] #lc-controls input{position:absolute;z-index:2;left:-6px;top:2px;height:22px;width:calc(100% + 12px);background:none;margin:0}
 #lc-lab[data-scene=sidecar] #lc-controls input::-webkit-slider-thumb{background:white;box-shadow:0 0 0 2px #191b21}
 #lc-lab[data-scene=sidecar] #lc-controls input::-moz-range-thumb{background:white;width:12px;height:12px;border:2px solid #191b21;border-radius:50%}
@@ -97,7 +94,6 @@
 
 /* On phones the game and roster sit above the latest conversation. */
 @media(max-width:845px){
- #lc-lab #lc-bar nav{display:flex;flex:none}
  #lc-lab #lc-bar .lc-right,#lc-lab #lc-bar .lc-logo{flex:none}
  #lc-lab[data-scene=sidecar] main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(326px,1fr) clamp(132px,27dvh,272px);overflow:auto;scrollbar-width:thin}
  #lc-lab[data-scene=sidecar] #lc-stage{grid-area:1/1}
@@ -115,9 +111,6 @@
 }
 @media(max-width:425px){
  #lc-lab #lc-bar{padding-inline:8px;gap:4px}
- #lc-lab #lc-bar nav{padding:3px;gap:2px}
- #lc-lab #lc-bar nav .lc-focus{font-size:0;gap:0}
- #lc-lab #lc-bar nav .lc-focus svg{display:block;width:15px}
 }
 @media(max-width:340px){#lc-lab #lc-bar .lc-logo{display:none}}
 @media(max-width:845px) and (max-height:700px){

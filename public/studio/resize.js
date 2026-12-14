@@ -1,5 +1,5 @@
 // Keep the user's preferred split separate from the minimum widths of both panes.
-export function splitter(root,handle,storage,key='stackSplit'){
+export function splitter(root,handle,storage,key='mainSplit'){
  let ratio=Number(storage.getItem(key)),drag=false
  const width=()=>root.getBoundingClientRect().width
  const room=()=>root.querySelector('#room,.lc-chat').getBoundingClientRect().width

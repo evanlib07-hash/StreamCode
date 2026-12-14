@@ -7,7 +7,7 @@ const updateChat=sampleChat($('#lc-lines')),feed=sampleEvents()
 let storage
 try{storage=window.localStorage}catch{storage={getItem(){},setItem(){}}}
 splitter($('main'),$('#splitter'),storage,'replaySplit')
-const slider=$('#lc-controls input'),select=$('#lc-controls select'),play=$('.lc-toggle'),speed=$('.lc-speed')
+const slider=$('#lc-controls input'),play=$('.lc-toggle'),speed=$('.lc-speed')
 const elapsed=$('.lc-clock b'),rainButton=$('[data-a=rain]'),boostButton=$('[data-a=boost]')
 const hide=$('.lc-clean-toggle'),leave=$('.lc-clean-leave')
 const marks=chapters.map(([start,title,short],i)=>{
@@ -34,13 +34,11 @@ function paint(){
    button.setAttribute('aria-current',i===chapter?'step':'false')
   })
  }
- updateChat(stats,now,chapter)
+ updateChat(stats,chapter)
  slider.parentElement.style.setProperty('--pos',now/length*100+'%')
  slider.value=now
  elapsed.textContent=stamp(now)
  slider.setAttribute('aria-valuetext',chapters[chapter][1]+' · '+stamp(now))
- const phase=now<53?22:now<493?335:now<531?501:now<709?582:717
- if(select.value!==String(phase))select.value=phase
 }
 function updatePlay(){
  play.innerHTML=symbol(paused?'M6 4l14 8-14 8z':'M8 5v14m8-14v14')
@@ -52,7 +50,6 @@ function updatePlay(){
 }
 function jump(t){now=Math.min(length,Math.max(0,t));drift=0;previous=performance.now();paint()}
 slider.oninput=()=>jump(+slider.value)
-select.onchange=()=>{jump(+select.value);select.blur()}
 play.onclick=()=>{
  if(paused&&now===length){now=0;drift=0}
  paused=!paused;updatePlay()
@@ -77,7 +74,6 @@ document.addEventListener('keydown',e=>{
  if(e.key==='ArrowRight'||e.key==='ArrowLeft')jump(now+(e.key==='ArrowRight'?15:-15))
 })
 document.addEventListener('visibilitychange',()=>{previous=performance.now();paint()})
-new MutationObserver(paint).observe(document.body,{attributes:true,attributeFilter:['data-scene']})
 updatePlay()
 setInterval(()=>{
  const t=performance.now()

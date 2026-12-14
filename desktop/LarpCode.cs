@@ -469,14 +469,10 @@ internal sealed class Workspace : Form
         if (SameApp(uri)) {
             BeginInvoke(new Action(delegate {
                 if (IsDisposed) return;
-                if (uri.AbsolutePath == "/" && Owner is Workspace) {
-                    // Apply only the selected view, leaving the main chat and drafts intact.
-                    var parent = (Workspace)Owner;
-                    var style = Regex.Match(uri.Query, @"^\?(?:stream=1&)?view=([a-z0-9_-]{1,40})(?:&stream=1)?$");
-                    if (style.Success) {
-                        ApplyStyle(parent, style.Groups[1].Value);
-                        return;
-                    }
+                if (uri.AbsolutePath == "/" && uri.Query == "?stream=1" && Owner is Workspace) {
+                    // Return to Main without reloading its chat or unsent draft.
+                    OpenMain((Workspace)Owner);
+                    return;
                 }
                 new Workspace(uri, false).Show(this);
             }));
@@ -487,13 +483,13 @@ internal sealed class Workspace : Form
         if (user || auth) BeginInvoke(new Action(delegate { Launcher.OpenExternal(uri); }));
     }
 
-    private async void ApplyStyle(Workspace parent, string style)
+    private async void OpenMain(Workspace parent)
     {
         try {
-            await parent.view.CoreWebView2.ExecuteScriptAsync("window.dispatchEvent(new CustomEvent('larp:stream-view',{detail:'" + style + "'}))");
+            await parent.view.CoreWebView2.ExecuteScriptAsync("window.dispatchEvent(new Event('larp:open-main'))");
             if (!parent.IsDisposed) parent.BringBack();
             Close();
-        } catch { Failure("Couldn't apply the style. Try the appearance menu in your main window."); }
+        } catch { Failure("Couldn't return to Main. Open the workspace from your chat window."); }
     }
 
     private void Wire(CoreWebView2 web)

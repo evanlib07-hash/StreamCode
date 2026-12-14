@@ -51,7 +51,7 @@ async function fixture(t,models=[{model:'test',isDefault:true}]){
  return {action,state,send,starts,finish,notice,history:()=>readFileSync(db,'utf8')}
 }
 
-test('Stack closes active spans exactly once when a thread drops',async t=>{
+test('Main closes active spans exactly once when a thread drops',async t=>{
  const {send,state,notice}=await fixture(t)
  const {id}=await send({text:'Start work'})
  notice('thread/started',{thread:{id:'worker',parentThreadId:'thread'}})

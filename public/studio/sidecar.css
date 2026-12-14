@@ -7,9 +7,10 @@ body.sc-player{background:#0d1015;margin:0;height:100dvh;display:grid;place-item
 .sc-media>*:not([hidden]){display:block;object-fit:contain}
 .sc-media>*[hidden],.sc-game [hidden],.sc-sources [hidden]{display:none!important}
 .sc-game,.sc-game *,.sc-layout,.sc-layout *{box-sizing:border-box;min-width:0}
-.sc-layout{display:none;position:absolute;inset:0;grid-template-rows:var(--sc-height,70%) minmax(0,1fr);background:var(--tm-bg);container:sc-layout/inline-size}
-.lc-stage.sc-active:not(.sc-away)>.sc-layout{display:grid}
-.lc-stage.sc-active:not(.sc-away)>:not(.sc-layout){display:none!important}
+.sc-layout{display:grid;position:absolute;inset:0;grid-template-rows:var(--sc-height,70%) minmax(0,1fr);background:var(--tm-bg);container:sc-layout/inline-size}
+.sc-away>.sc-layout{grid-template-rows:minmax(0,1fr)}
+.sc-away .sc-foot{grid-row:1}
+.sc-away :is(.sc-divider,.sc-presence){display:none}
 .sc-game{--sc-head:28px;position:relative;overflow:hidden;min-height:0;background:var(--tm-bg);font:11px var(--tm-font);color:var(--tm-ink);isolation:isolate;container:game/inline-size;touch-action:auto}
 .sc-game button,.sc-sources button{display:inline-flex;align-items:center;justify-content:center;cursor:pointer;white-space:nowrap;transition:background .15s;gap:6px;border:0;font:inherit;color:inherit}
 /* The header is one terminal line: ● preview orbit/ [demo] … controls. */
@@ -77,13 +78,11 @@ body.sc-player{background:#0d1015;margin:0;height:100dvh;display:grid;place-item
 @container game (max-width:530px){.sc-badge:has(.sc-mode:not([hidden])) b{display:none}}
 @container game (max-width:380px){.sc-badge:has(.sc-mode[hidden]) span{display:none}.sc-actions button.sc-source{width:22px;padding:0}}
 @media(min-width:735px){
- body.lc-on[data-scene=sidecar]:not(.lc-expanded) #studio.solo:not(.display){--split-col:clamp(300px,var(--chat-split,clamp(316px,24.7vw,480px)),100% - 342px)}
+ body.lc-on[data-scene=sidecar] #studio.solo:not(.display){--split-col:clamp(300px,var(--chat-split,clamp(316px,24.7vw,480px)),100% - 342px)}
 }
 #lc-lab[data-scene=sidecar] main{--split-col:clamp(300px,var(--chat-split,clamp(300px,24.7vw,480px)),100% - 342px)}
-@media(max-width:1000px){.lc-header .lc-right .lc-compare{font-size:0;padding:0 7px;gap:0}.lc-header .lc-right .lc-compare svg{display:block}}
 @media(max-width:850px){.lc-logo b{display:none}.lc-on .lc-logo,.lc-on .lc-right{flex:0 0 auto}}
-@media(max-width:734px){.lc-on .lc-header nav .lc-split{display:flex;font-size:12px}.lc-on .lc-header nav .lc-side{display:flex}.lc-on .lc-header nav{gap:3px}.lc-on .lc-header .lc-logo em,.lc-on .lc-header .lc-logo b{display:none}.lc-on .lc-header .lc-right .lc-compare{display:none}}
-@media(max-width:410px){.lc-on .lc-header{padding-inline:6px;gap:3px}.lc-on .lc-header nav button{padding-inline:6px;font-size:11px}.lc-on .lc-header .lc-logo{display:none}}
+@media(max-width:410px){.lc-on .lc-header{padding-inline:6px;gap:3px}.lc-on .lc-header .lc-logo{display:none}}
 .sc-wait{display:none;position:absolute;inset:0;z-index:1;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:24px;text-align:center;background:radial-gradient(ellipse at 50% 45%,#161a22 0,#0c0e13 70%);color:#e9edf2}
 .sc-game:is([data-source=waiting],[data-source=starting]):not(.sc-detached) .sc-wait{display:flex}
 .sc-wait i{width:10px;height:10px;border-radius:50%;background:#c8f560;box-shadow:0 0 0 0 #c8f56066;animation:sc-wait 1.6s ease-out infinite;margin-bottom:6px}

@@ -71,42 +71,11 @@ export function sampleEvents(){
  emit(715,'lead','finish')
  return feed.sort((a,b)=>a.t-b.t)
 }
-function stackChat(root){
- root.innerHTML=`<div class="lc-chatTitle"><svg viewBox="0 0 24 24"><path d="M3 4h18v13H9l-6 4zM8 9h8m-8 4h5"/></svg> Harbor City <span>Sample chat</span></div>
- <div class="lc-lines">
-  <div class="lc-user">Build a midnight street racer in Roblox. Give me a neon waterfront, drifting and a ton of traffic.</div>
-  <p data-at="9"><strong><i>›_</i> Codex</strong>I’ll split the city, cars and game systems across six agents.</p>
-  <div class="lc-spawn" data-at="20"><div class="lc-dots"></div><b></b></div>
-  <div class="lc-user" data-at="173">Make it feel fast. I want to hear the tires when I hit a corner.</div>
-  <p data-at="178"><strong><i>›_</i> Codex</strong>Rev and Zap are tuning the drift. Echo is syncing the tire squeal to the slip angle.</p>
-  <div class="lc-user" data-at="316">And keep the NPCs out of the road lol</div>
-  <p data-at="325"><strong><i>›_</i> Codex</strong>Pip’s moving pedestrians onto the sidewalks. I’ll check the new routes in the playtest.</p>
-  <p data-at="496"><strong><i>›_</i> Codex</strong>One wheel lost grip on a curb. I’m sending the failed test back to Zap.</p>
-  <p data-at="578"><strong><i>›_</i> Codex</strong>The grip test passed. I’ll bring the six changes together.</p>
-  <p data-at="709"><strong><i>›_</i> Codex</strong>Harbor City is ready. The waterfront route, tire audio and sidewalk checks all passed.</p>
- </div>
- <div class="lc-chatEnd"><i></i><span></span></div>`
- const scroller=root.querySelector('.lc-lines')
- let key
- return (stats,now)=>{
-  const changed=Math.floor(now)
-  if(key===changed)return
-  const follow=key==null||Math.abs(changed-key)>5||scroller.scrollHeight-scroller.clientHeight-scroller.scrollTop<48
-  key=changed
-  for(const el of root.querySelectorAll('[data-at]'))el.hidden=now<Number(el.dataset.at)
-  root.querySelector('.lc-spawn b').textContent=stats.spawned+' subagent'+(stats.spawned===1?'':'s')+' started'
-  root.querySelector('.lc-dots').replaceChildren(...stats.agents.slice(1).map(a=>{const d=document.createElement('i');d.style.background=a.color;return d}))
-  root.querySelector('.lc-chatEnd span').textContent=now>=715?'Build complete':stats.active?stats.active+' agents working':'Codex is working'
-  if(follow)scroller.scrollTop=scroller.scrollHeight
- }
-}
-
 const shape=path=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+path+'"/></svg>'
 export function sampleChat(root){
  root.className='lc-chat'
  const prompt=shape('M4 5l7 7-7 7m8 0h8')
- root.innerHTML=`<div class="replay-stack"></div>
-  <div class="replay-sidecar">
+ root.innerHTML=`<div class="replay-sidecar">
    <div class="replay-title">${shape('M21 16a2 2 0 0 1-2 2H9l-6 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z M7 8h10M7 12h6')}<b>Harbor City</b><span>Build chat</span></div>
    <div class="replay-messages"></div>
    <div class="replay-actions"><span>Try a change</span>
@@ -114,7 +83,6 @@ export function sampleChat(root){
     <button data-a="boost" aria-pressed="false">${shape('M14 2l-11 12h8l-1 8 11-13h-8z')}Boost</button>
    </div>
   </div>`
- const updateStack=stackChat(root.querySelector('.replay-stack'))
  const messages=root.querySelector('.replay-messages')
  function fit(){
   if(!messages.clientHeight)return
@@ -126,8 +94,7 @@ export function sampleChat(root){
  new ResizeObserver(fit).observe(messages)
  document.fonts.ready.then(fit)
  let previous
- return (stats,now,chapter)=>{
-  if(document.body.dataset.scene==='stack'){updateStack(stats,now);return}
+ return (stats,chapter)=>{
   const key=chapter+'-'+stats.spawned
   if(previous===key)return
   previous=key

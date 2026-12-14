@@ -37,7 +37,6 @@ const streamer=cast({header:streamHeader,stage:streamStage,wrapper:document.body
 if(!lab){
  const review=appendButton(streamHeader.querySelector('.lc-right'),'Review request',()=>{
   if(innerWidth<735)setStreaming(false)
-  else streamer.expand(false)
   $('#decision').scrollIntoView({block:'nearest'})
  },'lc-review')
  review.title='Open chat to review a pending request'
@@ -56,7 +55,6 @@ function setStreaming(enable){
   streamer.redraw()
  }else{
   streamer.leave()
-  streamer.expand(false)
   board.render(s,data.limits)
   responsive()
  }
@@ -68,7 +66,7 @@ function updateStream(){
 }
 setInterval(()=>{if(streamEnabled&&isActive()&&!document.hidden)updateStream()},1000)
 $('#streamMode').onclick=()=>setStreaming(true)
-window.addEventListener('larp:stream-view',e=>{streamer.selectScene(e.detail);setStreaming(true)})
+window.addEventListener('larp:open-main',()=>setStreaming(true))
 const ready=()=>data.account?.state==='ready'
 const name=()=>data.projects?.find(p=>p.id===project)
 const alertText=e=>e?.message==='Failed to fetch'?'Connection lost. Check that Larp Code is running.':e.message
@@ -227,7 +225,7 @@ function layoutForDesign(){
 }
 function responsive(){studio.classList.toggle('collapsed',tablet.matches||streamEnabled);layoutForDesign()}
 showDesign(design,true)
-if(!lab&&(params.has('style')||params.has('view')))history.replaceState(null,'',location.pathname+(params.has('view')?'?stream=1':'')+location.hash)
+if(!lab&&params.has('style'))history.replaceState(null,'',location.pathname+location.hash)
 responsive()
 small.onchange=tablet.onchange=responsive
 $('#menu').onclick=$('#closeRail').onclick=$('#scrim').onclick=()=>studio.classList.toggle('collapsed')
@@ -636,12 +634,11 @@ async function refresh(force=false){
  finally{if(t===epoch)pollTimer=setTimeout(()=>refresh(),isActive()?185:1100)}
 }
 if(!lab)matchMedia('(max-width:734px)').addEventListener('change',e=>{
- if(e.matches&&streamEnabled&&!document.body.classList.contains('lc-expanded')){
+ if(e.matches&&streamEnabled){
   setStreaming(false);compactSplit=true
  }else if(!e.matches&&compactSplit)setStreaming(true)
 })
 if(!lab&&params.get('stream')!=='0'&&innerWidth>=735)setStreaming(true)
-streamHeader.querySelector('.lc-focus')?.addEventListener('click',()=>voice.cancel())
 if(lab)mock.mount({designs,switchTo,showDesign:key=>{showDesign(key);layoutForDesign()},getDesign:()=>design,refresh:()=>refresh(true)})
 if(!lab)window.addEventListener('storage',e=>{
  if(e.key==='design'&&designs.some(d=>d[0]===e.newValue)){showDesign(e.newValue,false);layoutForDesign()}
@@ -649,9 +646,9 @@ if(!lab)window.addEventListener('storage',e=>{
 document.onvisibilitychange=()=>{if(!document.hidden)refresh(true)}
 document.onkeydown=e=>{
  if(document.querySelector('dialog[open]'))return
- if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();streamer.expand(false);studio.classList.remove('collapsed');$('#search').focus();return}
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();studio.classList.remove('collapsed');$('#search').focus();return}
  if(lab&&!e.target.matches('textarea,input,select')&&/^[1-5]$/.test(e.key))$('#lab [data-theme="'+designs[Number(e.key)-1][0]+'"]').click()
- if(e.key.toLowerCase()==='n'&&(e.metaKey||e.ctrlKey)&&e.shiftKey){e.preventDefault();streamer.expand(false);switchTo('',project)}
+ if(e.key.toLowerCase()==='n'&&(e.metaKey||e.ctrlKey)&&e.shiftKey){e.preventDefault();switchTo('',project)}
  if(e.key==='Escape'&&small.matches){showBoard(false);studio.classList.add('collapsed')}
 }
 renderInputs();refresh(true)

@@ -272,7 +272,6 @@ export function sidecar(stage,choose,preview,redraw){
    visitors.update(events,stats.agents,snippets,previewSessionId,enabled)
   },
   race(next){clock=next;since=performance.now();surface.sync(clock);popup.sync();updateBadge()},
-  dock(){float(false);popup.stop()},
   leave(){
    float(false);popup.stop()
    visitors.reset();builds.reset()
