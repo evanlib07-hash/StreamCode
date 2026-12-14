@@ -1,6 +1,8 @@
 @import url("./stack.css");
 @import url("./crew.css");
 @import url("./sidecar.css");
+@import url("./timeline.css");
+@import url("./presence.css");
 @import url("./replay.css");
 @font-face{font-family:InterLC;src:url('./inter.woff2') format('woff2');font-weight:100 900;font-display:swap}
 @font-face{font-family:JetLC;src:url('../stream/fonts/jetbrains-mono-400.woff2') format('woff2');font-display:swap}

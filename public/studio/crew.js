@@ -39,6 +39,7 @@ function terminal(el){
   const status=state(a)
   const text=a.task?(a.status==='active'?'':status+' · ')+a.task:status
   el.style.setProperty('--crew-ink',ink(a))
+  el.dataset.agent=a.id
   el.dataset.phase=a.status
   face.setAttribute('d',faces[i%faces.length])
   mark.setAttribute('d',icons[a.status]||icons.active)
@@ -54,7 +55,11 @@ function terminal(el){
    put(percent,value+' ctx')
   }
   shot.hidden=!latest
-  if(latest)shot.src='/preview-shots/'+latest.file
+  if(latest){
+   const src='/preview-shots/'+encodeURIComponent(latest.file)
+   if(shot.getAttribute('src')!==src)shot.src=src
+   shot.title=latest.note||'View screenshot'
+  }
   el.title=[a.name,a.role,status,a.task,a.total.toLocaleString()+' tokens',numbers.textContent].filter(Boolean).join(' · ')
   if(el.tagName==='BUTTON')el.setAttribute('aria-label','Inspect '+el.title)
  }}
@@ -69,6 +74,7 @@ function activity(agent,events,elapsed,patch){
   let text
   switch(e.kind){
    case 'file':text=e.path+'  +'+e.added+' −'+e.removed;break
+   case 'focus':case 'ship':text=(e.kind==='ship'?'Shipped':'Focus')+' · '+e.note;break
    case 'tool':case 'handoff':text=e.task||e.tool;break
    case 'build':text=(e.ok?'Passed · ':'Failed · ')+e.label;break
    case 'spawn':text='Started';break
@@ -114,7 +120,7 @@ function navigate(list,event){
 
 export function crew(root,choose){
  root.innerHTML=`<div class="crew-bar">
-  ${icon('agents')}<b>Agents</b><span class="crew-count"></span><span class="crew-state"></span>
+  ${icon('agents')}<b>Agents</b><span class="crew-count"></span><span class="crew-overflow" hidden></span><span class="crew-state"></span>
   <span class="crew-stat">${icon('tokens')}<b></b><span>tokens</span></span>
   <span class="crew-stat">${icon('files')}<b></b><span>files</span></span>
   <button type="button" class="crew-close" hidden aria-label="Back to agents" title="Back to agents (Esc)">${icon('crashed')}</button>
@@ -145,7 +151,9 @@ export function crew(root,choose){
   }
  }
  return (stats,picked,events=[],snippets={})=>{
-  const agents=stats.agents.length>1?stats.agents.slice(1):stats.agents
+  // During a live build the lead also needs a slot to leave and return to.
+  const agents=stats.agents.length>1&&!events.some(e=>e.kind==='preview')?stats.agents.slice(1):stats.agents
+  const shotFor=id=>events.findLast(e=>e.id===id&&(e.kind==='shot'||e.kind==='ship')&&e.file)
   const focus=stats.agents.find(a=>a.id===picked)
   const working=agents.filter(a=>a.status==='active').length
   const done=agents.filter(a=>a.status==='done').length
@@ -170,7 +178,7 @@ export function crew(root,choose){
    }
    const card=cards.get(a.id)
    if(list.children[i]!==card.el)list.insertBefore(card.el,list.children[i]||null)
-   card.paint(a,i,events.findLast(e=>e.kind==='shot'&&e.id===a.id))
+   card.paint(a,i,shotFor(a.id))
   }
   empty.hidden=agents.length>0
   list.hidden=!!focus||!agents.length
