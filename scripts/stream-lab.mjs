@@ -1,6 +1,6 @@
 import {readFileSync,writeFileSync} from 'node:fs'
 import {dirname,resolve} from 'node:path'
-const read=path=>readFileSync(path,'utf8')
+const read=path=>readFileSync(path,'utf8').replaceAll('\r\n','\n')
 const url=(mime,data)=>'data:'+mime+';base64,'+Buffer.from(data).toString('base64')
 function js(path){
  return read(path).replace(/((?:\bfrom\s*|\bimport\s*(?:\(\s*)?)['"])(\.\.?\/[^'"]+\.js)(['"])/g,(_,begin,relative,end)=>
