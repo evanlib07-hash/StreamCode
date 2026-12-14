@@ -106,7 +106,20 @@
     for(const target of targets.values())if(target.mark===name){later();break}
     return true
   }
-  window.larp={mark}
+  // A renderer can pause while a clip is covering the game and avoid
+  // drawing high-DPI frames at the unscaled size of a fitted iframe.
+  let scale=1,visible=true,ratio=Math.min(devicePixelRatio,2)
+  window.larp={mark,get visible(){return visible},get scale(){return scale},get pixelRatio(){return ratio}}
+  function viewport(data){
+    const nextScale=Number.isFinite(data.scale)&&data.scale>0&&data.scale<=1?data.scale:1
+    const nextRatio=Math.max(.5,Math.min(2,devicePixelRatio)*nextScale)
+    const nextVisible=data.visible!==false
+    if(nextScale===scale&&nextRatio===ratio&&nextVisible===visible)return
+    scale=nextScale;ratio=nextRatio;visible=nextVisible
+    if(!visible&&document.pointerLockElement)document.exitPointerLock()
+    dispatchEvent(new CustomEvent('larp:viewport',{detail:{scale,visible,pixelRatio:ratio}}))
+    if(visible)later()
+  }
   function markRect(name,elements){
     const area=marks.get(name)
     if(!area)return
@@ -197,6 +210,7 @@
       hovered=next
     }
     const timer=setInterval(()=>{
+      if(!visible||document.hidden)return
       step++
       const next=document.querySelector('canvas')
       if(canvas!==next){keyboard('keyup');key=null;canvas=next}
@@ -232,6 +246,7 @@
 
   function setMode(enabled){
     if(!loaded||demo===enabled)return
+    if(enabled&&document.pointerLockElement)document.exitPointerLock()
     demo=enabled
     send('mode',{demo})
     if(typeof stop==='function')stop()
@@ -250,13 +265,18 @@
     }
   }
   function takeover(event){
-    if(!demo||!event.isTrusted)return
-    setMode(false)
-    if(event.target instanceof HTMLCanvasElement){
+    if(!event.isTrusted)return
+    if(event.key==='Escape'&&document.pointerLockElement){
+      document.exitPointerLock()
+      return
+    }
+    if(demo)setMode(false)
+    if(event.type==='pointerdown'&&event.target instanceof HTMLCanvasElement){
       if(!event.target.hasAttribute('tabindex'))event.target.tabIndex=0
       event.target.focus({preventScroll:true})
     }
   }
+  document.addEventListener('pointerlockchange',()=>send('pointer',{locked:!!document.pointerLockElement}))
   addEventListener('pointerdown',takeover,true)
   addEventListener('keydown',takeover,true)
   addEventListener('load',()=>{
@@ -268,6 +288,7 @@
     if(parent===window||source!==parent||!data||typeof data!=='object')return
     if(!host&&data.larp==='hello'&&/^http:\/\/127\.0\.0\.1:\d+$/.test(origin)&&origin!==location.origin){host=origin;fitPreview()}
     if(origin!==host)return
+    if(data.larp==='hello'||data.larp==='viewport')viewport(data)
     if(data.larp==='hello'||data.larp==='demo'){
       if(typeof data.demo==='boolean')setMode(data.demo)
       if(data.larp==='hello'){ready();send('errors',{errors})}

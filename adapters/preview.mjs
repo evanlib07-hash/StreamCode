@@ -4,7 +4,7 @@ import {homedir} from 'node:os'
 import {delimiter,extname,isAbsolute,join,relative,resolve,sep} from 'node:path'
 import {randomBytes} from 'node:crypto'
 import {spawn} from 'node:child_process'
-export {previewShip} from './preview-capture.mjs'
+export {previewShip,previewScreenshot} from './preview-capture.mjs'
 
 const servers=new Map()
 const sessions=new Map()
@@ -180,19 +180,6 @@ export function prune(dir){
   }
 }
 
-export async function previewScreenshot(value,{width=1280,height=720,waitMs=1500}={}){
-  const url=localUrl(value).href
-  const browser=browserPath()
-  if(!browser)throw new Error('No Chrome or Edge found for screenshots')
-  const dir=shotsDir(), file=join(dir,`${Date.now()}-${randomBytes(3).toString('hex')}.png`), profile=join(dir,`.profile-${process.pid}-${Date.now()}`)
-  const result=await runBrowser(browser,['--headless=new','--disable-gpu','--no-first-run','--no-default-browser-check','--disable-background-networking',`--screenshot=${file}`,`--window-size=${Number(width)||1280},${Number(height)||720}`,`--user-data-dir=${profile}`,`--virtual-time-budget=${Math.max(0,Number(waitMs)||1500)}`,url])
-  try{if(result.status!==0||!existsSync(file))throw new Error('Screenshot failed.')
-    const data=readFileSync(file).toString('base64')
-    prune(dir)
-    return {url,file,width:Number(width)||1280,height:Number(height)||720,data}
-  }finally{try{rmSync(profile,{recursive:true,force:true})}catch{}}
-}
-
 // Loads the page once in headless Chrome or Edge and reads its console log.
 // Chrome logs every console level the same way, so uncaught exceptions and
 // failed loads count as errors and the rest is returned as console output.
@@ -203,7 +190,7 @@ export async function previewErrors(value,{waitMs=1500}={}){
   if(!browser)throw new Error('No Chrome or Edge found to load the preview')
   const profile=join(shotsDir(),`.profile-${process.pid}-${Date.now()}`)
   try{
-    const result=await runBrowser(browser,['--headless=new','--disable-gpu','--no-first-run','--no-default-browser-check','--disable-background-networking','--enable-logging=stderr','--v=0',`--user-data-dir=${profile}`,`--virtual-time-budget=${Math.max(0,Number(waitMs)||1500)}`,'--dump-dom',url])
+    const result=await runBrowser(browser,['--headless=new','--no-first-run','--no-default-browser-check','--disable-background-networking','--enable-logging=stderr','--v=0',`--user-data-dir=${profile}`,`--virtual-time-budget=${Math.max(0,Number(waitMs)||1500)}`,'--dump-dom',url])
     const lines=[]
     for(const match of String(result.stderr||'').matchAll(/CONSOLE[:(]\d+\)?\] "([\s\S]*?)", source: (.*?) \((\d+)\)$/gm))lines.push({message:match[1].slice(0,2000),source:match[2],line:Number(match[3])})
     const bad=entry=>/^Uncaught\b|Failed to load resource|Error\b/.test(entry.message)

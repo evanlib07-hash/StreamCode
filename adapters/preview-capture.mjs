@@ -110,7 +110,7 @@ async function record(page,studio,png){
   const start=performance.now()
   do{
     const next=performance.now()+1000/15
-    const {data}=await page.call('Page.captureScreenshot',{format:'jpeg',quality:85,optimizeForSpeed:true})
+    const {data}=await page.call('Page.captureScreenshot',{fromSurface:true,format:'jpeg',quality:85,optimizeForSpeed:true})
     await evaluate('paint("data:image/jpeg;base64,'+data+'")')
     await delay(Math.max(0,next-performance.now()))
   }while(performance.now()-start<3700)
@@ -120,10 +120,27 @@ async function record(page,studio,png){
   return webm
 }
 
-export async function previewShip(value,{waitMs=800}={}){
+// Read the composited frame, not WebGL's back buffer (which the browser
+// can clear after presenting). Give the renderer a complete paint cycle
+// before the first shot, even if the page loaded its scene asynchronously.
+async function painted(page){
+  const {frameTree}=await page.call('Page.getFrameTree')
+  const {executionContextId}=await page.call('Page.createIsolatedWorld',{frameId:frameTree.frame.id})
+  await page.call('Runtime.evaluate',{contextId:executionContextId,awaitPromise:true,
+    expression:'new Promise(done=>{setTimeout(done,800);requestAnimationFrame(()=>requestAnimationFrame(()=>done()))})'})
+}
+
+export function previewShip(value,{waitMs=800}={}){
+  return capture(value,{width:1280,height:720,waitMs,recording:true})
+}
+export function previewScreenshot(value,{width=1280,height=720,waitMs=1500}={}){
+  const size=n=>Math.max(1,Math.min(8192,Math.round(n)))
+  return capture(value,{width:size(Number(width)||1280),height:size(Number(height)||720),waitMs,recording:false})
+}
+async function capture(value,{width,height,waitMs,recording}){
   const url=localUrl(value)
   const demo=new URL(url)
-  demo.searchParams.set('demo','1')
+  if(recording)demo.searchParams.set('demo','1')
   const executable=browserPath()
   if(!executable)throw new Error('No Chrome or Edge found for preview capture.')
   const dir=shotsDir(),profile=mkdtempSync(join(dir,'.capture-'))
@@ -147,20 +164,25 @@ export async function previewShip(value,{waitMs=800}={}){
   }
   try{
     browser=chromium(executable,profile,observe)
-    const studio=await browser.tab()
+    const studio=recording?await browser.tab():null
     page=await browser.tab()
     for(const name of ['Page','Runtime','Network'])await page.call(name+'.enable')
-    await page.call('Emulation.setDeviceMetricsOverride',{width:1280,height:720,deviceScaleFactor:1,mobile:false})
+    await page.call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false})
     const {errorText}=await page.call('Page.navigate',{url:demo.href})
     if(errorText)throw new Error('Preview navigation failed: '+errorText)
     // A still-pending asset must not block capturing an otherwise usable page.
     await Promise.race([ready,delay(6000,null,{ref:false})])
-    await delay(Math.max(0,Math.min(3000,Number(waitMs)||0)))
-    const {data}=await page.call('Page.captureScreenshot',{format:'png'})
-    const webm=await record(page,studio,data)
+    await delay(Math.max(0,Math.min(recording?3000:12000,Number(waitMs)||0)))
+    await painted(page)
+    const {data}=await page.call('Page.captureScreenshot',{format:'png',fromSurface:true})
+    const webm=recording?await record(page,studio,data):null
     const stem=join(dir,Date.now()+'-'+randomBytes(3).toString('hex'))
     const file=stem+'.png',clip=stem+'.webm'
     writeFileSync(file,data,{encoding:'base64',flag:'wx'})
+    if(!recording){
+      prune(dir)
+      return {url:url.href,file,width,height,data}
+    }
     try{writeFileSync(clip,webm,{flag:'wx'})}
     catch(error){rmSync(file,{force:true});throw error}
     prune(dir)

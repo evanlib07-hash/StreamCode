@@ -21,21 +21,31 @@ export function gamePlayer(holder,onLive=()=>{}){
  frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-pointer-lock')
  frame.setAttribute('allow','gamepad')
  frame.title='Local game preview';frame.referrerPolicy='no-referrer'
- holder.append(canvas,video,frame)
+ const hint=document.createElement('span')
+ hint.className='sc-mouse-lock';hint.hidden=true
+ hint.textContent='Esc to release mouse'
+ hint.setAttribute('role','status')
+ holder.append(canvas,video,frame,hint)
  // A loopback project is still a different, untrusted origin. Only talk to
  // the current frame, and forget its reported files whenever it navigates.
- let origin='',demo=false,connected=false,live=false
+ let origin='',demo=false,connected=false,live=false,scale=1,visible=false
  const files=new Set()
+ const game=holder.closest('.sc-game')
  function post(larp){
-  if(origin)frame.contentWindow?.postMessage({larp,demo},origin)
+  const showing=visible&&!document.hidden&&!game?.classList.contains('sc-viewing')
+  if(origin)frame.contentWindow?.postMessage({larp,demo,scale,visible:showing},origin)
  }
- function disconnect(){files.clear();connected=live=false}
+ function viewport(){post('viewport')}
+ if(game)new MutationObserver(viewport).observe(game,{attributes:true,attributeFilter:['class']})
+ document.addEventListener('visibilitychange',viewport)
+ function disconnect(){files.clear();connected=live=false;hint.hidden=true}
  // The game measures itself across the loopback origin boundary. Start
  // each new pane size at 100% so responsive games can reflow freely.
  let passes=0,lastFit=0
  function resetFit(){
   passes=0
   frame.removeAttribute('style')
+  if(scale!==1){scale=1;viewport()}
  }
  new ResizeObserver(resetFit).observe(holder)
  function fit({width,height,viewportWidth,viewportHeight}){
@@ -49,9 +59,10 @@ export function gamePlayer(holder,onLive=()=>{}){
   if(now-lastFit>250)passes=0
   lastFit=now
   if(++passes>4)return
-  const scale=Math.min(w/width,h/height)
+  scale=Math.min(w/width,h/height)
   Object.assign(frame.style,{width:width+'px',height:height+'px',transformOrigin:'0 0',
    transform:`translate(${(w-width*scale)/2}px,${(h-height*scale)/2}px) scale(${scale})`})
+  viewport()
  }
  frame.addEventListener('load',()=>{
   resetFit()
@@ -65,6 +76,9 @@ export function gamePlayer(holder,onLive=()=>{}){
   if(!origin||event.origin!==origin||event.source!==frame.contentWindow||!data)return
   switch(data.larp){
    case 'size':return fit(data)
+   case 'pointer':
+    hint.hidden=data.locked!==true
+    return
    case 'ready':
     if(typeof data.demo!=='boolean'||typeof data.connected!=='boolean'||!Array.isArray(data.files))return
     live=true;connected=data.connected;demo=data.demo
@@ -89,7 +103,7 @@ export function gamePlayer(holder,onLive=()=>{}){
   onLive(data)
  })
  const reduced=matchMedia('(prefers-reduced-motion:reduce)')
- let source='',clock={time:576,playing:!reduced.matches,rate:1},since=performance.now(),raf=0,last=-1,ready=false,visible=false
+ let source='',clock={time:576,playing:!reduced.matches,rate:1},since=performance.now(),raf=0,last=-1,ready=false
  const ctx=canvas.getContext('2d',{alpha:false})
  function redraw(now){
   raf=0
@@ -111,7 +125,7 @@ export function gamePlayer(holder,onLive=()=>{}){
   last=-1
   if(!raf&&source==='demo')raf=requestAnimationFrame(redraw)
  }
- new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;invalidate()}).observe(holder)
+ new IntersectionObserver(entries=>{visible=entries.at(-1).isIntersecting;invalidate();viewport()}).observe(holder)
  new ResizeObserver(invalidate).observe(holder)
  document.addEventListener('visibilitychange',invalidate)
  Promise.all([raceReady,document.fonts.load('800 87px Race')]).then(()=>{ready=true;invalidate()})
