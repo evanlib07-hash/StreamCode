@@ -51,15 +51,20 @@ try{
   const body=r.postDataJSON()
   sent.push([body.mode,body.confirmFullAccess])
  })
+ let state='missing',downloads=0
+ await p.route('**/api/speech',route=>{
+  const {action}=route.request().postDataJSON()
+  if(action==='download'){downloads++;state='downloading'}
+  if(action==='remove')state='missing'
+  return route.fulfill({json:{state,windows:true,bytes:5000000,total:732598624,speed:2000000}})
+ })
  await p.route('**/api/dictate',route=>{
   const {data}=route.request().postDataJSON()
   audio.push(data)
   return route.fulfill({json:{text:'example'}})
  })
  await p.addInitScript(()=>{
-  // Force the offline Windows branch on every CI platform. Replacing the
-  // mediaDevices object precludes calls to the device or permission picker.
-  Object.defineProperty(navigator,'platform',{value:'Win32'})
+  // Replacing mediaDevices precludes calls to the device or permission picker.
   window.testAudio={deny:false,tracks:[],frames:0}
   async function getUserMedia(constraints){
    if(!constraints.audio||constraints.video)throw Error('Only synthetic audio is available.')
@@ -189,7 +194,25 @@ try{
  // Discard and denial preserve the draft. Accepted dictation inserts text at
  // the selection and never sends a message on the user's behalf.
  await prompt.fill('Keep this')
+ const speech=el('.speech-sheet')
  await el('#dictate').click()
+ await visible('.speech-sheet')
+ if(process.argv.includes('--record'))await speech.screenshot({path:'.tmp/speech-download.png'})
+ await speech.getByText('Cancel',{exact:true}).click()
+ await hidden('.speech-sheet')
+ assert.equal(downloads,0)
+ assert.equal(await p.evaluate(()=>window.testAudio.tracks.length),0)
+ await el('#dictate').click()
+ await speech.getByText('Download',{exact:true}).click()
+ await visible('.speech-sheet progress')
+ assert.match(await speech.innerText(),/5.0 [/] 732.6 MB · 2.0 MB[/]s/)
+ if(process.argv.includes('--record'))await speech.screenshot({path:'.tmp/speech-progress.png'})
+ await speech.getByText('Close',{exact:true}).click()
+ await hidden('.speech-sheet')
+ await el('#dictate').click()
+ await visible('.speech-sheet progress')
+ assert.equal(downloads,1)
+ state='ready'
  await visible('#voice')
  assert(await el('#send').isDisabled())
  await el('#discardVoice').click()
@@ -224,6 +247,17 @@ try{
  await release()
  assert.equal(audio.length,1)
  assert.equal(await prompt.inputValue(),'Insert example here')
+ await el('#account').evaluate(account=>account.click())
+ await el('.speech-settings').getByText('Remove').click()
+ await el('.speech-settings').getByText('Download').waitFor()
+ await p.keyboard.press('Escape')
+ await el('#dictate').click()
+ await speech.getByText('Use Windows speech').click()
+ await visible('#voice')
+ await el('#discardVoice').click()
+ await release()
+ assert.equal(downloads,1)
+ assert.equal(sent.length,0)
 
  // Exercise cancellation, queued turns, re-selection while one is queued,
  // in-memory confirmation for a chat, and reset on switching or reloading.
@@ -269,7 +303,7 @@ try{
  await el('article').filter({hasText:'Full follow-up'}).first().waitFor({state:'attached'})
  await isMode('auto')
  assert.deepEqual(errors,[])
- console.log('Composer passed. Checked new project suggestions and draft transfer, splitter, voice input, discard, denied media, manual and automatic permissions, opt-in, queue scope and reset.')
+ console.log('Composer passed. Checked new project suggestions and draft transfer, splitter, speech download, voice input, discard, denied media, manual and automatic permissions, opt-in, queue scope and reset.')
 }catch(error){
  if(errors.length)console.error('Local fixture errors',errors)
  throw error
