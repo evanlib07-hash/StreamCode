@@ -187,6 +187,7 @@ try{
  await page.waitForFunction(x=>Math.abs(document.querySelector('.sc-focus').getBoundingClientRect().x-x)>35,fullStart.x)
  await page.mouse.move(0,0)
  await save('full-talk')
+ assert.deepEqual(await q('.sc-error-list li').allTextContents(),[])
  await q('.ft-main').click()
  await q('body:not(.full-talk) .sc-crew').waitFor()
  assert.deepEqual(errors,[])

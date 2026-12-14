@@ -47,7 +47,9 @@ export function gamePlayer(holder,onLive=()=>{}){
   frame.removeAttribute('style')
   if(scale!==1){scale=1;viewport()}
  }
- new ResizeObserver(resetFit).observe(holder)
+ // Resizing an iframe while Chromium is delivering resize notifications
+ // can interrupt the game's own ResizeObservers during a mode switch.
+ new ResizeObserver(()=>{if(frame.hasAttribute('style'))requestAnimationFrame(resetFit)}).observe(holder)
  function fit({width,height,viewportWidth,viewportHeight}){
   if(viewportWidth!==frame.clientWidth||viewportHeight!==frame.clientHeight)return
   const w=holder.clientWidth,h=holder.clientHeight
