@@ -1,17 +1,25 @@
 // Exercise the live Sidecar UI with local fixtures only. No Codex, mic or desktop capture.
 import assert from 'node:assert/strict'
 import {createServer} from 'node:http'
-import {mkdirSync,mkdtempSync} from 'node:fs'
+import {mkdirSync,mkdtempSync,writeFileSync} from 'node:fs'
 import {join,resolve} from 'node:path'
 import {serveStudio} from '../studio.mjs'
 import {browser} from './browser.mjs'
 
-function transport(){
- return {async start(){},close(){},async call(method){
+let notify=()=>{}
+function transport({onNotification}){
+ notify=onNotification
+ return {async start(){},close(){},async call(method,params){
   switch(method){
    case 'account/read':return {account:{type:'chatgpt',planType:'plus'}}
    case 'model/list':return {data:[{model:'synthetic',displayName:'Test',isDefault:true}]}
    case 'account/rateLimits/read':return {rateLimits:{}}
+   case 'thread/start':return {thread:{id:'thread'},modelProvider:'openai',sandbox:{type:'workspaceWrite'}}
+   case 'turn/start':{
+    const turn={id:'fixture-turn'}
+    notify('turn/started',{threadId:'thread',turn})
+    return {turn}
+   }
    default:throw Error('Unexpected provider method '+method)
   }
  }}
@@ -19,6 +27,9 @@ function transport(){
 
 mkdirSync('.tmp',{recursive:true})
 const root=mkdtempSync(resolve('.tmp/sidecar-check-'))
+const home=join(root,'home')
+mkdirSync(join(root,'previews'),{recursive:true})
+writeFileSync(join(root,'previews','1-a1b2c3.png'),Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64'))
 const game=createServer((req,res)=>{
  res.writeHead(200,{'content-type':'text/html','cache-control':'no-store'})
  res.end('<!doctype html><title>Test game</title><button style="margin:90px;width:120px;height:60px" onclick="this.textContent=1">0</button>')
@@ -28,7 +39,7 @@ let studio,b
 try{
  await new Promise((ok,no)=>game.once('error',no).listen(0,'127.0.0.1',ok))
  const gameURL='http://127.0.0.1:'+game.address().port
- studio=await serveStudio({home:join(root,'home'),projectsDir:join(root,'projects'),transport})
+ studio=await serveStudio({home,projectsDir:join(root,'projects'),transport})
  await studio.ready
  b=await browser(['--mute-audio','--disable-audio-input'])
  const context=await b.newContext({viewport:{width:1440,height:900}})
@@ -200,7 +211,29 @@ try{
  await click('.lc-side')
  await q('.sc-game').waitFor()
  assert.deepEqual(errors,[])
- console.log('Passed Sidecar default, divider persistence, floating controls, docking, preview channel, URL checks, sandboxed game, simulated window capture and Stack toggle.')
+
+ // Fixture: feed one real-looking preview_start and one worker screenshot through
+ // the adapter so the agent preview affordances are exercised by this UI check.
+ const html=await (await fetch(studio.url+'/')).text()
+ const nonce=html.match(/name="studio" content="([^"]+)"/)?.[1]
+ const api=async(method,body={})=>await (await fetch(studio.url+'/api/'+method,{method:'POST',headers:{'content-type':'application/json','origin':studio.url,'x-studio':nonce},body:JSON.stringify(body)})).json()
+ const project=(await api('state')).projects[0].id
+ const {id}=await api('send',{project,text:'Preview fixture'})
+ notify('thread/started',{thread:{id:'worker',parentThreadId:'thread',agentNickname:'Scout',agentRole:'UI'}})
+ notify('item/completed',{threadId:'thread',item:{id:'preview',type:'dynamicToolCall',server:'larp_preview',tool:'preview_start',status:'completed',result:{structuredContent:{url:gameURL}}}})
+ notify('item/completed',{threadId:'worker',item:{id:'shot',type:'dynamicToolCall',server:'larp_preview',tool:'preview_screenshot',status:'completed',result:{structuredContent:{file:'1-a1b2c3.png'}}}})
+ notify('turn/completed',{threadId:'thread',turn:{id:'fixture-turn',status:'completed'}})
+ await p.goto(studio.url+'/?stream=1&view=sidecar#'+encodeURIComponent(id))
+ await q('.crew-shot:not([hidden])').waitFor({state:'visible'})
+ assert.equal(await q('.crew-shot:not([hidden])').count(),1)
+ assert.equal(await q('.crew-shot:not([hidden])').getAttribute('src'),'/preview-shots/1-a1b2c3.png')
+ assert.equal(await q('.sc-badge b').textContent(),'Agent preview')
+ await click('.sc-source')
+ await q('.sc-sources [data-act=agent]').waitFor({state:'visible'})
+ await p.screenshot({path:'docs/refinement/round2/agent-preview-1600x1000.png'})
+ await p.setViewportSize({width:900,height:900})
+ await p.screenshot({path:'docs/refinement/round2/agent-preview-900x900.png'})
+ console.log('Passed Sidecar default, divider persistence, floating controls, docking, preview channel, URL checks, sandboxed game, simulated window capture, Stack toggle and agent preview fixture.')
 }finally{
  await b?.close()
  studio?.close()

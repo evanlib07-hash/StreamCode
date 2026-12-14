@@ -25,7 +25,7 @@
 .lc-right{justify-content:flex-end}
 .lc-header .lc-right .lc-obs{background:var(--acid);color:#121807;padding-inline:15px;font-weight:710}
 .lc-header .lc-right .lc-obs:hover{background:#d5ff96}
-.lc-header .lc-right .lc-obs:disabled{background:#1d2227;color:#898f97;cursor:default}
+.lc-header .lc-right .lc-obs:disabled{background:#171b20;color:#aeb7c4;border:1px dashed #596473;opacity:1;cursor:not-allowed}
 .lc-right .lc-compare svg{width:15px}
 .lc-header nav{gap:3px;border:1px solid #292c32;background:#090b0d;padding:4px;border-radius:12px}
 .lc-header nav button,.lc-right button,.lc-compare{font:570 13px/1 var(--sans);color:#a5abb5;padding:0 clamp(9px,1vw,21px);height:34px;justify-content:center;gap:8px;border-radius:8px;white-space:nowrap;text-decoration:none}
