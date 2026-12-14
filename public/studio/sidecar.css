@@ -3,6 +3,9 @@ body.sc-player{background:#0d1015;margin:0;height:100dvh;display:grid;place-item
 #waiting{z-index:2;padding:10px 16px;background:#0b0d11;border-radius:8px}
 .sc-media,.sc-media>*{position:absolute;inset:0;width:100%;height:100%;border:0}
 .sc-game>.sc-media{inset:var(--sc-head) 0 0;height:auto}
+/* Manual play gets a footer as tall as the current style's header. Fit the
+   game into the remaining space so its last row stays visible and clickable. */
+.sc-game.sc-manual>.sc-media{bottom:var(--sc-head)}
 .sc-media>canvas{object-fit:fill}
 .sc-media>.sc-mouse-lock{inset:14px auto auto 50%;transform:translateX(-50%);width:max-content;height:auto;z-index:3;pointer-events:none;background:#0b0c0bea;color:#fff;border:1px solid #ffffff40;border-radius:4px;padding:5px 9px;font:500 12px system-ui}
 .sc-media>*:not([hidden]){display:block;object-fit:contain}

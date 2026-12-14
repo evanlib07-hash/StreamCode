@@ -155,6 +155,15 @@ try{
  // Click the open sky, away from the moving, hoverable focus label.
  await page.mouse.click(bounds.x+bounds.width*.3,bounds.y+bounds.height*.3)
  await q('.sc-mouse-lock').waitFor()
+ // A game's keyboard legend can sit flush with its last row. Manual status
+ // must sit below the fitted frame, including after the iframe resize pass.
+ await q('.sc-status').waitFor()
+ await page.waitForFunction(()=>{
+  const media=document.querySelector('.sc-media').getBoundingClientRect()
+  const frame=document.querySelector('.sc-media iframe').getBoundingClientRect()
+  const strip=document.querySelector('.sc-status').getBoundingClientRect()
+  return Math.abs(media.bottom-strip.top)<1&&frame.bottom<=strip.top+1&&frame.top>=media.top-1
+ })
  await page.mouse.move(box.x+box.width*.6,box.y+box.height*.4,{steps:5})
  await game.waitForFunction(()=>!window.sceneState.demo&&window.sceneState.yaw!==0)
  for(const [key,axis,sign] of [['w','z',-1],['a','x',-1],['s','z',1],['d','x',1]]){
@@ -168,6 +177,8 @@ try{
  await q('.sc-mouse-lock').waitFor({state:'hidden'})
  await q('.sc-watch-demo').click()
  await frame.locator('body[data-demo=on]').waitFor()
+ await q('.sc-status').waitFor({state:'hidden'})
+ assert.equal((await q('.sc-media').boundingBox()).height,panel.height,'Demo reclaims the manual status row')
  // Switching to Full talk keeps the same running WebGL context. Exercise
  // fit again at 720p and verify the projected box moves in Build too.
  await q('.ft-full').click()

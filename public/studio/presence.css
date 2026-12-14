@@ -57,7 +57,7 @@
 
 /* Play mode: one status line, and o brings the boxes back. */
 .sc-status{
- position:absolute;left:0;right:0;bottom:0;z-index:6;display:flex;align-items:center;gap:14px;
+ position:absolute;left:0;right:0;bottom:0;height:var(--sc-head);z-index:6;display:flex;align-items:center;gap:14px;
  padding:3px 10px;background:#0b0c0bd9;border-top:1px solid var(--tm-line);
  font:400 11px/18px var(--tm-font);color:var(--tm-dim);white-space:nowrap;overflow:hidden
 }

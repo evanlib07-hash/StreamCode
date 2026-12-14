@@ -56,7 +56,7 @@
 .sc-feed,.sc-effects{position:absolute;z-index:2;pointer-events:none}
 .sc-feed{left:10px;bottom:10px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;max-width:min(380px,100% - 20px)}
 .sc-manual:not(.sc-overlay-shown) :is(.sc-feed,.sc-effects){display:none}
-.sc-manual .sc-feed{bottom:36px}
+.sc-manual .sc-feed{bottom:calc(var(--sc-head) + 10px)}
 .sc-edit{display:flex;align-items:baseline;gap:1ch;padding:1px 8px;max-width:100%;border-left:2px solid var(--author);background:#0b0c0bd9;color:var(--tm-ink);font:400 11px/18px var(--tm-font)}
 .sc-edit b{font-weight:400;color:var(--author);text-transform:lowercase}
 .sc-edit :is(b,span){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
