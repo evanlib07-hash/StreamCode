@@ -380,7 +380,7 @@ function openClip(file,existing){
  if(!existing&&paper.some(x=>x.type===clipType))return toast('Remove the attached clip before adding another.')
  const source=id||project
  openSheet('Video prompt')
- videoDialog({sheet,content,node,appendButton,icon,model:selectedModel(),withAudio:data.models?.find(m=>m.audio),lab,file,existing,save:item=>{
+ videoDialog({sheet,content,node,appendButton,icon,voice,model:selectedModel(),withAudio:data.models?.find(m=>m.audio),lab,file,existing,save:item=>{
   if(source!==(id||project))throw Error('The active conversation changed. Reopen this clip in your new chat.')
   const other=paper.filter(x=>x!==existing)
   if(other.reduce((n,x)=>n+x.size,item.size)>6*1024*1024)throw Error('Files must total 6 MB or less. Try a shorter clip.')
@@ -428,10 +428,22 @@ $('#compose').onsubmit=async e=>{
  if($('#send').disabled)return
  const text=box.value,initial=id,initialProject=project
  const queueing=isActive(),sending=paper
- if(sending.some(item=>item.audio)&&!selectedModel()?.audio)return toast('Choose a model with audio support or turn off audio in your clip.')
- const args={id,project,text,attachments:sending.map(({name,type,data,duration,audio})=>({name,type,data,duration,audio})),model:$('#model').value,effort:$('#effort').value,...access.params()}
+ const model=$('#model').value,allowAudio=selectedModel()?.audio
+ const args={id,project,text,attachments:[],model,effort:$('#effort').value,...access.params()}
  busy=true;renderInputs()
  try{
+  for(const item of sending){
+   const {name,type,data,duration}=item,attachment={name,type,data,duration}
+   if(item.audio&&allowAudio)attachment.audio=item.audio
+   else if(item.audio||item.transcript){
+    // The user may have changed models after reviewing the clip.
+    attachment.transcript=item.transcript||await voice.transcribe(item.audio)
+   }
+   args.attachments.push(attachment)
+  }
+  if(id!==initial||project!==initialProject||paper!==sending||box.value!==text||$('#model').value!==model||queueing!==isActive()){
+   return toast('The conversation changed while preparing audio. Review the draft before sending.')
+  }
   const reply=await api(queueing?'queue':'send',args)
   if(queueing)queuedDrafts.set(initial,{text,files:sending})
   if(id===initial&&project===initialProject){

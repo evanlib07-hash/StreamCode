@@ -34,7 +34,7 @@ See [SETUP.md](SETUP.md) for the browser version on other systems, project setup
 - Use the microphone or **Ctrl+Shift+M** to dictate up to a minute of editable text. The first use offers a one-time download for local English recognition. Windows users can also select the installed Windows recognizer if the model is missing.
 - The shield under the prompt offers **Read only**, **Default permissions**, **Approve for me** and **Full access**. Full access permits changes outside the project without prompting and requires explicit confirmation.
 - To stream, capture the Larp Code window in OBS. Review the chat, agent labels, files and code excerpts before sharing.
-- Use the video button next to the paperclip to record a screen, use the camera or attach a clip. Review the sampled frames and optional audio before sending or queuing a prompt.
+- Use the video button next to the paperclip to record a screen, use the camera or attach a clip. Review the sampled frames and sound before sending. Models without audio support receive the locally transcribed narration.
 
 ## Build and test
 

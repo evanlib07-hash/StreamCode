@@ -101,7 +101,15 @@ function preparePrompt({text='',attachments=[]}){
     requireThat(isClipAudio(decode('audio/wav',file.audio)),'Use up to 60 seconds of mono 16 kHz PCM16 WAV audio.')
     label.audio=true
    }
-   const context=label.audio?'. The accompanying audio contains the clip’s narration on the same timeline.':', without audio.'
+   if(file.transcript!==undefined){
+    const {transcript}=file
+    requireThat(!label.audio&&typeof transcript==='string'&&transcript.trim()&&!transcript.includes('\0'),'Use one non-empty transcript or a WAV recording.')
+    chars+=transcript.length
+    requireThat(chars<=80000,'Text attachments can total up to 80,000 characters.')
+    label.transcript=true
+   }
+   const context=label.audio?'. The accompanying audio contains the clip’s narration on the same timeline.':
+    label.transcript?'. Local transcript of the recording:\n'+file.transcript.trim():', without audio.'
    input.push(textInput('Video attachment: '+name+' ('+duration+' seconds). The following images are sampled frames in chronological order'+context))
    let previous=-1
    for(const frame of data){
@@ -115,7 +123,7 @@ function preparePrompt({text='',attachments=[]}){
    labels.push(label)
    continue
   }
-  requireThat(typeof data==='string'&&file.audio===undefined,'Invalid attachment.')
+  requireThat(typeof data==='string'&&file.audio===undefined&&file.transcript===undefined,'Invalid attachment.')
   if(type==='text/plain'){
    chars+=data.length
    requireThat(chars<=80000,'Text attachments can total up to 80,000 characters.')
@@ -431,7 +439,7 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
  function chooseModel(model,prompt){
   const choice=models.find(m=>m.id===model)||(!model&&(models.find(m=>m.default)||models[0]))
   requireThat(choice,'Select an available model.')
-  requireThat(choice.audio||!prompt.labels.some(file=>file.audio),'This model does not accept audio. Choose an audio-capable model or send a silent clip.')
+  requireThat(choice.audio||!prompt.labels.some(file=>file.audio),'This model does not accept audio. Reopen the clip to transcribe it locally.')
   return choice
  }
  function startSession(request){

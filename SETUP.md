@@ -90,7 +90,7 @@ The browser launcher prints the loopback address, normally [127.0.0.1:4174](http
 
 Click the video icon beside the paperclip to record your screen or camera, or choose a clip up to 60 seconds long. You can also drag a video into chat. Review the preview and click **Attach clip**. Type a question if you like, then send or queue it. Click the attached thumbnail to review it again.
 
-The original video stays in the browser. Codex receives up to ten sampled frames with timestamps. With a model that supports audio, you can opt in to recording your microphone or including an uploaded clip’s audio. Screen recording captures no system audio. Review the frames and audio for private details before sending. Larp Code saves the clip name, length, frame count and audio indicator in your local chat. Codex manages its own thread history.
+The original video stays in the browser. Codex receives up to ten sampled frames with timestamps. Camera and screen recordings request microphone audio. When offered, shared tab or system sound is mixed with your voice. Audio-capable models receive the recording’s sound. Other models receive the local transcript with the frames. The app offers the speech download if needed. Review the frames and audio for private details before sending. Larp Code saves the clip name, length, frame count and audio indicator in your local chat. Codex manages its own thread history.
 
 For recording, use a browser that supports the selected source, such as desktop Edge or Chrome. Allow camera, microphone or screen access only for the source you want to use. File selection also works without capture permissions.
 
