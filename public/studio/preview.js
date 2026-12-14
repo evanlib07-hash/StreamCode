@@ -1,8 +1,10 @@
+import {fullTalk} from './full-talk.js'
 import {cast,symbol,stamp} from './stream-ui.js'
 import {splitter} from './resize.js'
 import {sampleChat,sampleEvents,sampleSnippets,chapters,length} from './stream-demo.js'
 const $=s=>document.querySelector(s)
 const visual=cast({header:$('#lc-bar'),stage:$('#lc-stage'),wrapper:document.body,preview:true})
+const full=fullTalk({header:$('#lc-bar'),stage:$('#lc-stage'),replay:true})
 const updateChat=sampleChat($('#lc-lines')),feed=sampleEvents()
 let storage
 try{storage=window.localStorage}catch{storage={getItem(){},setItem(){}}}
@@ -35,6 +37,10 @@ function paint(){
   })
  }
  updateChat(stats,chapter)
+ // The same replay clock drives each prompt, reply and in-game segment.
+ const [start,,,prompt,reply]=chapters[chapter]
+ const segment=now-start<4||now>=715?'talk':now-start<10?'plan':'build'
+ full.update({stats,sample:{segment,prompt:now>=715?'What should we change next?':prompt,reply}})
  slider.parentElement.style.setProperty('--pos',now/length*100+'%')
  slider.value=now
  elapsed.textContent=stamp(now)
@@ -49,6 +55,7 @@ function updatePlay(){
  paint()
 }
 function jump(t){now=Math.min(length,Math.max(0,t));drift=0;previous=performance.now();paint()}
+$('.ft-full').addEventListener('click',()=>jump(chapters[chapter][0]))
 slider.oninput=()=>jump(+slider.value)
 play.onclick=()=>{
  if(paused&&now===length){now=0;drift=0}

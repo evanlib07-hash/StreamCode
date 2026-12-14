@@ -1,0 +1,126 @@
+// The stage owns presentation only. The original composer, approval controls
+// and preview iframe stay mounted through every mode and segment change.
+const modeKey='larp-full-talk'
+const put=(el,text)=>{if(el.textContent!==text)el.textContent=text}
+const stages=['talk','plan','build']
+export function fullTalk({header,stage,voice,lab,showMain,privacy,talk,replay=false}){
+ if(lab)return {enabled:false,restore(){},update(){}}
+ const body=document.body
+ const modes=document.createElement('nav')
+ modes.className='ft-switch'
+ modes.setAttribute('aria-label','Workspace mode')
+ modes.innerHTML='<button type="button" class="ft-main" aria-pressed="true">Main</button><button type="button" class="ft-full" aria-pressed="false">Full talk</button>'
+ header.querySelector('.lc-logo').after(modes)
+ const [main,full]=modes.children
+ const panel=document.createElement('section')
+ panel.className='ft-panel'
+ panel.innerHTML=`<div class="ft-plan" role="status"><div><small><i></i> Codex</small>
+  <p></p><div class="ft-team"></div></div></div>
+  <div class="ft-stats"></div><div class="ft-ship" role="status" hidden></div>
+  <button class="ft-return" type="button" hidden></button>
+  ${replay?'<div class="ft-sample"><p></p></div>':''}`
+ stage.append(panel)
+ const q=s=>panel.querySelector(s)
+ const team=q('.ft-team'),plan=q('.ft-plan p'),stats=q('.ft-stats'),ship=q('.ft-ship'),back=q('.ft-return')
+ const failure=document.createElement('div')
+ failure.className='ft-error';failure.hidden=true;failure.setAttribute('role','alert')
+ failure.innerHTML='<strong>Task stopped</strong><p></p><button type="button">Dismiss</button>'
+ body.append(failure)
+ let enabled=false,latest={},live='talk',override=null,turn,hasBuild=false,dismissed=false,lastShip,shipTimer
+ failure.lastChild.onclick=()=>{failure.hidden=true;dismissed=true}
+ function peek(value){
+  override=value===live?null:value
+  render()
+ }
+ function step(direction){
+  // The final Talk follows Build. Peeking from it goes back through the
+  // finished game and plan until the user returns to the live segment.
+  const end=live==='talk'&&turn?(hasBuild?3:2):stages.indexOf(live)
+  const next=(override?stages.indexOf(override):end)+direction
+  if(next>=0)peek(next>=end?null:stages[next])
+ }
+ const ui=talk?.({header,stage,voice,privacy,showTalk:()=>peek('talk'),step,resume:()=>peek(null)})
+ back.onclick=()=>peek(null)
+ function render(){
+  const {session,stats:usage,sample}=latest
+  const safe=!!privacy?.enabled
+  const segment=override||live
+  if(enabled)body.dataset.segment=segment
+  else delete body.dataset.segment
+  back.hidden=!override
+  put(back,'Return to '+live)
+  ui?.update({enabled,segment,session})
+  failure.hidden=!enabled||safe||dismissed||session?.status!=='error'
+  put(failure.querySelector('p'),failure.hidden?'':session.messages.findLast(m=>m.role==='notice')?.text||'Open the transcript for details.')
+  const planning=enabled&&segment==='plan'
+  const agents=usage?.agents.filter(a=>a.id!=='lead'&&a.role!=='Lead')||[]
+  const messages=session?.messages||[]
+  const start=messages.findLastIndex(m=>m.role==='user')
+  const reply=planning&&!safe?(sample?.reply||messages.slice(start+1).findLast(m=>m.role==='assistant')?.text):''
+  const line=reply?.trim()||'Planning the next change…'
+  put(plan,planning?(line.length>450?'…'+line.slice(-450).replace(/^\S*\s/,''):line):'')
+  const people=planning?agents.slice(0,6):[]
+  const names=people.map((a,i)=>safe?'Agent '+(i+1):a.name)
+  if(team.dataset.key!==JSON.stringify(names)){
+   team.dataset.key=JSON.stringify(names)
+   team.replaceChildren(...people.map((a,i)=>{
+    const badge=document.createElement('span')
+    badge.style.setProperty('--agent',a.color)
+    badge.textContent=names[i]
+    return badge
+   }))
+  }
+  if(sample)put(q('.ft-sample p'),sample.prompt)
+  if(usage)put(stats,usage.spawned+' subagent'+(usage.spawned===1?'':'s')+'   ·   '+usage.total.toLocaleString('en-US')+' tokens   ·   '+(usage.estimated?'≈':'')+'$'+usage.cost.toFixed(2))
+  const shipped=session?.events.findLast(e=>e.kind==='ship')
+  const key=shipped&&session.id+'-'+shipped.t
+  if(key!==lastShip){
+   lastShip=key
+   clearTimeout(shipTimer)
+   ship.hidden=!shipped||!enabled||segment!=='build'||session.events.indexOf(shipped)<(messages[start]?.eventStart||0)
+   if(!ship.hidden)shipTimer=setTimeout(()=>ship.hidden=true,4200)
+  }
+  put(ship,ship.hidden?'':safe?'New version shipped':'Shipped · '+(shipped.note||'New version'))
+ }
+ function set(value){
+  if(enabled===value)return
+  enabled=value;override=null
+  main.setAttribute('aria-pressed',String(!enabled))
+  full.setAttribute('aria-pressed',String(enabled))
+  body.classList.toggle('full-talk',enabled)
+  if(enabled){
+   stage.querySelector('.sc-floating .sc-mini')?.click()
+   stage.querySelector('.sc-dock:not([hidden])')?.click()
+   showMain?.()
+  }
+  render()
+  if(!replay)try{localStorage.setItem(modeKey,String(enabled))}catch{}
+ }
+ main.onclick=()=>set(false)
+ full.onclick=()=>set(true)
+ window.addEventListener('larp:stream-safe',render)
+ return {
+  get enabled(){return enabled},
+  restore(){let saved=false;try{saved=localStorage.getItem(modeKey)==='true'}catch{};if(saved)set(true)},
+  update(state){
+   latest=state
+   const {session,sample}=state
+   if(sample){live=sample.segment}
+   else{
+    const user=session?.messages.findLast(m=>m.role==='user')
+    const key=user&&session.id+':'+user.startedAt
+    if(key!==turn){turn=key;override=null;hasBuild=false;dismissed=false}
+    const active=['running','stopping'].includes(session?.status)
+    if(!hasBuild&&stage.querySelector('.sc-game:is([data-source="url"],[data-source="capture"])')){
+     // A previous turn's game stays mounted. Wait for activity from this
+     // turn before revealing it so the next plan can still be seen.
+     hasBuild=session.events.slice(user?.eventStart||0).some(e=>['focus','file','ship','preview'].includes(e.kind))
+    }
+    if(!active&&live!=='talk')override=null
+    live=active?(hasBuild?'build':'plan'):'talk'
+    if(live===override)override=null
+   }
+   if(enabled)render()
+  }
+ }
+}
