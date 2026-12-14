@@ -21,7 +21,7 @@ test('canvas marks map backing pixels to iframe coordinates, follow motion and l
   })
   writeFileSync(join(root,'index.html'),'<style>body{margin:0}canvas{position:absolute;left:10px;top:5px;width:200px;height:100px}</style>'+
    '<canvas width="800" height="400"></canvas><script>larp.mark("car",{x:40,y:80,w:120,h:60})</script>')
-  game=await previewStart(root)
+  game=await previewStart(root,0)
   browser=await chromium.launch({executablePath,headless:true})
   const page=await browser.newPage()
   page.setDefaultTimeout(8000)

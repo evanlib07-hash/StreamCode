@@ -27,7 +27,7 @@ test('ship captures a matching PNG, WebM and demo errors from one page load',{sk
     if(location.search==='?demo=1')setTimeout(()=>{throw Error("demo error")},1200)
     console.error("before capture")
   </script>`)
-  const server=await previewStart(project)
+  const server=await previewStart(project,0)
   t.after(server.close)
   let loads=0
   server.server.on('request',req=>{if(req.url==='/?demo=1')loads++})

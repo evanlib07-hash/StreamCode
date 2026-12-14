@@ -41,7 +41,7 @@ async function fixture(t){
   await settle()
   const threadId='t'+thread
   return {id,async preview(dir=project.path){
-   const server=await previewStart(dir)
+   const server=await previewStart(dir,0)
    servers.add(server)
    const {url,stopKey}=server
    notify('item/completed',{threadId,item:{id:String(++item),type:'mcpToolCall',server:'larp_preview',

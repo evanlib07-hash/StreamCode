@@ -19,7 +19,9 @@ export function localUrl(value){
 }
 
 async function listen(server,start){
-  if(!Number.isInteger(start)||start<1024||start>65535)throw new Error('Invalid preview port.')
+  // Zero requests an OS-assigned port. Do not send a new fixture to a
+  // recently closed origin with a stale keep-alive connection.
+  if(!Number.isInteger(start)||(start!==0&&start<1024)||start>65535)throw new Error('Invalid preview port.')
   for(let port=start;port<=65535&&port<start+100;port++){
     try{
       await new Promise((resolve,reject)=>{
@@ -27,8 +29,8 @@ async function listen(server,start){
         const ready=()=>{server.off('error',error);resolve()}
         server.once('error',error).once('listening',ready).listen(port,'127.0.0.1')
       })
-      return port
-    }catch(error){if(error.code!=='EADDRINUSE')throw error}
+      return server.address().port
+    }catch(error){if(!start||error.code!=='EADDRINUSE')throw error}
   }
   throw new Error('No preview port available.')
 }
@@ -136,7 +138,7 @@ export async function previewStart(dir,port=5173){
     server.close()
     server.closeAllConnections()
   }
-  const actual=await listen(server,Number(port)||5173)
+  const actual=await listen(server,port)
   const session={url:'http://127.0.0.1:'+actual+'/',dir:root,server,stopKey,close}
   server.once('close',cleanup)
   servers.set(root,session)

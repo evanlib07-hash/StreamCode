@@ -1,4 +1,5 @@
 import {test} from 'node:test'
+import {Server} from 'node:http'
 import {strict as assert} from 'node:assert'
 import {existsSync,mkdirSync,mkdtempSync,writeFileSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
@@ -23,8 +24,11 @@ test('pruning a version removes its clip and leaves other files untouched',t=>{
 test('preview serves static files and refuses traversal',async t=>{
   const dir=mkdtempSync(join(tmpdir(),'larp-preview-'));t.after(()=>rmSync(dir,{recursive:true,force:true}))
   writeFileSync(join(dir,'index.html'),'<h1>hello</h1>');writeFileSync(join(dir,'app.js'),'console.log(1)')
+  const listen=t.mock.method(Server.prototype,'listen')
   const session=await previewStart(dir,0)
   t.after(()=>session.close())
+  assert.equal(listen.mock.calls[0].arguments[0],0)
+  assert.equal(Number(new URL(session.url).port),session.server.address().port)
   const html=await fetch(session.url)
   assert.equal(html.status,200)
   assert.match(await html.text(),/<script src="\/__larp\/live\.js"><\/script><h1>hello/)
@@ -46,9 +50,9 @@ test('serves subfolders independently and requires the server key to release the
   mkdirSync(dir)
   writeFileSync(join(root,'index.html'),'old app')
   writeFileSync(join(dir,'index.html'),'<!doctype html><head></head>orbit')
-  const first=await previewStart(root)
+  const first=await previewStart(root,0)
   t.after(()=>first.close())
-  const second=await previewStart(dir)
+  const second=await previewStart(dir,0)
   t.after(()=>second.close())
   assert.notEqual(first.url,second.url)
   assert.match(await (await fetch(second.url)).text(),/^<!doctype html><head><script.*orbit$/)
@@ -64,7 +68,7 @@ test('live feed debounces styles separately from scripts with relative paths',as
   const dir=mkdtempSync(join(tmpdir(),'larp-preview-'))
   mkdirSync(join(dir,'assets'))
   t.after(()=>rmSync(dir,{recursive:true,force:true}))
-  const session=await previewStart(dir)
+  const session=await previewStart(dir,0)
   t.after(()=>session.close())
   const res=await fetch(session.url+'__larp/events',{signal:AbortSignal.timeout(5000)})
   assert.equal(res.headers.get('content-type'),'text/event-stream')
@@ -117,8 +121,8 @@ test('the live frame drives canvas and DOM demos, reloads HTML, and hands query 
     rmSync(root,{recursive:true,force:true,maxRetries:3})
   })
   mkdirSync(dir)
-  game=await previewStart(dir)
-  host=await previewStart(root)
+  game=await previewStart(dir,0)
+  host=await previewStart(root,0)
   const index=join(dir,'index.html')
   writeFileSync(index,'<canvas></canvas><script>onkeydown=()=>window.key=true;onmousemove=()=>window.moved=true</script>')
   const origin=new URL(game.url).origin
