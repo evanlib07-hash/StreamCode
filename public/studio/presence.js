@@ -127,13 +127,13 @@ export function presence(layout){
   if(!agent)return
   const name=agent.name||agent.role||'Agent',task=agent.task||'Planning the next step'
   const safe=document.body.classList.contains('stream-safe')
-  const key=[name,task,safe].join('\n')
+  const key=[name,task,safe,a.waking].join('\n')
   if(key===a.label)return
   a.label=key
   a.name=name
   if(a.avatar){
    const cursor=a.avatar.firstChild
-   cursor.querySelector('b').textContent=name
+   cursor.querySelector('b').textContent=a.waking?name+' · back on it':name
    cursor.querySelector('small').textContent=task
   }
   if(a.focus){
@@ -190,6 +190,16 @@ export function presence(layout){
   schedule()
   return a
  }
+ function welcome(id,resumed){
+  const a=spawn(id)
+  if(!a)return
+  a.entering=true
+  if(resumed){
+   a.waking=true
+   clearTimeout(a.wake)
+   a.wake=setTimeout(()=>{a.waking=false;paintCursor(a)},1900)
+  }
+ }
  function clearTarget(a){
   clearTimeout(a.fade)
   if(a.target)send(a,true)
@@ -245,7 +255,7 @@ export function presence(layout){
  }
  function dispose(a){
   clearTarget(a)
-  clearTimeout(a.idle);clearTimeout(a.place);clearTimeout(a.leaving)
+  clearTimeout(a.idle);clearTimeout(a.place);clearTimeout(a.leaving);clearTimeout(a.wake)
   a.flight?.cancel()
   a.avatar?.remove()
   card(a.id)?.classList.remove('crew-away')
@@ -274,9 +284,14 @@ export function presence(layout){
  // Move straight to the next point, briefly, or simply appear there.
  function go(a,point){
   const {avatar}=a,next=offset(point.x,point.y)
-  if(a.dest&&Math.abs(point.x-a.dest.x)<1&&Math.abs(point.y-a.dest.y)<1)return
+  if(!a.entering&&a.dest&&Math.abs(point.x-a.dest.x)<1&&Math.abs(point.y-a.dest.y)<1)return
   // A new flight on every rendered frame would trail a moving 3D target.
-  const from=a.dest&&!a.mark&&!reduced.matches?getComputedStyle(avatar).transform:null
+  let from
+  if(a.entering&&!reduced.matches){
+   const row=card(a.id)?.getBoundingClientRect(),origin=layer.getBoundingClientRect()
+   from=row?.width?offset(row.left+row.width/2-origin.left,row.top-origin.top):offset(point.x,point.y+54)
+  }else if(a.dest&&!a.mark&&!reduced.matches)from=getComputedStyle(avatar).transform
+  a.entering=false
   a.flight?.cancel()
   a.dest=point
   avatar.style.transform=next
@@ -356,6 +371,7 @@ export function presence(layout){
   const workers=roster.length>1?roster.filter(a=>a.role!=='Lead'&&a!==roster[0]||team.has(a.id)):roster
   const parts=[]
   for(const agent of workers){
+   if(agent.status==='retired')continue
    const name=document.createElement('b')
    name.textContent=agent.name||agent.role||'Agent'
    name.dataset.agent=agent.id
@@ -435,6 +451,7 @@ export function presence(layout){
   if(highlighted)highlight(null)
  }
  function update(events,agents,snippets,sessionId,enabled){
+  const previous=roster
   roster=agents
   patches=snippets||{}
   if(session!==sessionId||seen===null||seen>events.length){
@@ -449,10 +466,14 @@ export function presence(layout){
   }
   for(const e of fresh){
    if(e.kind==='preview')reset()
+   else if(e.kind==='spawn'&&e.parent){
+    const resumed=e.resumed||previous.some(agent=>agent.id===e.id&&agent.status==='done')
+    welcome(e.id,resumed)
+   }
    else if(e.kind==='focus')move(e.id,e)
    else if(e.kind==='file'&&e.previewPath!==null)place(e.id,e)
    else if(e.kind==='ship')celebrate(e.id)
-   else if(e.kind==='finish'||e.kind==='crash')home(e.id)
+   else if(e.kind==='finish'||e.kind==='crash'||e.kind==='retire')home(e.id)
    else if(e.kind==='tool'&&team.has(e.id))active(team.get(e.id))
   }
   for(const a of team.values()){
