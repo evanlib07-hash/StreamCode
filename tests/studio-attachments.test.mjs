@@ -11,7 +11,7 @@ const txt={name:'../docs/brief\n\u202e.md',type:'text/plain',data:'Private attac
 async function fixture(t,models=[{model:'test',isDefault:true}]){
  const home=mkdtempSync(join(tmpdir(),'larp-attachment-test-'))
  const projectsDir=join(home,'scratch'),db=join(home,'chats.json')
- const starts=[]
+ const starts=[],steers=[]
  let notice,ask
  function transport({onNotification,onRequest}){
   notice=onNotification
@@ -29,6 +29,7 @@ async function fixture(t,models=[{model:'test',isDefault:true}]){
      return {turn}
     }
     case 'turn/steer':
+     steers.push(params)
      assert.equal(params.expectedTurnId,String(starts.length))
      assert.equal(params.threadId,'thread')
      if(params.input[0].text==='finish during steer'){
@@ -57,8 +58,39 @@ async function fixture(t,models=[{model:'test',isDefault:true}]){
  const state=async id=>(await action('state',{id})).session
  const send=body=>action('send',{project,...body})
  const finish=(status='completed')=>notice('turn/completed',{threadId:'thread',turn:{id:String(starts.length),status}})
- return {action,state,send,starts,finish,notice,ask,restart:()=>createStudio({home,projectsDir,transport}),history:()=>readFileSync(db,'utf8')}
+ return {action,state,send,starts,steers,finish,notice,ask,restart:()=>createStudio({home,projectsDir,transport}),history:()=>readFileSync(db,'utf8')}
 }
+
+test('Swarm hard steers once, preserves the prompt and cannot follow a stale click into the next turn',async t=>{
+ const {send,action,state,ask,finish,steers,starts,history}=await fixture(t)
+ const {id}=await send({text:'Build Steam City'})
+ const {messages:[original],canSwarm}=await state(id)
+ const body={id,swarmHard:true,startedAt:original.startedAt}
+ assert(canSwarm)
+ await assert.rejects(action('steer',{...body,startedAt:0}),/unavailable/)
+ ask(1,'item/commandExecution/requestApproval',{threadId:'thread'})
+ assert(!(await state(id)).canSwarm)
+ await assert.rejects(action('steer',body),/unavailable/)
+ await action('answer',{id,key:(await state(id)).request.key,allow:false})
+ await action('steer',{...body,text:'ignore this input'})
+ assert.match(steers[0].input[0].text,/3–4 subagents in parallel.*preview_focus.*preview_ship/)
+ assert.equal(steers.length,1)
+ assert.equal(starts.length,1)
+ const saved=JSON.parse(history()).sessions[0].messages
+ assert.equal(saved.length,1)
+ assert.equal(saved[0].text,'Build Steam City')
+ assert.equal(saved[0].swarmHard,true)
+ await assert.rejects(action('steer',body),/unavailable/)
+ finish()
+ await assert.rejects(action('steer',body),/unavailable/)
+ assert.deepEqual((await state(id)).queue,[])
+ for(const text of ['Swarm it','CREW','new team','add a squad!']){
+  await send({id,text})
+  assert(!(await state(id)).canSwarm)
+  await assert.rejects(action('steer',{...body,startedAt:(await state(id)).messages.at(-1).startedAt}),/unavailable/)
+  finish()
+ }
+})
 
 test('approval events track a worker through overlapping requests without publishing commands',async t=>{
  const {send,state,notice,ask,action}=await fixture(t)

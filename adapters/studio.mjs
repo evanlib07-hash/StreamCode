@@ -172,6 +172,8 @@ export function patchText(cwd,changes){
  }).join('')
 }
 
+const SWARM_HARD='Swarm hard now. Split the current request across 3–4 subagents in parallel by area, reusing suitable owners or spawning new ones. Give each separate files and the preview_start, preview_focus, edit, preview_test and preview_ship loop. Keep the lead on integration.'
+
 // Standing guidance for the larp_preview tools that Larp Code gives its Codex.
 const PREVIEW_GUIDE=[
  'For visual work (games, pages, dashboards, UI), let the user watch the build unfold in Main. Skip preview tools for nonvisual work.',
@@ -185,6 +187,7 @@ const PREVIEW_GUIDE=[
  'Project moving objects to canvas backing pixels every frame and call window.larp?.mark("player",{x,y,w,h},canvas), or pass null when offscreen. Target it using preview_focus selector "3d:player". Skip drawing when window.larp?.visible===false. On resize and larp:viewport set renderer pixel ratio from window.larp?.pixelRatio ?? Math.min(devicePixelRatio,2). For mouse-look lock only on click, divide movementX/Y by window.larp?.scale || 1, use WASD and let Esc release the mouse.',
  'When the user says "swarm" (or "crew", "team", "squad"), that is an explicit request to use subagents in parallel: spawn 2–4 subagents, one per area, and never read the word as a feature of the game or app. The user may write it in any form, such as "swarm it", "swarm this" or "crew it".',
  'Before delegating, the lead sets the module layout and owns shared files such as index.html and the main entry. Assign separate files to each subagent. Each subagent edits only its files and follows the same start, focus, small edits, demo and ship loop on its part so versions interleave.',
+ 'Pick the crew per follow-up. Resume or follow up with existing owners for continuing areas. For a rebuild (2D to 3D, engine or genre change, rewrite), announce “New crew for the 3D rebuild” or similar, retire the old agents and spawn specialists for the new structure. For mixed work keep relevant owners and spawn for new areas. Once a chat has used subagents, always delegate multi-area follow-ups in parallel.',
  'Keep scratch files inside .larp/ in the project, add .larp/ to .gitignore and remove your scratch files at turn end. Preserve pre-existing user files.',
  'The lead runs preview_errors, fixes any issues, makes a final integration ship and looks at the result before declaring the work done.'
 ].join('\n')
@@ -553,7 +556,7 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
   rt.replies=new Map();rt.cwd=p.path;rt.applied=new Set();rt.hasDiff=false;rt.tracker.resetTurn()
   const params={threadId:s.threadId,input,cwd:p.path,model:s.model,effort:s.effort,...access.turn}
   const result=await client.call('turn/start',params,60000)
-  if(running(s)&&!rt.turnId&&!rt.completed.has(result.turn.id)){rt.turnId=result.turn.id;if(s.status==='stopping')await interrupt(s)}
+  if(running(s)&&!rt.turnId&&!rt.completed.has(result.turn.id)){rt.turnId=result.turn.id;version++;if(s.status==='stopping')await interrupt(s)}
  }
  async function interrupt(s){
   const rt=runtime.get(s.id)
@@ -562,11 +565,17 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
   try{await rpc.call('turn/interrupt',{threadId:s.threadId,turnId:rt.turnId})}
   catch(e){rt.stopping=null;if(running(s)){s.status='running';changed(s);throw e}}
  }
+ function swarmTarget(s){
+  if(s.status!=='running'||!runtime.get(s.id)?.turnId||[...requests.values()].some(r=>r.s===s))return
+  const original=s.messages.findLast(m=>m.role==='user'&&!m.steered)
+  if(original&&!original.swarmHard&&!/\b(swarm|crew|team|squad)\b/i.test(original.text))return original
+ }
  function state({id,since}){
   if(since===version)return {version}
   const s=sessions.get(id)
   const queue=(queues.get(id)||[]).map(card),queued=queues.get(id)?.[0],pending=queued?.prompt,draft=s?.unsent?.[0]
   const session=s?{...summary(s),createdAt:s.createdAt,messages:s.messages,events:s.events,diff:s.diff,preview:s.preview,snippets:s.snippets||{},queue,unsent:s.unsent,draft:draft?.text||draft?.attachments?.[0]?.name,draftAttachments:draft?.attachments,queued:pending?.text||pending?.labels[0].name,queuedMode:queued?.mode,queuedAttachments:pending?.labels,request:[...requests.values()].find(r=>r.s===s)?.request}:null
+  if(session)session.canSwarm=!!swarmTarget(s)
   const waiting=new Set([...requests.values()].map(r=>r.s))
   const folders=projects.map(projectInfo)
   return {version,account,models,limits,projects:folders,session,storageError,chats:[...sessions.values()].map(s=>({...summary(s),pendingApproval:waiting.has(s)})).sort((a,b)=>b.updatedAt-a.updatedAt)}
@@ -597,7 +606,14 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
    }
    requireThat(!body.draft&&(!key||index>=0),'Message no longer queued.')
    requireThat(s.status==='running'||(method==='steer'&&s.status==='idle'),'Chat is not running.')
-   let item=list[index]
+   // A Swarm hard steer is bound to the original message. A late click
+   // must never consume a queue card or start a new turn on its own.
+   let original,item=list[index]
+   if(method==='steer'&&body.swarmHard===true){
+    original=swarmTarget(s)
+    requireThat(!key&&original&&original.startedAt===body.startedAt,'Swarm hard is unavailable for this turn.')
+    item={mode:s.mode,prompt:preparePrompt({text:SWARM_HARD})}
+   }
    if(!item){
     const mode=permissionMode(body,s),prompt=preparePrompt(body),choice=chooseModel(model,prompt)
     item={key:randomUUID(),id,model:choice.id,effort,mode,confirmFullAccess:mode==='full',prompt}
@@ -616,7 +632,8 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
       if(result.turnId===expectedTurnId){
        if(index>=0)list.splice(index,1)
        if(s.unsent)s.unsent=s.unsent.filter(d=>d.key!==item.key)
-       s.messages.push({role:'user',steered:true,text:item.prompt.text,attachments:item.prompt.labels,startedAt:Date.now()})
+       if(original)original.swarmHard=true
+       else s.messages.push({role:'user',steered:true,text:item.prompt.text,attachments:item.prompt.labels,startedAt:Date.now()})
        changed(s);save();return {id}
       }
      }catch(e){
@@ -624,6 +641,7 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
      }finally{steering.delete(id);dispatch(s)}
     }
    }
+   requireThat(!original,'This turn finished before Swarm hard could start.')
    if(index<0){
     requireThat(list.length<5,'Up to five follow-ups can be queued.')
     list.push(item)
