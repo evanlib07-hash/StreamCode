@@ -24,6 +24,7 @@ const audio = join(publicDir, 'mix.wav')
 const config = join(publicDir, 'edit.json')
 const cached = standins && existsSync(config) && existsSync(audio) && JSON.parse(readFileSync(config, 'utf8'))
 const edit = cached?.standins ? cached : await prepare(standins)
+if (!draft && !edit.levels.track && !process.argv.includes('--click')) throw Error('Add audio/track.wav or track.mp3, or opt into a click-only reference with --click')
 const seconds = edit.frames / fps
 const lastBar = Math.round((edit.bars - 1) * 4 * fps * 60 / edit.bpm)
 const report = {fps, bpm: edit.bpm, bars: edit.bars, frames: edit.frames, mix: edit.levels, files: {}}

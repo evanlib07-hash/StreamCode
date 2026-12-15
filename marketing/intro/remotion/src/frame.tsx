@@ -1,6 +1,5 @@
 import React from 'react'
 import {AbsoluteFill, Img, staticFile, useCurrentFrame, useVideoConfig} from 'remotion'
-import type {Caption} from '@remotion/captions'
 import {CameraMotionBlur} from '@remotion/motion-blur'
 import {at, beats, fps, takes} from './timeline'
 import {colors as c, pop, ramp, sweep, type} from './theme'
@@ -48,7 +47,7 @@ export function Pane({width,height,y,children,scale=1,angle=0,accent=c.violet}:{
 
 type Crop = {name:string;time:number;cx:number;cy:number;span:number;w:number;h:number}
 export function Shot({name,time,cx,cy,span,w,h}:Crop) {
-  const [sw,sh] = ({send:[658,1080],private:[658,1080],strip:[480,40],rows:[870,166]} as Record<string,number[]>)[name]??[1920,736]
+  const [sw,sh] = ({send:[658,1080],private:[658,1080],harbor:[1920,1080],rows:[870,166]} as Record<string,number[]>)[name]??[1920,736]
   const z=Math.max(w/span,w/sw,h/sh)
   const fit=(center:number,length:number,size:number)=>Math.min(0,Math.max(length-size*z,length/2-center*z))
   const frame=Math.max(0,Math.min(takes[name]-1,Math.round(time*fps)))
@@ -58,19 +57,14 @@ export function Shot({name,time,cx,cy,span,w,h}:Crop) {
   </div>
 }
 
-export function Words({line,delay=0,accent=c.lime}:{line:string;delay?:number;accent?:string}) {
-  const {f,v,w}=useShot()
-  const words:Caption[]=line.split(' ').map((text,i)=>({
-    text,startMs:(delay+i*3)*1000/fps,endMs:4000,timestampMs:null,confidence:null,
-  }))
-  return <div style={{position:'absolute',top:v?1364:869,left:0,width:w,textAlign:'center',fontWeight:780,
+// Set the full line on the cut. Only the accent bar changes width.
+export function Words({line,accent=c.lime}:{line:string;accent?:string}) {
+  const {v,w,f}=useShot()
+  const split=line.lastIndexOf(' ')+1
+  return <div style={{position:'absolute',top:v?1364:869,left:0,width:w,textAlign:'center',fontWeight:800,
     fontFamily:type.face,fontSize:v?type.vertical:type.title,lineHeight:1.12,letterSpacing:'-.054em',color:c.white}}>
-    {words.map(({text,startMs},i)=>{
-      const d=f-startMs*fps/1000
-      return <span key={i} style={{display:'inline-block',overflow:'hidden',padding:'0 .05em .12em',margin:'0 .054em'}}>
-        <span style={{display:'block',transform:'translateY('+((1-sweep(d,0,14))*114)+'%)',color:i===words.length-1?accent:undefined}}>{text}</span>
-      </span>
-    })}
+    {line.slice(0,split)}<span style={{color:accent}}>{line.slice(split)}</span>
+    <div style={{background:accent,margin:'24px auto 0',height:5,width:130*sweep(f,0,6)}}/>
   </div>
 }
 

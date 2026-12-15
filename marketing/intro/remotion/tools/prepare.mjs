@@ -17,11 +17,9 @@ export function ff(args){
 }
 const read=path=>JSON.parse(readFileSync(path,'utf8'))
 export function editLength(bpm){
- // Account for an AAC packet and rounding to a 60 Hz video frame.
- // At e.g. 120 BPM a nominal twenty-second timeline would export too long.
- const bars=Math.floor(bpm*(20-1024/48000-1/120)/240)
+ const bars=8
  const frames=Math.round(60*bars*240/bpm)
- if(bars<8||frames<1020||frames>1200)throw Error('No usable 17–20 second edit at this tempo')
+ if(!Number.isFinite(frames)||frames<600||frames>1198)throw Error('Choose a tempo between 97 and 192 BPM for this eight-bar cut')
  return {bars,frames}
 }
 export async function prepare(standins=false){
@@ -30,13 +28,12 @@ export async function prepare(standins=false){
  for(const file of ['studio/mark.svg','studio/stream-code.svg','studio/geist.woff2','stream/fonts/jetbrains-mono-400.woff2']){
   copyFileSync(join(root,'public',file),join(publicDir,file.split('/').pop()))
  }
- const hasSong=['track.mp3','track.wav'].some(f=>existsSync(join(audioDir,f)))
- const song=hasSong?read(join(audioDir,'track.json')):{bpm:124,offset:0,drop:240/124}
+ const song=read(join(audioDir,'track.json'))
  if(!Number.isFinite(song.bpm)||song.bpm<=0||!Number.isFinite(song.offset)||!Number.isFinite(song.drop))throw Error('Invalid track.json')
  const {bars,frames}=editLength(song.bpm)
  const levels=await sound({ffmpeg,audioDir,out:join(publicDir,'mix.wav'),...song,bars,frames})
  const {beats}=read(join(intro,'clips.json'))
- for(const id of ['crew','stats'])if(beats[id].cut)throw Error(id+' is missing from the edit')
+ for(const id of ['crew'])if(beats[id].cut)throw Error(id+' is missing from the edit')
  // Crop the two reused pilot views at decode time. Neither the old header
  // nor its version log exists in the images available to the composition.
  const takes={
@@ -45,8 +42,7 @@ export async function prepare(standins=false){
   private:['clips/private.mp4',0,0,658,1080,6],
   kart:[beats.crew.file,0,112,1920,736,15],
   rows:[beats.crew.file,1038,860,870,166,4.5],
-  stats:[beats.stats.file,0,112,1920,736,7.6],
-  strip:[beats.stats.file,1416,870,480,40,7.6],
+  harbor:['clips/harbor.mp4',0,0,1920,1080,4],
  }
  const durations={}
  for(const [name,[file,x,y,w,h,duration]] of Object.entries(takes)){

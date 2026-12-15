@@ -6,7 +6,7 @@ const rate = 48000
 const db = value => 10 ** (value / 20)
 const pcm = ['-f', 'f32le', '-ar', rate, '-ac', 2]
 
-// The only possible music inputs are licensed files supplied for this cut.
+// Source music stays outside Git. Only the selected excerpt is mixed.
 // No track means a metronome made from the same short tick as the counters.
 export async function sound({ffmpeg, audioDir, out, bpm, offset, drop, frames, bars}) {
   const beat = 60 / bpm
@@ -84,16 +84,18 @@ export async function sound({ffmpeg, audioDir, out, bpm, offset, drop, frames, b
     }
   }
 
-  const end = 4 * (bars - 1), stats = end - 8, privacy = stats - 8
+  const end = 4 * (bars - 1), stats = end - 4, privacy = stats - 8
   for (let i = 0; i < 4 * bars; i++) {
     if (i >= stats && i < end) cue('tick', i, i % 4 ? -16 : -14)
     else if (!track) cue('click', i, i % 4 ? -20 : -16)
   }
   cue('hit', 0, -8)
-  cue('hit', 4, -4)
+  cue('hit', 2, -6)
+  cue('hit', 8, -10)
+  cue('hit', 20, -9)
   for (let i = 4; i <= stats; i += 4) {
     // The whoosh crests about one third of the way into the recording.
-    cue('whoosh', i, i === 4 || i === privacy || i === stats ? -10 : -17, .35)
+    cue('whoosh', i, i === 8 || i === privacy || i === stats ? -10 : -17, .35)
   }
   cue('hit', privacy, -11)
   cue('hit', stats, -9)
@@ -102,7 +104,7 @@ export async function sound({ffmpeg, audioDir, out, bpm, offset, drop, frames, b
 
   // Keep the first transient and fade the tail.
   for (let i = 0; i < length; i++) {
-    const fade = Math.min(1, i / 96, (length - i - 1) / (rate * .15))
+    const fade = Math.min(1, i / 96, (length - i - 1) / (rate * (track ? .34 : .15)))
     mix[2 * i] *= fade
     mix[2 * i + 1] *= fade
   }
