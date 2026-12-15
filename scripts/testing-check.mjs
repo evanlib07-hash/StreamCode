@@ -21,7 +21,7 @@ const firstScreen=`<!doctype html><meta charset="utf-8">
 </style><button id="runner" aria-label="Jump"></button>
 <script>window.larpDemo=()=>()=>{}</script>`
 
-let notify,server,game,browserInstance
+let notify,server,game,browserInstance,turnNumber=0
 function transport({onNotification}){
  notify=onNotification
  return {async start(){},close(){},async call(method,params){
@@ -31,7 +31,7 @@ function transport({onNotification}){
   if(method==='thread/start')return {thread:{id:'lead'},sandbox:{type:'workspaceWrite'},modelProvider:'openai',
    approvalPolicy:params.approvalPolicy,approvalsReviewer:params.approvalsReviewer}
   if(method==='turn/start'){
-   const turn={id:'1'}
+   const turn={id:String(++turnNumber)}
    notify('turn/started',{threadId:'lead',turn})
    return {turn}
   }
@@ -172,6 +172,20 @@ try{
  step('stop')
  await popup.locator('[data-play=playable] .sc-mode').waitFor()
  await Promise.all([popup.waitForEvent('close'),q('.sc-dock').click()])
+ // The next turn reopens the same project before editing. Its demo and
+ // log must remain visible even if no edit has arrived yet.
+ await q('.lc-safe').click()
+ notify('turn/completed',{threadId:'lead',turn:{id:'1',status:'completed'}})
+ await q('#stop').waitFor({state:'hidden'})
+ await q('#prompt').fill('Give the jump more height')
+ await q('#prompt').press('Enter')
+ await q('#stop').waitFor()
+ finish(call('preview_start'),{url,dir,stopKey})
+ finish(call('preview_focus'),{selector:'#runner',note:'Tuning jump height'})
+ await q('.sc-focus').waitFor()
+ await runner.waitFor()
+ assert(await verdict.isVisible())
+ await save('continuing')
  assert.deepEqual(errors,[])
  console.log('Passed explicit tests, capture and command detection, crew and cursor labels, trusted input, play states, version credits, Stream safe, styles, Full talk and floating preview.')
 }catch(error){

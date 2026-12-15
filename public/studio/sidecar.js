@@ -230,14 +230,16 @@ export function sidecar(stage,choose,preview,redraw){
   if(switched){agentSession=sessionId;manualSource=false;toolErrors=[]}
   let url
   if(value?.url)try{url=localURL(value.url)}catch{}
-  const start=switched||url!==agentPreview?.url||fresh.some(e=>e.kind==='preview')
+  // Same folder and server on a follow-up means the current game can keep
+  // running. A new server for that folder can show the existing page at once.
+  const start=switched||url!==agentPreview?.url||fresh.some(e=>e.kind==='preview'&&!e.continuing)
   let changes=fresh
   if(start){
    // Reconstruct just the latest start, including a restart of the same URL.
    // Never load the previous project behind a loading screen.
    const index=events.findLastIndex(e=>e.kind==='preview')
    changes=events.slice(index+1)
-   agentPreview=url?{kind:'starting',url,folder:value.folder,agent:true}:null
+   agentPreview=url?{kind:events[index]?.continuing?'url':'starting',url,folder:value.folder,agent:true}:null
    toolErrors=[]
   }
   const matches=e=>!e.url||e.url===url

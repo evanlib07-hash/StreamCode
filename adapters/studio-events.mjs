@@ -214,13 +214,14 @@ export function studioEvents({emit,leadId='lead',clock,rootId,restore=[],onPrevi
    const root=resolve(result.dir||cwd)
    // Workers can each have their own MCP process (and port) for the same
    // directory. Keep a single playback surface until the directory changes.
-   const shared=!!(result.dir&&primaryURL&&relative(previewRoot,root)==='')
+   const continuing=!!(result.dir&&previewRoot&&relative(previewRoot,root)==='')
+   const shared=continuing&&!!primaryURL
    if(!shared){previewURLs.clear();primaryURL=url}
    previewURLs.add(url)
    previewRoot=root
    const folder=previewText(basename(previewRoot))+'/'
    onPreview?.({id,item,result:{...result,url},folder,primaryURL})
-   if(!shared)post(id,'preview',{url,folder})
+   if(!shared)post(id,'preview',{url,folder,...(continuing&&{continuing:true})})
   }else if(item.tool==='preview_test'){
    if(result.action==='start')testing(id,null,previewText(result.note,40)||'Testing the game')
    if(result.action==='stop')testing(id,null)

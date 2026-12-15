@@ -142,6 +142,10 @@ test('multiple preview servers for the same folder share one timeline per turn',
  resetTurn()
  item(previewTool('lead','preview_start',{url:worker,dir}))
  assert.deepEqual(of('preview').map(e=>e.url),[url,worker])
+ assert.equal(of('preview')[1].continuing,true)
+ resetTurn()
+ item(previewTool('other','preview_start',{url:worker,dir:resolve('other','orbit')}))
+ assert(!of('preview')[2].continuing,'Same basename in another directory must still gate the preview')
 })
 
 test('preview starts switch exact roots and match only edits inside the latest root',()=>{

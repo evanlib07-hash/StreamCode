@@ -42,7 +42,7 @@ Every event has {kind,id,t}, where id is the agent id and t is seconds since ses
 
 | kind | Additional fields |
 | --- | --- |
-| preview | {url,folder} on start, folder is the last directory name with a trailing slash. session.preview is {url,folder}. |
+| preview | {url,folder,continuing?} on start, folder is the last directory name with a trailing slash. session.preview is {url,folder}. Only the adapter compares absolute roots. |
 | focus | {note,...target} |
 | ship | {note,file,clip,errors,url?,focus?,testedBy?}, media basenames only. The testing agent is credited for recording and checking the version. This indicates a test ran, regardless of its outcome. |
 | testing | {active,note} for the existing agent. An explicit pass stays active through nested tools. Captures, reload, error checks and test commands can also open a pass. |
@@ -53,7 +53,7 @@ Every event has {kind,id,t}, where id is the agent id and t is seconds since ses
 | reload | Explicit preview_reload only. File events already imply fallback reload. |
 | tool | Existing {tool,task} is the activity source. Use the most recent safe task to show a line after 10 seconds of silence during work. |
 
-Each new preview starts covered by “Starting preview…” until a matching ship or in-folder edit after that start. Resolve history on open. A manual source takes precedence. Starts for the same directory during one turn retain the first server as the active URL. Studio registers each listener for cleanup and uses that active URL for the workers’ ships and error reports. A different folder or a new turn starts a new preview.
+Each new folder starts covered by “Starting preview…” until a matching ship or in-folder edit. If a worker writes a module before the first HTML page, the embedded root waits for the page and automatically loads it. A manual source takes precedence. Starts for the same directory during one turn retain the first server as the active URL. Studio registers each listener for cleanup and uses that active URL for the workers’ ships and error reports. On a later turn the same directory keeps its log and visible game. When the server changes, the game loads from the new port immediately.
 
 ## Live transport
 

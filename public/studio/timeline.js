@@ -320,7 +320,7 @@ export function timeline(game,host=game){
    for(let i=initial?0:seen;i<events.length;i++){
     const e=events[i]
     if(e.kind==='preview'){
-     if(e.url!==source||e.folder!==folder){strip.clear();pending.clear()}
+     if(!e.continuing&&(e.url!==source||e.folder!==folder)){strip.clear();pending.clear()}
      source=e.url;folder=e.folder
      if(i>=fresh){reset();visible=true}
      continue
