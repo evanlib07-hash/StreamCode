@@ -8,7 +8,7 @@ import {join} from 'node:path'
 import {existing,findNpm,freePort,identify,nativeCodexPaths,options,start} from '../setup.mjs'
 
 test('Windows bootstrap reads LF and CRLF Node archive manifests',{skip:process.platform!=='win32'},()=>{
- const cmd=readFileSync(new URL('../Start Larp Code.cmd',import.meta.url),'utf8')
+ const cmd=readFileSync(new URL('../Start Stream Code.cmd',import.meta.url),'utf8')
  const pattern=cmd.match(/findstr\.exe" \/r \/c:"([^"]+)"/i)[1].replace('%CPU%','x64')
  const artifact='node-v24.12.3-win-x64.zip'
  for(const nl of ['\n','\r\n']){
@@ -20,7 +20,7 @@ test('Windows bootstrap reads LF and CRLF Node archive manifests',{skip:process.
 })
 
 test('portable Node includes npm even if its bin folder is absent from PATH',t=>{
- const root=mkdtempSync(join(tmpdir(),'larp-npm-'))
+ const root=mkdtempSync(join(tmpdir(),'stream-code-npm-'))
  for(const win of [false,true]){
   const node=win?join(root,'node.exe'):join(root,'bin','node')
   const dirs=win?[]:['lib']
@@ -53,6 +53,8 @@ function fixture(t,response){
 
 test('setup accepts explicit launch flags and rejects malformed or reserved ports',()=>{
  assert.equal(options([],{}).port,4174)
+ assert.equal(options([],{STREAMCODE_TEST_DIR:'fixture'}).port,0)
+ assert.equal(options([],{LARP_TEST_DIR:'fixture'}).port,0)
  const opts=options(['--port','4101','--no-open','--no-install'],{STUDIO_PORT:'4202'})
  assert.equal(opts.port,4101)
  assert.ok(opts['no-open']&&opts['no-install'])
@@ -61,13 +63,13 @@ test('setup accepts explicit launch flags and rejects malformed or reserved port
 })
 
 test('launcher reuses the current studio on any selected port',async t=>{
- const port=await fixture(t,{'/health':[200,JSON.stringify({app:'larp-code',version:2})]})
+ const port=await fixture(t,{'/health':[200,JSON.stringify({app:'stream-code',version:2})]})
  assert.equal(await identify(port),'studio')
  assert.equal(await existing(port,join('fixtures','no-record.json'),null),port)
 })
 
 test('launcher waits for a detached local service and remembers its actual port',async t=>{
- const dir=mkdtempSync(join(tmpdir(),'larp-launch-'))
+ const dir=mkdtempSync(join(tmpdir(),'stream-code-launch-'))
  const entry=join(dir,'ready.mjs'),record=join(dir,'launcher.json')
  t.after(()=>{
   for(const file of [entry,record])try{unlinkSync(file)}catch(e){if(e.code!=='ENOENT')throw e}
@@ -81,7 +83,7 @@ test('launcher waits for a detached local service and remembers its actual port'
     // A startup probe can hit / between the failed health check and
     // the next retry. Only successful health responses count.
     if(req.url!=='/health')return res.writeHead(404).end()
-    res.end(JSON.stringify({app:'larp-code'}))
+    res.end(JSON.stringify({app:'stream-code'}))
     if(++probes===2)app.close()
   })
   setTimeout(()=>app.listen(+process.env.STUDIO_PORT,'127.0.0.1'),125)
@@ -90,18 +92,23 @@ test('launcher waits for a detached local service and remembers its actual port'
  const port=await freePort(0)
  await start(port,process.execPath,record,entry)
  assert.equal(JSON.parse(readFileSync(record,'utf8')).port,port)
- const other=await fixture(t,{'/health':[200,JSON.stringify({app:'larp-code'})]})
+ const other=await fixture(t,{'/health':[200,JSON.stringify({app:'stream-code'})]})
  assert.equal(await existing(other,record,null),port)
 })
 
-test('launcher avoids opening another copy of the legacy chat store',async t=>{
- const port=await fixture(t,{'/':[200,'<meta name="studio"><script src="/studio/app.js"></script>']})
- assert.equal(await identify(port),'legacy')
- assert.equal(await existing(port,join('fixtures','no-record.json'),null),port)
+test('launcher protects an active legacy workspace before migration',async t=>{
+ for(const response of [
+  {'/':[200,'<meta name="studio"><script src="/studio/app.js"></script>']},
+  {'/health':[200,'{"app":"larp-code","version":2}']}
+ ]){
+  const port=await fixture(t,response)
+  assert.equal(await identify(port),'legacy')
+  await assert.rejects(existing(port,join('fixtures','no-record.json'),null),/older workspace/)
+ }
 })
 
-test('an unrelated running service is never treated as Larp Code',async t=>{
- const port=await fixture(t,{'/health':[200,'{"app":"something-else"}'],'/':[200,'<title>Larp Code</title>']})
+test('an unrelated running service is never treated as Stream Code',async t=>{
+ const port=await fixture(t,{'/health':[200,'{"app":"something-else"}'],'/':[200,'<title>Stream Code</title>']})
  assert.equal(await identify(port),null)
  const fallback=await freePort(port)
  assert.notEqual(fallback,port)

@@ -2,7 +2,7 @@ import {createServer} from 'node:http'
 import {fileURLToPath} from 'node:url'
 import {createReadStream,readFileSync,existsSync,statSync} from 'node:fs'
 import {resolve,join,extname} from 'node:path'
-import {homedir} from 'node:os'
+import {dataDir,isolatedDir} from './adapters/data.mjs'
 import {randomBytes} from 'node:crypto'
 import {execFile} from 'node:child_process'
 import {promisify} from 'node:util'
@@ -12,7 +12,7 @@ import {redact} from './shared/safe.js'
 
 const root=fileURLToPath(new URL('.',import.meta.url))
 const content={'.js':'text/javascript; charset=utf-8','.css':'text/css','.html':'text/html; charset=utf-8','.woff2':'font/woff2','.svg':'image/svg+xml'}
-const assets=/^\/(?:studio\/(?:(?:inter|geist|race)\.woff2|(?:app|model-picker|full-talk|talk|ideas|composer|speech|stream-safe|visualizations|resize|board|markdown|ui|lab|style|mark|index|video|frames|audio|larp|cast|stream|stream-ui|stream-demo|preview|crew|sidecar|timeline|presence|player|float|race|replay)\.(?:html|js|css|svg))|stream\/(?:agents\.(?:js|css)|model\.js|fonts\/(?:figtree|jetbrains-mono)-[4-9]00\.woff2)|shared\/(?:state|chat|stream-stats|safe)\.js)$/
+const assets=/^\/(?:studio\/(?:(?:inter|geist|race)\.woff2|(?:app|model-picker|full-talk|talk|ideas|composer|speech|stream-safe|visualizations|resize|board|markdown|ui|lab|style|mark|index|video|frames|audio|preferences|stream-code|cast|stream|stream-ui|stream-demo|preview|crew|sidecar|timeline|presence|player|float|race|replay)\.(?:html|js|css|svg))|stream\/(?:agents\.(?:js|css)|model\.js|fonts\/(?:figtree|jetbrains-mono)-[4-9]00\.woff2)|shared\/(?:state|chat|stream-stats|safe)\.js)$/
 // WebKit uses range requests even to start a short clip. Stream only the
 // requested bytes so hovering a chip never buffers every clip on the server.
 function serveClip(req,res,file,size){
@@ -44,7 +44,7 @@ async function chooseFolder(){
  Add-Type -AssemblyName System.Windows.Forms
  [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
  $picker = New-Object System.Windows.Forms.FolderBrowserDialog
- $picker.Description = 'Select a local project for Larp Code'
+ $picker.Description = 'Select a local project for Stream Code'
  $picker.ShowNewFolderButton = $true
  $owner = New-Object System.Windows.Forms.Form
  $owner.TopMost = $true
@@ -60,15 +60,10 @@ async function chooseFolder(){
  }catch{throw Error('Could not open the folder picker. Paste a project path instead.')}
 }
 export async function serveStudio({port=0,home,projectsDir,transport}={}){
- // Direct dev launches only. Keep chats, new games, recordings and models together.
- if(process.env.LARP_TEST_DIR){
-  const testDir=resolve(process.env.LARP_TEST_DIR)
-  home??=join(testDir,'Studio')
-  projectsDir??=join(testDir,'Projects')
- }
- const local=process.env.LOCALAPPDATA||join(homedir(),'.local','share')
- projectsDir??=existsSync(join(root,'Larp Code.exe'))?join(local,'Larp Code','Projects'):join(root,'Projects')
- home??=join(local,'Larp Code','Studio')
+ // Explicit fixture paths must never trigger migration of the user's data.
+ const installed=existsSync(join(root,'StreamCode.exe'))
+ home??=join(dataDir(),'Studio')
+ projectsDir??=join(isolatedDir()||(installed?dataDir():root),'Projects')
  const studio=createStudio({home,projectsDir,transport})
  const speech=createSpeech(join(home,'..','speech-models'))
  const nonce=key()
@@ -126,7 +121,7 @@ export async function serveStudio({port=0,home,projectsDir,transport}={}){
     return send(200,readFileSync(file),'image/png')
    }
    if(req.method!=='GET')return denied()
-   if(route==='/health')return send(200,{app:'larp-code',version:2})
+   if(route==='/health')return send(200,{app:'stream-code',version:2})
    const path=route==='/preview'?'/studio/player.html':['/styles','/stream-lab'].includes(route)?'/studio/stream.html':['/','/chat-styles'].includes(route)?'/studio/index.html':route
    if(!assets.test(path))return send(404,{error:'Not found'})
    const file=join(root,path.startsWith('/shared/')?'':'public',path)
@@ -145,8 +140,8 @@ export async function serveStudio({port=0,home,projectsDir,transport}={}){
  }}
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
- const s=await serveStudio({port:Number(process.env.STUDIO_PORT??(process.env.LARP_TEST_DIR?0:4174))})
- console.log('Larp Code · '+s.url)
+ const s=await serveStudio({port:Number(process.env.STUDIO_PORT??(isolatedDir()?0:4174))})
+ console.log('Stream Code · '+s.url)
  process.once('SIGINT',()=>s.close())
  process.once('SIGTERM',()=>s.close())
 }
