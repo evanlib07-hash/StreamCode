@@ -1,5 +1,5 @@
 #!/bin/sh
-# Starts the local Larp Code server (or reuses it) and prints its address as the last line.
+# Starts the local Stream Code server (or reuses it) and prints its address as the last line.
 set -eu
 umask 077
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -7,7 +7,7 @@ REPO=$(cat "$HERE/checkout")
 NODE=$(cat "$HERE/node-path")
 export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
 if [ -n "$NODE" ] && [ -x "$NODE" ]; then export PATH="$(dirname "$NODE"):$PATH"; fi
-LOG="$HOME/Library/Logs/Larp Code.log"
+LOG="$HOME/Library/Logs/StreamCode.log"
 mkdir -p "$(dirname "$LOG")"
 cd "$REPO" 2>> "$LOG"
 OUT=$(sh setup.sh --no-open 2>&1) || { printf '%s\n' "$OUT" >> "$LOG"; exit 1; }

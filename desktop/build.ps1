@@ -6,7 +6,7 @@ $sdk = '1.0.4370.26'
 $expected = '1C0DACAC84B70109B3FD42F90C53A0BA942ABC3A87590D7A4E0CCD86E4A06CF4'
 $cache = Join-Path $PSScriptRoot '.cache'
 $out = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutDir)
-$icon = Join-Path $PSScriptRoot '..\public\studio\larp.ico'
+$icon = Join-Path $PSScriptRoot '..\public\studio\stream-code.ico'
 $compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 if (!(Test-Path -LiteralPath $compiler)) { throw 'Windows x64 with .NET Framework 4.8 is required.' }
 $null = New-Item -Path $cache,$out -ItemType Directory -Force
@@ -34,18 +34,18 @@ try {
         [IO.Compression.ZipFileExtensions]::ExtractToFile($package.GetEntry($entry.Key),$dest,$true)
     }
 } finally { $package.Dispose() }
-$target = Join-Path $out 'Larp Code.exe'
+$target = Join-Path $out 'StreamCode.exe'
 $argsForCsc = @(
     '/nologo', '/target:winexe', '/platform:x64', '/optimize+', '/warn:4', '/utf8output',
     '/reference:System.dll', '/reference:System.Core.dll', '/reference:System.Drawing.dll',
     '/reference:System.Windows.Forms.dll', '/reference:System.Web.Extensions.dll',
     "/reference:$out\Microsoft.Web.WebView2.Core.dll",
     "/reference:$out\Microsoft.Web.WebView2.WinForms.dll",
-    "/win32manifest:$PSScriptRoot\LarpCode.manifest",
+    "/win32manifest:$PSScriptRoot\StreamCode.manifest",
     "/out:$target"
 )
 if (Test-Path -LiteralPath $icon) { $argsForCsc += "/win32icon:$icon" }
-$argsForCsc += Join-Path $PSScriptRoot 'LarpCode.cs'
+$argsForCsc += Join-Path $PSScriptRoot 'StreamCode.cs'
 & $compiler @argsForCsc
-if ($LASTEXITCODE -ne 0) { throw 'Larp Code shell compilation failed.' }
+if ($LASTEXITCODE -ne 0) { throw 'Stream Code shell compilation failed.' }
 Write-Output $target

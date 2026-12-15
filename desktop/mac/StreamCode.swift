@@ -1,4 +1,4 @@
-// Native macOS window for Larp Code. It runs start.sh (which starts or reuses the
+// Native macOS window for Stream Code. It runs start.sh (which starts or reuses the
 // local server and prints its loopback address) and shows that page in WebKit.
 // Build with desktop/mac/build.sh.
 import Cocoa
@@ -9,10 +9,42 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
  var web: WKWebView!
  var studioPort: Int?
  var popups: [NSWindow] = []
- let config = WKWebViewConfiguration()
+ lazy var config = WKWebViewConfiguration()
+
+ // WebKit namespaces the persistent site data by bundle ID. Copy it before
+ // constructing a configuration, which may create an empty store of its own.
+ func importProfile() throws {
+  let legacy = "local.larpcode.app"
+  let manager = FileManager.default
+  let library = try manager.url(for: .libraryDirectory, in: .userDomainMask, appropriateFor: nil, create: false)
+  let webKit = library.appendingPathComponent("WebKit", isDirectory: true)
+  let source = webKit.appendingPathComponent(legacy, isDirectory: true)
+  let target = webKit.appendingPathComponent("local.streamcode.app", isDirectory: true)
+  guard !manager.fileExists(atPath: target.path), manager.fileExists(atPath: source.path) else { return }
+  guard NSRunningApplication.runningApplications(withBundleIdentifier: legacy).isEmpty else {
+   throw CocoaError(.fileWriteFileExists, userInfo: [NSLocalizedDescriptionKey: "Save your work and quit the previous app before importing its settings."])
+  }
+  let staging = webKit.appendingPathComponent(".streamcode-" + UUID().uuidString, isDirectory: true)
+  defer { try? manager.removeItem(at: staging) }
+  try manager.copyItem(at: source, to: staging)
+  try manager.moveItem(at: staging, to: target)
+  let defaults = UserDefaults.standard
+  if defaults.object(forKey: "NSWindow Frame StreamCodeMain") == nil,
+     let frame = defaults.persistentDomain(forName: legacy)?["NSWindow Frame LarpCodeMain"] as? String {
+   defaults.set(frame, forKey: "NSWindow Frame StreamCodeMain")
+  }
+ }
 
  func applicationDidFinishLaunching(_ note: Notification) {
   buildMenu()
+  do { try importProfile() } catch {
+   let alert = NSAlert()
+   alert.messageText = "Stream Code could not import the previous browser settings"
+   alert.informativeText = error.localizedDescription
+   alert.runModal()
+   NSApp.terminate(nil)
+   return
+  }
   config.preferences.isElementFullscreenEnabled = true
   config.preferences.javaScriptCanOpenWindowsAutomatically = true
   config.mediaTypesRequiringUserActionForPlayback = []
@@ -24,17 +56,17 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
   if #available(macOS 13.3, *) { web.isInspectable = true }
   window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1440, height: 900),
    styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
-  window.title = "Larp Code"
+  window.title = "Stream Code"
   window.collectionBehavior = [.fullScreenPrimary]
   window.isReleasedWhenClosed = false
   window.backgroundColor = NSColor(red: 0.055, green: 0.063, blue: 0.075, alpha: 1)
   window.appearance = NSAppearance(named: .darkAqua)
   window.contentView = web
-  window.setFrameAutosaveName("LarpCodeMain")
   window.center()
+  window.setFrameAutosaveName("StreamCodeMain")
   window.delegate = self
   window.makeKeyAndOrderFront(nil)
-  web.loadHTMLString("<body style='background:#0e1013;color:#8b93a0;font:14px -apple-system;display:grid;place-items:center;height:100vh;margin:0'>Starting Larp Code…</body>", baseURL: nil)
+  web.loadHTMLString("<body style='background:#0e1013;color:#8b93a0;font:14px -apple-system;display:grid;place-items:center;height:100vh;margin:0'>Starting Stream Code…</body>", baseURL: nil)
   NSApp.activate(ignoringOtherApps: true)
   start()
  }
@@ -57,8 +89,8 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
      self.web.load(URLRequest(url: url))
     } else {
      let alert = NSAlert()
-     alert.messageText = "Larp Code could not start"
-     alert.informativeText = "See ~/Library/Logs/Larp Code.log"
+     alert.messageText = "Stream Code could not start"
+     alert.informativeText = "See ~/Library/Logs/StreamCode.log"
      alert.runModal()
      NSApp.terminate(nil)
     }
@@ -101,7 +133,7 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
   child.uiDelegate = self
   child.navigationDelegate = self
   let win = NSWindow(contentRect: NSRect(x: 0, y: 0, width: w, height: h), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
-  win.title = "Game preview · Larp Code"
+  win.title = "Game preview · Stream Code"
   win.appearance = NSAppearance(named: .darkAqua)
   win.contentView = child
   win.isReleasedWhenClosed = false
@@ -170,7 +202,7 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
   func it(_ t: String, _ a: Selector?, _ k: String, _ mods: NSEvent.ModifierFlags = .command) -> NSMenuItem {
    let i = NSMenuItem(title: t, action: a, keyEquivalent: k); i.keyEquivalentModifierMask = mods; return i
   }
-  menu("Larp Code", [it("Hide Larp Code", #selector(NSApplication.hide(_:)), "h"), .separator(), it("Quit Larp Code", #selector(NSApplication.terminate(_:)), "q")])
+  menu("Stream Code", [it("Hide Stream Code", #selector(NSApplication.hide(_:)), "h"), .separator(), it("Quit Stream Code", #selector(NSApplication.terminate(_:)), "q")])
   menu("Edit", [it("Undo", Selector(("undo:")), "z"), it("Redo", Selector(("redo:")), "z", [.command, .shift]), .separator(),
    it("Cut", #selector(NSText.cut(_:)), "x"), it("Copy", #selector(NSText.copy(_:)), "c"), it("Paste", #selector(NSText.paste(_:)), "v"), it("Select All", #selector(NSText.selectAll(_:)), "a")])
   menu("View", [it("Reload", #selector(reload), "r"), it("Actual Size", #selector(zoomReset), "0"), it("Zoom In", #selector(zoomIn), "="), it("Zoom Out", #selector(zoomOut), "-"), .separator(),

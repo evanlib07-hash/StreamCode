@@ -1,21 +1,21 @@
 #!/bin/sh
-# Builds ~/Applications/Larp Code.app: a native WebKit window around the local server.
+# Builds ~/Applications/Stream Code.app: a native WebKit window around the local server.
 # Usage: sh desktop/mac/build.sh [output.app]
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/../.." && pwd)
-APP=${1:-"$HOME/Applications/Larp Code.app"}
+APP=${1:-"$HOME/Applications/Stream Code.app"}
 case "$APP" in *.app) ;; *) echo "Choose an output ending in .app" >&2; exit 1 ;; esac
-if [ -L "$APP" ] || { [ -e "$APP" ] && [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Contents/Info.plist" 2>/dev/null || true)" != local.larpcode.app ]; }; then
-  echo "Choose a separate output path for Larp Code. Refusing to replace $APP" >&2
+if [ -L "$APP" ] || { [ -e "$APP" ] && [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Contents/Info.plist" 2>/dev/null || true)" != local.streamcode.app ]; }; then
+  echo "Choose a separate output path for Stream Code. Refusing to replace $APP" >&2
   exit 1
 fi
 mkdir -p "$(dirname "$APP")"
-TMP=$(mktemp -d "$(dirname "$APP")/.larp-build.XXXXXX")
-trap 'rm -rf "$TMP/Larp Code.app"; rmdir "$TMP" 2>/dev/null || true' EXIT
-BUNDLE="$TMP/Larp Code.app"
+TMP=$(mktemp -d "$(dirname "$APP")/.streamcode-build.XXXXXX")
+trap 'rm -rf "$TMP/Stream Code.app"; rmdir "$TMP" 2>/dev/null || true' EXIT
+BUNDLE="$TMP/Stream Code.app"
 mkdir -p "$BUNDLE/Contents/MacOS" "$BUNDLE/Contents/Resources"
-xcrun swiftc -target "$(uname -m)-apple-macosx13.0" -O -o "$BUNDLE/Contents/MacOS/Larp Code" "$HERE/LarpCode.swift" -framework Cocoa -framework WebKit
+xcrun swiftc -target "$(uname -m)-apple-macosx13.0" -O -o "$BUNDLE/Contents/MacOS/StreamCode" "$HERE/StreamCode.swift" -framework Cocoa -framework WebKit
 # Store the paths as data. Finder launches without the user's shell PATH.
 cp "$HERE/start.sh" "$BUNDLE/Contents/Resources/"
 printf '%s\n' "$REPO" > "$BUNDLE/Contents/Resources/checkout"
@@ -25,18 +25,18 @@ cat > "$BUNDLE/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-<key>CFBundleName</key><string>Larp Code</string>
-<key>CFBundleDisplayName</key><string>Larp Code</string>
-<key>CFBundleIdentifier</key><string>local.larpcode.app</string>
-<key>CFBundleExecutable</key><string>Larp Code</string>
+<key>CFBundleName</key><string>Stream Code</string>
+<key>CFBundleDisplayName</key><string>Stream Code</string>
+<key>CFBundleIdentifier</key><string>local.streamcode.app</string>
+<key>CFBundleExecutable</key><string>StreamCode</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>2.3.0</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
 <key>NSHighResolutionCapable</key><true/>
-<key>NSMicrophoneUsageDescription</key><string>Larp Code uses the microphone for dictation.</string>
+<key>NSMicrophoneUsageDescription</key><string>Stream Code uses the microphone for dictation.</string>
 <key>NSSpeechRecognitionUsageDescription</key><string>Turn speech into editable text in the prompt field.</string>
-<key>NSCameraUsageDescription</key><string>Larp Code can record video prompts.</string>
+<key>NSCameraUsageDescription</key><string>Stream Code can record video prompts.</string>
 <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
 </dict></plist>
 EOF

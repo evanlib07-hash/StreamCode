@@ -14,23 +14,26 @@ using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
-[assembly: AssemblyTitle("Larp Code")]
-[assembly: AssemblyProduct("Larp Code")]
+[assembly: AssemblyTitle("Stream Code")]
+[assembly: AssemblyProduct("Stream Code")]
 [assembly: AssemblyVersion("2.3.0.0")]
 [assembly: AssemblyFileVersion("2.3.0.0")]
 
 internal static class Launcher
 {
-    public static readonly string Data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Larp Code");
+    private static readonly string Local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+    public static readonly string Data = Path.Combine(Local, "Stream Code");
+    public static readonly string LegacyData = Path.Combine(Local, "Larp Code");
+    public static bool MigrationPending { get { return !Directory.Exists(Data) && Directory.Exists(LegacyData); } }
 
     public static string Folder()
     {
         // Installed beside the launcher, or two levels below it under desktop/bin.
         var dir = new DirectoryInfo(AppDomain.CurrentDomain.BaseDirectory);
         for (int depth = 0; depth <= 2 && dir != null; depth++, dir = dir.Parent)
-            if (File.Exists(Path.Combine(dir.FullName, "Start Larp Code.cmd")) &&
+            if (File.Exists(Path.Combine(dir.FullName, "Start Stream Code.cmd")) &&
                 File.Exists(Path.Combine(dir.FullName, "studio.mjs"))) return dir.FullName;
-        throw new FileNotFoundException("The app folder is incomplete. Reinstall Larp Code or rebuild the desktop app from the project folder.");
+        throw new FileNotFoundException("The app folder is incomplete. Reinstall Stream Code or rebuild the desktop app from the project folder.");
     }
 
     public static bool WebLink(string value, out Uri uri)
@@ -64,7 +67,7 @@ internal static class Launcher
     {
         var options = new ProcessStartInfo {
             FileName = Path.Combine(Environment.SystemDirectory, "cmd.exe"),
-            Arguments = "/d /s /c \"\".\\Start Larp Code.cmd\" --no-open\"",
+            Arguments = "/d /s /c \"\".\\Start Stream Code.cmd\" --no-open\"",
             WorkingDirectory = Folder(),
             RedirectStandardOutput = true, RedirectStandardError = true,
             UseShellExecute = false, CreateNoWindow = true
@@ -76,7 +79,7 @@ internal static class Launcher
                 if (e.Data.StartsWith("Downloading a private")) report("Installing the private Node.js runtime…");
                 if (e.Data.StartsWith("Installing @openai/codex")) report("Installing Codex for this app…");
                 if (e.Data.StartsWith("Codex ")) report("Connecting to the local workspace…");
-                var result = Regex.Match(e.Data, @"^(?:Reusing Larp Code at |Larp Code ready at )(http://127\.0\.0\.1:\d{4,5}/)$");
+                var result = Regex.Match(e.Data, @"^(?:Reusing Stream Code at |Stream Code ready at )(http://127\.0\.0\.1:\d{4,5}/)$");
                 if (result.Success) ready = new Uri(result.Groups[1].Value);
             };
             // Do not log or show arbitrary text emitted by account or package tools.
@@ -88,14 +91,14 @@ internal static class Launcher
                 throw new TimeoutException("Setup is taking longer than expected. Check your connection and retry once it finishes.");
             proc.WaitForExit();
             if (proc.ExitCode != 0 || !LocalLink(ready))
-                throw new ApplicationException("Couldn't start the workspace. Check your connection and try again. For details, run Start Larp Code.cmd from the installed folder.");
+                throw new ApplicationException("Couldn't start the workspace. Check your connection and try again. For details, run Start Stream Code.cmd from the installed folder.");
         }
         return new Uri(ready, "/?stream=1");
     }
 
     public static void VerifyHealth(Uri uri)
     {
-        if (!LocalLink(uri)) throw new Exception("Expected a local Larp Code address.");
+        if (!LocalLink(uri)) throw new Exception("Expected a local Stream Code address.");
         var req = (HttpWebRequest)WebRequest.Create(new Uri(uri, "/health"));
         req.Proxy = null;
         req.AllowAutoRedirect = false;
@@ -107,16 +110,16 @@ internal static class Launcher
             if (n < buffer.Length && res.StatusCode == HttpStatusCode.OK) {
                 var value = new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(new string(buffer, 0, n));
                 object app;
-                if (value != null && value.TryGetValue("app", out app) && "larp-code".Equals(app)) return;
+                if (value != null && value.TryGetValue("app", out app) && "stream-code".Equals(app)) return;
             }
         }
-        throw new Exception("The local server didn't identify itself as Larp Code.");
+        throw new Exception("The local server didn't identify itself as Stream Code.");
     }
 
     public static void OpenExternal(Uri uri)
     {
         try { Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true }); }
-        catch { MessageBox.Show("Choose a default web browser in Windows Settings to open this link.", "Larp Code"); }
+        catch { MessageBox.Show("Choose a default web browser in Windows Settings to open this link.", "Stream Code"); }
     }
 }
 
@@ -135,6 +138,9 @@ internal sealed class WindowLayout
     public static WindowLayout Read(string path)
     {
         try {
+            // The splash opens before the launcher copies the old profile.
+            if (path != null && Launcher.MigrationPending)
+                path = Path.Combine(Launcher.LegacyData, Path.GetFileName(path));
             if (path != null && File.Exists(path) && new FileInfo(path).Length <= 4096) {
                 var saved = new JavaScriptSerializer().Deserialize<WindowLayout>(File.ReadAllText(path));
                 if (saved != null && saved.Width > 0 && saved.Width <= 65536 &&
@@ -149,7 +155,8 @@ internal sealed class WindowLayout
     public void Save(string path)
     {
         try {
-            Directory.CreateDirectory(Launcher.Data);
+            // Closing a failed or interrupted first launch must not preempt migration.
+            if (!Directory.Exists(Launcher.Data)) return;
             File.WriteAllText(path, new JavaScriptSerializer().Serialize(this));
         } catch (Exception) { /* The profile may be read-only. */ }
     }
@@ -204,9 +211,9 @@ internal sealed class Workspace : Form
         this.requested = requested;
         this.verify = verify;
         this.floating = floating;
-        Text = floating ? "Game preview  ·  Larp Code" :
-            requested == null || requested.AbsolutePath == "/" ? "Larp Code" :
-            "Main replay  ·  Larp Code";
+        Text = floating ? "Game preview  ·  Stream Code" :
+            requested == null || requested.AbsolutePath == "/" ? "Stream Code" :
+            "Main replay  ·  Stream Code";
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         BackColor = Color.FromArgb(9, 10, 14);
         ForeColor = Color.WhiteSmoke;
@@ -256,7 +263,7 @@ internal sealed class Workspace : Form
         splash.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
         for (int i=0; i<3; i++) splash.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         splash.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
-        var title = new Label { Text = "Larp Code", Font = new Font("Segoe UI", 23, FontStyle.Bold),
+        var title = new Label { Text = "Stream Code", Font = new Font("Segoe UI", 23, FontStyle.Bold),
             AutoSize = true, Anchor = AnchorStyles.None, Margin = new Padding(0,0,0,10) };
         status.AutoSize = true;
         status.Anchor = AnchorStyles.None;
@@ -584,6 +591,10 @@ internal sealed class Workspace : Form
             if (IsDisposed) return;
             await Task.Run(() => Launcher.VerifyHealth(target));
             if (IsDisposed) return;
+            // A direct URL bypasses the launcher. Don't let WebView2 create a
+            // blank profile before the launcher has copied the existing one.
+            if (Launcher.MigrationPending)
+                throw new ApplicationException("Open Stream Code from the Start menu first to import your settings.");
             var environment = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Launcher.Data,"WebView2"));
             if (IsDisposed) return;
             view = new WebView2 { Dock=DockStyle.Fill, DefaultBackgroundColor=BackColor };
@@ -601,10 +612,10 @@ internal sealed class Workspace : Form
         } catch (WebView2RuntimeNotFoundException) {
             Failure("Microsoft Edge WebView2 Runtime is required. Install the Evergreen Runtime from Microsoft, then retry.");
         } catch (WebException) {
-            Failure("Couldn’t connect to the local Larp Code service. Retry once the service is ready.");
+            Failure("Couldn’t connect to the local Stream Code service. Retry once the service is ready.");
         } catch (Exception ex) {
             Failure(ex is ApplicationException || ex is TimeoutException || ex is FileNotFoundException ?
-                ex.Message : "Larp Code couldn’t open. Check the installation and WebView2 Runtime. (" + ex.GetType().Name + ")");
+                ex.Message : "Stream Code couldn’t open. Check the installation and WebView2 Runtime. (" + ex.GetType().Name + ")");
         }
     }
 }
@@ -633,7 +644,7 @@ internal static class Program
                     return probe.ExitCode;
                 }
             }
-            const string single = @"Local\LarpCode.Desktop.2";
+            const string single = @"Local\StreamCode.Desktop.2";
             bool first;
             using (var wake = new EventWaitHandle(false, EventResetMode.AutoReset, single+".Activate"))
             using (var mutex = new Mutex(true, single, out first)) {
@@ -647,7 +658,7 @@ internal static class Program
                 }
             }
         } catch (Exception error) {
-            if (!verify && !check) MessageBox.Show("Couldn’t start Larp Code. Reinstall the app and verify the Microsoft WebView2 Runtime is present.\n\n"+error.GetType().Name, "Larp Code");
+            if (!verify && !check) MessageBox.Show("Couldn’t start Stream Code. Reinstall the app and verify the Microsoft WebView2 Runtime is present.\n\n"+error.GetType().Name, "Stream Code");
             return 1;
         }
     }
