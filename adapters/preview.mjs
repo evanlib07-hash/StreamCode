@@ -118,7 +118,16 @@ export async function previewStart(dir,port=5173){
       let file=resolve(root,'.'+pathname)
       if(file===root||pathname.endsWith('/'))file=join(file,'index.html')
       if(forbidden(relative(root,file)))return fail(403,'Forbidden')
-      if(!statSync(file,{throwIfNoEntry:false})?.isFile())return fail(404,'Not found')
+      if(!statSync(file,{throwIfNoEntry:false})?.isFile()){
+        // A worker can write a module before the lead saves index.html.
+        // Keep only the embedded root subscribed while it waits. Standalone
+        // screenshots and diagnostics must still report the missing entry.
+        if(pathname==='/'&&request.headers['sec-fetch-dest']==='iframe'){
+          response.writeHead(200,{'Content-Type':'text/html; charset=utf-8'})
+          return response.end(inject('<!doctype html><html data-larp-waiting><head><style>body{margin:0;background:#0c1013;color:#c9d3d7;display:grid;place-items:center;height:100vh;font:14px system-ui}</style></head><body role="status">Waiting for the first game screen…</body></html>'))
+        }
+        return fail(404,'Not found')
+      }
       file=realpathSync(file)
       if(forbidden(relative(realRoot,file)))return fail(403,'Forbidden')
       const type=types[extname(file).toLowerCase()]||'application/octet-stream'

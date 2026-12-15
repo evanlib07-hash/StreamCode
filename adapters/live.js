@@ -1,6 +1,7 @@
 // Injected into preview HTML only. No access to Studio or to the host filesystem.
 ;(()=>{
   const errors=[],targets=new Map()
+  const waiting=document.documentElement.hasAttribute('data-larp-waiting')
   let host,connected=false,loaded=false,demo=false,stop
   const queryDemo=()=>new URL(location.href).searchParams.get('demo')==='1'
   function send(larp,fields){
@@ -39,7 +40,7 @@
     for(const entry of performance.getEntriesByType('resource')){
       if(entry.initiatorType==='script'||/\.(?:m?js|css)(?:\?|$)/i.test(entry.name))include(entry.name)
     }
-    send('ready',{connected,files:[...files],demo})
+    send('ready',{connected,files:[...files],demo,waiting})
   }
   if(window.PerformanceObserver){
     new PerformanceObserver(list=>{
@@ -65,9 +66,15 @@
   // halfway through a clip nor block Chromium's virtual clock with open SSE.
   if(window!==parent){
     const feed=new EventSource('/__larp/events')
-    feed.onopen=()=>{connected=true;ready()}
+    // Check after subscribing as well as on writes. The entry page may
+    // have appeared while the browser was opening the event stream.
+    function checkEntry(){
+      fetch('/index.html',{method:'HEAD'}).then(r=>{if(r.ok)location.reload()}).catch(()=>{})
+    }
+    feed.onopen=()=>{connected=true;ready();if(waiting)checkEntry()}
     feed.onerror=()=>{connected=false;ready()}
     feed.onmessage=({data})=>{
+      if(waiting)return checkEntry()
       const change=JSON.parse(data)
       if(change.type==='css')replaceCSS(change.path)
       else if(change.type==='reload')location.reload()
@@ -475,7 +482,7 @@
   }
 
   function setMode(enabled){
-    if(!loaded||demo===enabled)return
+    if(waiting||!loaded||demo===enabled)return
     if(enabled&&document.pointerLockElement)document.exitPointerLock()
     demo=enabled
     send('mode',{demo})

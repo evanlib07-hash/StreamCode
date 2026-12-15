@@ -152,7 +152,8 @@ test('the live frame drives canvas and DOM demos, reloads HTML, and hands query 
   game=await previewStart(dir,0)
   host=await previewStart(root,0)
   const index=join(dir,'index.html')
-  writeFileSync(index,'<canvas></canvas><script>onkeydown=()=>window.key=true;onmousemove=()=>window.moved=true</script>')
+  writeFileSync(join(dir,'coins.js'),'// the worker got here first')
+  assert.equal((await fetch(game.url)).status,404)
   const origin=new URL(game.url).origin
   writeFileSync(join(root,'index.html'),'<script>'+
     'window.demo=true; window.send=larp=>frames[0].postMessage({larp,demo},'+JSON.stringify(origin)+');'+
@@ -164,6 +165,9 @@ test('the live frame drives canvas and DOM demos, reloads HTML, and hands query 
   await page.goto(host.url)
   const frame=page.frames()[1]
   await page.waitForFunction(()=>window.ready)
+  await frame.getByRole('status').filter({hasText:'Waiting for the first game screen'}).waitFor()
+  assert.equal((await frame.evaluate(()=>fetch('/missing.js').then(r=>r.status))),404)
+  writeFileSync(index,'<canvas></canvas><script>onkeydown=()=>window.key=true;onmousemove=()=>window.moved=true</script>')
   await frame.waitForFunction(()=>window.key&&window.moved)
 
   writeFileSync(index,'<body style="height:200vh"><button onmouseover="window.hovered=true">Play</button>')
