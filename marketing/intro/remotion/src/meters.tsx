@@ -19,7 +19,7 @@ function Cards({time,top,wide=false}:{time:number;top:number;wide?:boolean}) {
   return <div style={{position:'absolute',top,left:(w-width)/2,width,display:'grid',
     gap,gridTemplateColumns:'repeat('+cols+',1fr)'}}>
     {palette.map((color,i)=>{
-      const focus=wide?Math.floor(b*3)%6===i:Math.floor(b*2)%3===i%3
+      const focus=wide?Math.floor(b*2)%6===i:Math.floor(b*2)%3===i%3
       return <div key={i} style={{width:card,height:h,borderRadius:10,overflow:'hidden',
         boxShadow:focus?'0 0 0 3px '+color+',0 0 36px '+color+'53':'0 9px 28px #0007'}}>
         <Shot name="harbor" time={time} cx={21+(i%3)*629+span/2} cy={910+Math.floor(i/3)*105}
@@ -32,13 +32,13 @@ function Cards({time,top,wide=false}:{time:number;top:number;wide?:boolean}) {
 export function Harbor({mode,poster=false}:{poster?:boolean;mode:'start'|'team'|'boost'|'stats'}) {
   const {b,v,w,f}=useShot()
   const team=mode==='team', stats=mode==='stats', boost=mode==='boost'
-  const time=poster?2.35:mode==='start'?b*.39:team?.78+b*.18:boost?1.14+b*.215:2+Math.min(1.9,b*.5)
-  const drive=boost?1+b*.69:time
+  const time=poster?2.35:team?b*.30:boost?.9+b*.22:2+Math.min(1.9,b*.5)
+  const drive=boost?1+b*.57:time
   const push=sweep(b,0,.46)*.58+sweep(b,1,1.36)*.42
   const width=v?970:1710,height=v?664:542
   const span=(v?1070:1920)-(v?170:136)*push-(boost?Math.sin(Math.PI*b/2)*60:0)
   const wide=team||stats
-  const label=team?'All six, working.':stats?caption.meters:boost?'Watch the build.':caption.crew
+  const label=stats?caption.meters:boost?'Watch the build.':caption.crew
   return <>
     <Backdrop tone={boost?'#fc629d':c.cyan}/>
     {!wide&&<Pane width={width} height={height} y={v?548:poster?480:315} scale={.98+.02*push} accent={boost?'#ef70c5':c.cyan}>
@@ -55,7 +55,7 @@ export function Harbor({mode,poster=false}:{poster?:boolean;mode:'start'|'team'|
   </>
 }
 
-// Readings at frames 120, 150, 180 and 210 in harbor.mp4. Swap complete
+// Readings at frames 120, 150, 180 and 210 in harbor-hd.mp4. Swap complete
 // values on the beats instead of animating digits through intermediate states.
 const readings=[120,150,180,210].map(frame=>{
   const sample=capture.beats.harbor.metrics.filter(m=>m.frame<=frame).at(-1)!

@@ -1,7 +1,7 @@
 import React from 'react'
 import {AbsoluteFill, Img, staticFile, useCurrentFrame, useVideoConfig} from 'remotion'
 import {CameraMotionBlur} from '@remotion/motion-blur'
-import {at, beats, fps, takes} from './timeline'
+import {at, beats, rates, takes} from './timeline'
 import {colors as c, pop, ramp, sweep, type} from './theme'
 
 export const useShot = () => {
@@ -47,12 +47,12 @@ export function Pane({width,height,y,children,scale=1,angle=0,accent=c.violet}:{
 
 type Crop = {name:string;time:number;cx:number;cy:number;span:number;w:number;h:number}
 export function Shot({name,time,cx,cy,span,w,h}:Crop) {
-  const [sw,sh] = ({send:[658,1080],private:[658,1080],harbor:[1920,1080],rows:[870,166]} as Record<string,number[]>)[name]??[1920,736]
+  const [sw,sh] = ({send:[658,1080],private:[658,1080],harbor:[1920,1080]} as Record<string,number[]>)[name]??[1920,736]
   const z=Math.max(w/span,w/sw,h/sh)
   const fit=(center:number,length:number,size:number)=>Math.min(0,Math.max(length-size*z,length/2-center*z))
-  const frame=Math.max(0,Math.min(takes[name]-1,Math.round(time*fps)))
+  const frame=Math.max(0,Math.min(takes[name]-1,Math.round(time*rates[name])))
   return <div style={{width:w,height:h,position:'relative',overflow:'hidden'}}>
-    <Img src={staticFile(name+'/'+String(frame).padStart(4,'0')+'.jpg')}
+    <Img src={staticFile('hd/'+name+'/'+String(frame).padStart(4,'0')+'.jpg')}
       style={{position:'absolute',width:sw*z,height:sh*z,left:fit(cx,w,sw),top:fit(cy,h,sh)}}/>
   </div>
 }

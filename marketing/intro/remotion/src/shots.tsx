@@ -4,16 +4,9 @@ import {at, caption, crew, Props, vertical} from './timeline'
 import {colors as c, pop, ramp, sweep, type} from './theme'
 import {Backdrop, Brand, Pane, Shot, useShot, Words} from './frame'
 
-function Rows({time, y, width}:{time:number;y:number;width:number}) {
-  const h=width*.42
-  return <Pane y={y} width={width} height={h} accent={c.green}>
-    <Shot name="rows" time={time} cx={158} cy={73} span={312} w={width} h={h}/>
-  </Pane>
-}
-
 export function Opening() {
   const {b,v}=useShot()
-  const u=b*4/3
+  const u=b
   // Match cut between two positions of the bend. The wide swing in
   // between would push the green assignment beyond the phone crop.
   const close=sweep(u,1,1.4)-sweep(u,2.6,3.35)
@@ -26,7 +19,7 @@ export function Opening() {
       scale={ .968+.012*u} angle={-1.3+u*.43}>
       <Shot name="opening" time={source/60} cx={908-62*close} cy={v?397:414} span={span} w={width} h={height}/>
     </Pane>
-    {v&&<Rows time={1.07+u*.7} y={1085} width={882}/>}
+    {v&&<Tasks time={b*1.5} opening/>}
     <Words line={caption.opening}/>
   </>
 }
@@ -56,7 +49,7 @@ export function Logo({last=false,showUrl,url}:Props&{last?:boolean}){
 
 export function Prompt({privateInfo=false,reply=false}:{privateInfo?:boolean;reply?:boolean}) {
   const {b:elapsed,f,v}=useShot()
-  const b=privateInfo?elapsed*1.78:elapsed*1.53
+  const b=privateInfo?elapsed*1.42:elapsed*1.02
   const submit=!privateInfo&&b>=1.9
   const time=reply?3.28+b*.46:privateInfo?Math.min(2.85,1.05+b*.438):submit?2.1+(b-1.9)*.5:Math.min(125/60,1.13+b*.51)
   const width=v?930:1360, height=width*(reply?.394:privateInfo?.394:submit?.25:.355)
@@ -64,7 +57,7 @@ export function Prompt({privateInfo=false,reply=false}:{privateInfo?:boolean;rep
   const span=reply?480-t*42:submit?397:privateInfo?649-12*t:650
   const click=sweep(b,1.49,1.9)
   const paste=ramp(b,1,1.12)-sweep(b,1.35,2.17)
-  const center=reply?[224,669]:submit?[460,650]:privateInfo?[328,892]:[328,915]
+  const center=reply?[224,661]:submit?[460,650]:privateInfo?[328,892]:[328,915]
   return <>
     <Backdrop tone={privateInfo?c.lime:c.cyan}/>
     {v&&<Pane width={886} height={427} y={558} angle={-1.4+b*.33}>
@@ -85,10 +78,13 @@ export function Prompt({privateInfo=false,reply=false}:{privateInfo?:boolean;rep
 }
 
 // All three labels stay on screen. Color tracks the assignment in focus.
-function Tasks({time}:{time:number}) {
+function Tasks({time,opening=false}:{time:number;opening?:boolean}) {
+  const labels=opening
+    ? ['Building cyan kart','Lighting circuit edges','Framing the circuit']
+    : ['Adding magenta spoiler','Adding turn chevrons','Testing']
   const {v,w}=useShot()
   const focus=Math.min(2,Math.floor(time/2))
-  return <div style={{position:'absolute',width:w,top:v?984:736,display:'flex',
+  return <div style={{position:'absolute',width:w,top:v?(opening?945:984):736,display:'flex',
     flexDirection:v?'column':'row',alignItems:'center',justifyContent:'center',gap:v?12:23}}>
     {['car','track','Codex'].map((name,i)=>{
       const color=[c.cyan,c.green,c.white][i]
@@ -97,7 +93,7 @@ function Tasks({time}:{time:number}) {
         padding:'12px 24px',borderRadius:14,fontFamily:type.mono,fontSize:v?40:32,letterSpacing:'-.05em',
         color:active?c.ink:c.white,background:active?color:'#131620',border:'2px solid '+color+'88'}}>
         <span style={{fontWeight:700,color:active?c.ink:color}}>{name}</span>
-        <span>{['Adding magenta spoiler','Adding turn chevrons','Testing'][i]}</span>
+        <span>{labels[i]}</span>
       </div>
     })}
   </div>
@@ -115,8 +111,8 @@ export function Action() {
   }
   const target=center(0)*(1-turn)+center(2)*(turn-exit)+center(4)*exit
   const cx=1003+turn*15-exit*20+(v?(target-980)*.16:0)
-  const cy=469-turn*85+exit*119
-  const span=(v?735:915)+turn*(v?40:200)-exit*(v?40:155)-punch*(v?135:253)
+  const cy=469-turn*(v?85:104)+exit*(v?119:138)
+  const span=(v?735:915)+turn*(v?80:200)-exit*(v?40:155)-punch*(v?135:253)
   const w=v?943:1570,h=v?687:632
   return <>
     <Backdrop/>

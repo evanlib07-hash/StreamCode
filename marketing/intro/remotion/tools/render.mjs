@@ -1,4 +1,4 @@
-import {copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync} from 'node:fs'
+import {copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync} from 'node:fs'
 import {dirname, join} from 'node:path'
 import {availableParallelism} from 'node:os'
 import {bundle} from '@remotion/bundler'
@@ -14,21 +14,19 @@ if (draft !== undefined && (!/^[a-z0-9_-]+$/i.test(draft) || /^review$/i.test(dr
 if (!draft && standins) throw Error('Stand-ins require --draft=name')
 const fps = 60
 const step = draft ? 10 : 1
-const scale = draft ? 1/3 : 1
+const scale = draft ? 1/3 : 2
 const concurrency = Math.min(9, Math.max(1, availableParallelism() - 2))
 const cache = join(base, '.cache')
 const destination = join(cache, draft || 'review')
 const out = draft ? destination : join(destination, 'out')
 const qa = draft ? destination : join(destination, 'qa')
+const masters = join(destination, 'masters')
 const audio = join(publicDir, 'mix.wav')
-const config = join(publicDir, 'edit.json')
-const cached = standins && existsSync(config) && existsSync(audio) && JSON.parse(readFileSync(config, 'utf8'))
-const edit = cached?.standins ? cached : await prepare(standins)
-if (!draft && !edit.levels.track && !process.argv.includes('--click')) throw Error('Add audio/track.wav or track.mp3, or opt into a click-only reference with --click')
+const edit = await prepare(standins)
 const seconds = edit.frames / fps
 const lastBar = Math.round((edit.bars - 1) * 4 * fps * 60 / edit.bpm)
-const report = {fps, bpm: edit.bpm, bars: edit.bars, frames: edit.frames, mix: edit.levels, files: {}}
-for (const dir of [out, qa]) mkdirSync(dir, {recursive: true})
+const report = {fps, bpm: edit.bpm, bars: edit.bars, frames: edit.frames, mix: edit.levels, files: {}, masters: {}}
+for (const dir of [out, qa, masters]) mkdirSync(dir, {recursive: true})
 const scratch = mkdtempSync(join(cache, 'take-'))
 const images = join(scratch, '%04d.jpg')
 const jpg = n => String(n).padStart(4, '0') + '.jpg'
@@ -43,7 +41,7 @@ async function draw(browser, id, showUrl, dir) {
   if (id === 'Poster') {
     const output = join(out, 'poster.png')
     await renderStill({...opts, composition, output, scale, imageFormat: 'png', overwrite: true})
-    report.files['poster.png'] = {bytes: size(output), width: composition.width, height: composition.height}
+    report.files['poster.png'] = {bytes: size(output), width: composition.width * scale, height: composition.height * scale}
     return
   }
   const vertical = id === 'Vertical'
@@ -60,7 +58,7 @@ async function draw(browser, id, showUrl, dir) {
   const done = new Set()
   await renderFrames({
     ...opts, composition, frames, muted: true, concurrency, scale, outputDir: null,
-    imageFormat: 'jpeg', jpegQuality: 96,
+    imageFormat: 'jpeg', jpegQuality: 97,
     onStart: () => console.log(id, showUrl ? 'full' : 'no URL end card', frames.length, 'frames'),
     onFrameBuffer: (buf, n) => {
       writeFileSync(join(scratch, jpg(Math.ceil(n / step))), buf)
@@ -121,19 +119,23 @@ function verify(file, rate, width, height) {
   return {...result, video: 'H.264 High', faststart: true, audio: 'AAC', targetKbps: 192, lufs, truePeak}
 }
 
-// The source song has fast bass transients. Catch the remaining peaks before
-// the AAC encoder and trim the 3 ms lookahead to preserve beat alignment.
-const audioFilter=edit.levels.track ? ['-af','alimiter=limit=0.62:attack=3:release=45:level=0,apad,atrim=start_sample=143:end_sample='+(143+edit.frames*800)] : []
-function encode(name, vertical) {
-  const file = join(out, name + '.mp4')
-  for (const crf of [16, 18, 20, 22, 24, 26]) {
+// Rasterize at twice the layout dimensions. Save the URL-free end card
+// at full resolution and use Lanczos for the two 1080p sharing copies.
+function encode(name, vertical, master = false) {
+  const width = (vertical ? 1080 : 1920) * (master ? scale : 1)
+  const height = (vertical ? 1920 : 1080) * (master ? scale : 1)
+  const file = join(master ? masters : out, name + '.mp4')
+  for (const crf of master ? [15] : [16, 18, 20, 22, 24, 26]) {
     ff(['-framerate', String(fps), '-i', images, '-i', audio, '-t', String(seconds),
-      '-c:v', 'libx264', '-profile:v', 'high', '-preset', 'fast', '-threads', '8',
-      '-pix_fmt', 'yuv420p', '-crf', String(crf), ...audioFilter, '-c:a', 'aac', '-b:a', '192k',
+      '-vf', 'scale=' + width + ':' + height + ':flags=lanczos:out_color_matrix=bt709:out_range=tv',
+      '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709',
+      '-c:v', 'libx264', '-profile:v', 'high', '-preset', master ? 'veryfast' : 'fast', '-threads', '12',
+      '-pix_fmt', 'yuv420p', '-crf', String(crf), '-c:a', 'aac', '-b:a', '192k',
       '-movflags', '+faststart', file])
-    if (size(file) >= 25e6) continue
-    const meta = verify(file, fps, vertical ? 1080 : 1920, vertical ? 1920 : 1080)
-    report.files[name + '.mp4'] = {...meta, crf}
+    if (!master && size(file) >= 25e6) continue
+    const meta = verify(file, fps, width, height)
+    const catalog = master ? report.masters : report.files
+    catalog[name + '.mp4'] = {...meta, crf}
     sheet(file, name, vertical, fps, meta.frames)
     console.log(name, meta)
     return
@@ -161,18 +163,27 @@ function loop() {
 
 function finish() {
   loop()
+  const samples = [42, 350, 468, 616, 855].map(n => 'eq(n,' + n + ')').join('+')
+  ff(['-i', join(out, 'stream-code-intro-vertical-nourl.mp4'), '-vf',
+    "select='" + samples + "',scale=360:640:flags=lanczos,tile=5x1:padding=3",
+    '-frames:v', '1', '-q:v', '2', join(qa, 'phone.jpg')])
   writeFileSync(join(qa, 'report.json'), JSON.stringify(report, null, 2) + '\n')
   if (review) return console.log('Review before publishing:', destination)
   // Copy only known outputs after every file has passed verification. Neither
   // partial runs nor other files left in the review directory can be published.
-  for (const dir of ['out', 'qa']) mkdirSync(join(base, '..', dir), {recursive: true})
+  for (const dir of ['out', 'qa', 'masters']) mkdirSync(join(base, '..', dir), {recursive: true})
+  for (const file of Object.keys(report.masters)) {
+    copyFileSync(join(masters, file), join(base, '../masters', file))
+    const contact = file.replace(/\.mp4$/, '.jpg')
+    copyFileSync(join(qa, contact), join(base, '../qa', contact))
+  }
   for (const file of Object.keys(report.files)) {
     copyFileSync(join(out, file), join(base, '../out', file))
     if (file === 'poster.png') continue
     const contact = file.replace(/\.gif$/, '-gif.jpg').replace(/\.mp4$/, '.jpg')
     copyFileSync(join(qa, contact), join(base, '../qa', contact))
   }
-  copyFileSync(join(qa, 'report.json'), join(base, '../qa/report.json'))
+  for (const file of ['report.json', 'phone.jpg']) copyFileSync(join(qa, file), join(base, '../qa', file))
 }
 
 async function render() {
@@ -194,6 +205,7 @@ async function render() {
       // after encoding the version with the URL, keeping every earlier frame.
       await draw(browser, id, false)
       encode(name + '-nourl', id === 'Vertical')
+      encode(name + '-4k', id === 'Vertical', true)
     }
     await draw(browser, 'Poster', false)
   } finally {

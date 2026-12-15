@@ -11,8 +11,7 @@ import {Harbor} from './meters'
 
 function Edit(props:Props) {
   const scenes=[
-    <Harbor mode="start"/>, <Logo {...props}/>, <Prompt/>,
-    <Blur times={[.75,1.95]}><Opening/></Blur>,
+    <Blur times={[1,2.6]}><Opening/></Blur>, <Logo {...props}/>, <Prompt/>,
     <Blur times={[.3,1.5,3.75,4.5]}><Action/></Blur>,
     <Harbor mode="team"/>, <Prompt privateInfo/>, <Prompt privateInfo reply/>,
     <Harbor mode="boost"/>, <Harbor mode="stats"/>, <Logo {...props} last/>,
@@ -21,7 +20,7 @@ function Edit(props:Props) {
     <Audio src={staticFile('mix.wav')}/>
     <TransitionSeries>
       {scenes.flatMap((scene,i)=>{
-        const len = [0,0,0,0,4,0,4,0,0,0,0]
+        const len = [0,0,0,4,0,4,0,0,0,0]
         const d = at(cuts[i+1])-at(cuts[i])+(len[i+1]??0)
         const sequence = <TransitionSeries.Sequence key={'shot'+i} durationInFrames={d}>{scene}</TransitionSeries.Sequence>
         if(!len[i])return [sequence]
