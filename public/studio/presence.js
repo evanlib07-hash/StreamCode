@@ -58,7 +58,7 @@ export function presence(layout){
  game.append(status)
  const statusCrew=status.firstChild,toggle=status.lastChild
  const reduced=matchMedia('(prefers-reduced-motion:reduce)')
- const team=new Map(),touches=new Map(),lastFile=new Map()
+ const team=new Map(),touches=new Map()
  let roster=[],patches={},session,seen=null,raf=0,shown=false
  const card=id=>layout.querySelector('.crew-card[data-agent="'+CSS.escape(id)+'"]')
 
@@ -120,6 +120,29 @@ export function presence(layout){
   a.avatar.querySelector('.sc-bubble').hidden=!lines.length
   schedule()
  }
+ // The roster already contains the same current task as the crew table.
+ // Never copy a selector, filename or raw tool argument into a private chip.
+ function paintCursor(a){
+  const agent=roster.find(agent=>agent.id===a.id)
+  if(!agent)return
+  const name=agent.name||agent.role||'Agent',task=agent.task||'Planning the next step'
+  const safe=document.body.classList.contains('stream-safe')
+  const key=[name,task,safe].join('\n')
+  if(key===a.label)return
+  a.label=key
+  a.name=name
+  if(a.avatar){
+   const cursor=a.avatar.firstChild
+   cursor.querySelector('b').textContent=name
+   cursor.querySelector('small').textContent=task
+  }
+  if(a.focus){
+   const tag=a.focus.firstChild
+   tag.textContent=safe?name:title(name,a.target)
+   tag.title=name+' · '+task
+  }
+  schedule()
+ }
  function acquire(){
   let count=0,extra=0
   for(const a of team.values())if(a.avatar)count++
@@ -130,12 +153,12 @@ export function presence(layout){
    avatar.className='sc-avatar sc-arriving'
    avatar.dataset.agent=a.id
    avatar.style.setProperty('--sc-ink',a.color)
-   avatar.innerHTML='<span class="sc-cursor"><b></b></span><div class="sc-bubble" hidden><code></code></div>'
-   avatar.querySelector('b').textContent=a.name
+   avatar.innerHTML='<span class="sc-cursor"><b></b><small></small></span><div class="sc-bubble" hidden><code></code></div>'
    card(a.id)?.classList.add('crew-away')
    layer.append(avatar)
    a.avatar=avatar
-   a.code=null
+   a.code=a.label=null
+   paintCursor(a)
    paintBubble(a)
    count++
   }
@@ -189,11 +212,11 @@ export function presence(layout){
   focus.dataset.agent=id
   focus.style.setProperty('--sc-ink',a.color)
   focus.hidden=true
-  tag.textContent=title(a.name,event)
-  tag.title=a.name+(event.note?' · '+event.note:'')
   focus.append(tag)
   layer.prepend(focus)
   a.focus=focus
+  a.label=null
+  paintCursor(a)
   // The box stays until this agent focuses elsewhere, ships, finishes or goes idle.
   send(a)
  }
@@ -308,7 +331,9 @@ export function presence(layout){
      occupied.push({left:left+tx,right:left+tx+tw,top:ty,bottom:ty+16})
     }
    }
-   const point=separate(x,y,w,h,occupied,size(a),controls+2)
+   const footprint=size(a)
+   const point=separate(x,y,w,h,occupied,footprint,controls+2)
+   if(point.mirror)a.avatar.style.setProperty('--sc-below',footprint.ch+4+'px')
    a.avatar.classList.remove('sc-arriving')
    a.avatar.classList.toggle('sc-mirror',point.mirror)
    go(a,{x:ox+point.x,y:oy+point.y})
@@ -318,7 +343,7 @@ export function presence(layout){
   if(!raf&&team.size)raf=requestAnimationFrame(position)
  }
 
- // "atlas hud.js · nova scene.js · scout idle … overlay hidden · o"
+ // Compact task lines in play mode, even when the overlay is hidden.
  function paintStatus(){
   const manual=game.classList.contains('sc-manual')
   status.hidden=!manual
@@ -331,13 +356,12 @@ export function presence(layout){
   const workers=roster.length>1?roster.filter(a=>a.role!=='Lead'&&a!==roster[0]||team.has(a.id)):roster
   const parts=[]
   for(const agent of workers){
-   const a=team.get(agent.id)
    const name=document.createElement('b')
    name.textContent=agent.name||agent.role||'Agent'
    name.dataset.agent=agent.id
    if(/^#[a-f0-9]{6}$/i.test(agent.color))name.style.color=agent.color
    const what=document.createElement('span')
-   what.textContent=agent.status==='done'?'done':agent.status==='crashed'?'stopped':a?(lastFile.get(agent.id)||'working'):'idle'
+   what.textContent=agent.status==='done'?'done':agent.status==='crashed'?'stopped':agent.task||'Planning the next step'
    if(parts.length)parts.push(Object.assign(document.createElement('i'),{textContent:'·'}))
    parts.push(name,what)
   }
@@ -405,7 +429,7 @@ export function presence(layout){
 
  function reset(){
   for(const a of team.values())dispose(a)
-  touches.clear();lastFile.clear()
+  touches.clear()
   statusCrew.replaceChildren();delete statusCrew.dataset.key
   overflow.hidden=true
   if(highlighted)highlight(null)
@@ -426,12 +450,15 @@ export function presence(layout){
   for(const e of fresh){
    if(e.kind==='preview')reset()
    else if(e.kind==='focus')move(e.id,e)
-   else if(e.kind==='file'&&e.previewPath!==null){lastFile.set(e.id,e.path);place(e.id,e)}
+   else if(e.kind==='file'&&e.previewPath!==null)place(e.id,e)
    else if(e.kind==='ship')celebrate(e.id)
    else if(e.kind==='finish'||e.kind==='crash')home(e.id)
    else if(e.kind==='tool'&&team.has(e.id))active(team.get(e.id))
   }
-  for(const a of team.values())if(a.avatar)paintBubble(a)
+  for(const a of team.values()){
+   paintCursor(a)
+   if(a.avatar)paintBubble(a)
+  }
   if(highlighted&&fresh.length)highlight(highlighted)
   paintStatus()
  }
