@@ -117,7 +117,7 @@ function navigate(list,event){
  if(next){next.focus({preventScroll:true});reveal(list,next)}
 }
 
-// One line per agent in a top-style table: AGENT  FILE  STATE  TOK.
+// One line per agent in a top-style table: AGENT  TASK  STATE  TOK.
 function phase(a,last,elapsed){
  if(a.status==='done')return 'done'
  if(a.status==='crashed')return 'stopped'
@@ -130,15 +130,15 @@ function line(el){
  el.innerHTML='<b class="crew-who"></b><span class="crew-file"></span><span class="crew-phase"></span><span class="crew-tok"></span><svg class="crew-bot" aria-hidden="true" viewBox="0 0 9 8"><path/></svg>'
  const shot=document.createElement('img');shot.className='crew-shot';shot.alt='';shot.hidden=true;el.append(shot)
  const [who,file,state,tok,bot]=el.children
- return {el,paint(a,i,latest,{path,last,elapsed,peak}){
+ return {el,paint(a,i,latest,{last,elapsed,peak}){
   const primary=a.role==='Worker'?a.name:a.role
   const status=label(a)
   el.style.setProperty('--crew-ink',ink(a))
   el.dataset.agent=a.id
   el.dataset.phase=a.status
   put(who,a.name||primary)
-  put(file,path||'-')
-  file.title=path||''
+  put(file,a.task)
+  file.title=a.task
   put(state,phase(a,last,elapsed))
   put(tok,count(a.total))
   if(bot.dataset.index!==String(i)){
@@ -158,7 +158,7 @@ function line(el){
  }}
 }
 
-export function crew(root,choose){
+export function crew(root,choose,replay=false){
  root.innerHTML=`<div class="crew-bar">
   <b>$ top</b><span class="crew-overflow" hidden></span>
   <span class="crew-ticker"><strong></strong><span></span></span>
@@ -168,7 +168,7 @@ export function crew(root,choose){
   <button type="button" class="crew-close" hidden aria-label="Back to agents" title="Back to agents (Esc)">esc</button>
  </div>
  <div class="crew-empty" hidden><span>no agents yet · they appear here when work starts</span></div>
- <div class="crew-head" aria-hidden="true"><span>AGENT</span><span>FILE</span><span>STATE</span><span>TOK</span></div>
+ <div class="crew-head" aria-hidden="true"><span>AGENT</span><span>TASK</span><span>STATE</span><span>TOK</span></div>
  <div class="crew-cards"></div>
  <div class="crew-detail" hidden>
   <div class="crew-summary"></div>
@@ -202,20 +202,18 @@ export function crew(root,choose){
   }
  }
  return (stats,picked,events=[],snippets={})=>{
-  // During a live build the lead also needs a slot to leave and return to.
-  const agents=stats.agents.length>1&&!events.some(e=>e.kind==='preview')?stats.agents.slice(1):stats.agents
+  // Only the scripted race replay has a separate narrator outside the crew.
+  const agents=replay&&stats.agents.length>1?stats.agents.slice(1):stats.agents
   const shotFor=id=>events.findLast(e=>e.id===id&&(e.kind==='shot'||e.kind==='ship')&&e.file)
   const focus=stats.agents.find(a=>a.id===picked)
   metric(subagents,String(stats.spawned))
   metric(tokens,stats.total.toLocaleString('en-US'))
   metric(cost,(stats.estimated?'≈':'')+'$'+stats.cost.toFixed(2))
   cost.title=stats.estimated?'Estimated token cost in USD, excluding discounts. Actual billing may differ.':'Reported cost in USD'
-  // Current file and latest activity per agent, read once from the end.
-  const paths=new Map(),lasts=new Map()
+  const lasts=new Map()
   for(let i=events.length-1;i>=0;i--){
    const e=events[i]
    if(!e.id||e.t>stats.elapsed)continue
-   if(e.kind==='file'&&!paths.has(e.id))paths.set(e.id,e.path)
    if(['file','tool','ship','focus','handoff','spawn'].includes(e.kind)&&!lasts.has(e.id))lasts.set(e.id,e)
   }
   const hadFocus=root.contains(document.activeElement)
@@ -235,7 +233,7 @@ export function crew(root,choose){
    }
    const card=cards.get(a.id)
    if(list.children[i]!==card.el)list.insertBefore(card.el,list.children[i]||null)
-   card.paint(a,i,shotFor(a.id),{path:paths.get(a.id),last:lasts.get(a.id),elapsed:stats.elapsed,peak})
+   card.paint(a,i,shotFor(a.id),{last:lasts.get(a.id),elapsed:stats.elapsed,peak})
   }
   empty.hidden=agents.length>0
   list.hidden=head.hidden=!!focus||!agents.length

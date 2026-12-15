@@ -66,6 +66,10 @@ export function fullTalk({header,stage,voice,lab,showMain,privacy,talk,replay=fa
   <button class="ft-return" type="button" hidden></button>
   ${replay?'<div class="ft-sample"><p></p></div>':''}`
  stage.append(panel)
+ // Keep the task list outside the game pixels, including during manual play.
+ const roster=document.createElement('div')
+ roster.className='ft-team ft-roster'
+ stage.querySelector('.sc-layout').append(roster)
  const q=s=>panel.querySelector(s)
  const team=q('.ft-team'),plan=q('.ft-plan p'),ship=q('.ft-ship'),back=q('.ft-return')
  const failure=document.createElement('div')
@@ -100,23 +104,30 @@ export function fullTalk({header,stage,voice,lab,showMain,privacy,talk,replay=fa
   failure.hidden=!enabled||safe||dismissed||session?.status!=='error'
   put(failure.querySelector('p'),failure.hidden?'':session.messages.findLast(m=>m.role==='notice')?.text||'Open the transcript for details.')
   const planning=enabled&&segment==='plan'
-  const agents=usage?.agents.filter(a=>a.id!=='lead'&&a.role!=='Lead')||[]
+  const agents=usage?.agents.filter(a=>a.status==='active')||[]
   const messages=session?.messages||[]
   const start=messages.findLastIndex(m=>m.role==='user'&&!m.steered)
   put(q('.ft-activity'),planning?activity(session,messages[start]):'')
   const reply=planning&&!safe?(sample?.reply||messages.slice(start+1).findLast(m=>m.role==='assistant')?.text):''
   const line=reply?.trim()||'Planning the next change…'
   put(plan,planning?(line.length>450?'…'+line.slice(-450).replace(/^\S*\s/,''):line):'')
-  const people=planning?agents.slice(0,6):[]
-  const names=people.map((a,i)=>safe?'Agent '+(i+1):a.name)
-  if(team.dataset.key!==JSON.stringify(names)){
-   team.dataset.key=JSON.stringify(names)
-   team.replaceChildren(...people.map((a,i)=>{
-    const badge=document.createElement('span')
+  for(const [node,show] of [[team,planning],[roster,enabled&&segment==='build']]){
+   const people=show?agents:[]
+   const key=JSON.stringify(people.map(a=>[a.id,a.name,a.color,a.task]))
+   if(node.dataset.key===key)continue
+   node.dataset.key=key
+   // Reuse the existing badges so an elapsed-time tick doesn't replay
+   // the arrival animation on the whole crew.
+   const previous=new Map([...node.children].map(el=>[el.dataset.agent,el]))
+   for(const [i,a] of people.entries()){
+    const badge=previous.get(a.id)||document.createElement('span')
+    previous.delete(a.id)
+    badge.dataset.agent=a.id
     badge.style.setProperty('--agent',a.color)
-    badge.textContent=names[i]
-    return badge
-   }))
+    put(badge,a.name+' · '+a.task)
+    if(node.children[i]!==badge)node.insertBefore(badge,node.children[i]||null)
+   }
+   for(const el of previous.values())el.remove()
   }
   if(sample)put(q('.ft-sample p'),sample.prompt)
   if(usage)put(stats,usage.spawned+' subagent'+(usage.spawned===1?'':'s')+'   ·   '+usage.total.toLocaleString('en-US')+' tokens   ·   '+(usage.estimated?'≈':'')+'$'+usage.cost.toFixed(2))

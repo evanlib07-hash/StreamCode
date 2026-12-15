@@ -9,7 +9,8 @@ test('stream labels mask local paths, emails and the same secret patterns used b
  for(const token of ['sk-proj-PrivateToken','secret=PrivateValue','Bearer PrivateHeader','PrivateUser@example.com']){
   assert.doesNotMatch(safeLabel('Edit '+token),/Private/i)
  }
- assert.equal(safeLabel('Edit src/coin.js'),'Edit src/coin.js')
+ assert.equal(safeLabel('Edit src/coin.js'),'Edit [local path]')
+ assert.equal(safeLabel('Editing coins'),'Editing coins')
  for(const prefix of ['+','-','=',':','…','(','[','—','...']){
   assert.doesNotMatch(safeLabel(prefix+'/Users/Private Name/folder'),/Private/i)
  }

@@ -72,7 +72,7 @@ try{
  }
  await p.locator('#streamMode').click()
  await p.locator('.crew-bar').getByText('8,050',{exact:true}).waitFor()
- assert.equal(await p.locator('.crew-card').count(),6)
+ assert.equal(await p.locator('.crew-card').count(),7,'Lead and six workers')
  assert(await p.locator('#room').isVisible())
  await p.screenshot({path:'.tmp/connected-stream.png'})
  await p.setViewportSize({width:789,height:492})

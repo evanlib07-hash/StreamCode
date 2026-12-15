@@ -7,7 +7,7 @@ export function studioNode(selector){
  return document.querySelector(selector)??parked?.querySelector(selector)
 }
 
-const paths=/(?:file:\/+|[a-z]:[\\/]|\\\\|\/(?:Users|home|root|private|Volumes|mnt)\/|(?<![\w.])(?:~?\/|~\\))[^"'<>|\n]*/gi
+const paths=/(?:file:\/+|[a-z]:[\\/]|\\\\|\/(?:Users|home|root|private|Volumes|mnt)\/|(?<![\w.])(?:~?[\\/]|[\w.~@-]+[\\/]))[^"'<>|\n]*/gi
 const email=/[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi
 export function safeLabel(value){
  return redact(String(value).replace(paths,'[local path]').replace(email,'[email]')).trim()

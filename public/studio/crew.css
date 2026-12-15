@@ -27,7 +27,7 @@
 .sc-crew .crew-cards,.sc-crew .crew-detail,.sc-crew .crew-empty{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--tm-line) transparent}
 .sc-crew .crew-empty{color:var(--tm-dim)}
 .sc-crew .crew-head,.sc-crew .crew-card{
- display:grid;grid-template-columns:minmax(6ch,10ch) minmax(0,20ch) 9ch 6.5ch 26px;justify-content:start;column-gap:1.5ch;align-items:center;white-space:nowrap
+ display:grid;grid-template-columns:minmax(6ch,13ch) minmax(0,1fr) 9ch 6.5ch 26px;justify-content:start;column-gap:1.5ch;align-items:center;white-space:nowrap
 }
 .sc-crew .crew-head{flex:none;color:var(--tm-dim)}
 .sc-crew .crew-head::after{content:""}
@@ -78,8 +78,8 @@
  .sc-crew .crew-log{padding:4px 0 0;border-left:0;border-top:1px solid var(--tm-line)}
 }
 @container sc-deck (width < 300px){
- .sc-crew .crew-head,.sc-crew .crew-card{grid-template-columns:minmax(0,1fr) 8ch 6.5ch}
- .sc-crew :is(.crew-head,.crew-card)>:nth-child(2){display:none}
+ .sc-crew .crew-head,.sc-crew .crew-card{grid-template-columns:minmax(5ch,9ch) minmax(0,1fr) 6ch}
+ .sc-crew :is(.crew-head,.crew-card)>:nth-child(3){display:none}
 }
 @container sc-deck (height < 82px){
  .sc-crew .crew-bar:not(:has(.crew-close:not([hidden]))){display:none}

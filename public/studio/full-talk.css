@@ -8,7 +8,7 @@
 body.full-talk.lc-on #studio.solo:not(.display),#lc-lab.full-talk[data-scene=sidecar] main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);background:var(--lc-base)}
 .full-talk :is(#rail,#scrim,#splitter,#lc-lines),.full-talk .sc-layout :is(.sc-foot,.sc-divider,.sc-actions){display:none!important}
 .full-talk #lc-stage{grid-area:1/1;margin:0 clamp(8px,1vw,18px) clamp(8px,1vw,18px);border:1px solid #272a2e;border-radius:clamp(18px,2vw,34px);background:#101214}
-.full-talk .sc-layout{grid-template-rows:minmax(0,1fr)}
+.full-talk .sc-layout{grid-template-rows:minmax(0,1fr) auto}
 .full-talk .sc-badge{pointer-events:none}
 .full-talk:not([data-segment=build]) .sc-layout{display:none}
 .full-talk .lc-stage .ft-panel{position:absolute;inset:0;z-index:6;display:block!important;pointer-events:none}
@@ -19,7 +19,10 @@ body.full-talk.lc-on #studio.solo:not(.display),#lc-lab.full-talk[data-scene=sid
 .ft-plan i{width:8px;height:8px;border-radius:50%;background:currentColor}
 .ft-plan p,.ft-sample p{font:530 clamp(21px,2.8vw,44px)/1.24 var(--sans);letter-spacing:-.04em;overflow-wrap:anywhere;text-wrap:balance;white-space:pre-line;max-height:42dvh;overflow:auto;pointer-events:auto;margin:22px auto}
 .ft-sample p{padding:.85em 1.5em;background:#191c20;border:1px solid #454d53;border-radius:2em;width:min(840px,100%);box-shadow:0 0 45px #baff5310}
-.ft-team{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+.ft-team{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;max-height:24dvh;overflow:auto;pointer-events:auto}
+.ft-roster{display:none}
+.full-talk[data-segment=build] .ft-roster:not(:empty){display:flex;grid-row:2;gap:4px;padding:5px 8px;background:var(--tm-bg);max-height:17dvh}
+.ft-roster.ft-team span{font:550 clamp(11px,1vw,14px)/1.25 var(--tm-font);padding:3px 8px}
 .ft-activity:not(:empty){margin-top:18px;color:#abb2bb;font:470 clamp(12px,1.1vw,16px)/1.4 var(--sans);font-variant-numeric:tabular-nums;text-wrap:balance}
 .ft-team span{color:var(--agent);border:1px solid color-mix(in srgb,currentColor 26%,transparent);background:color-mix(in srgb,currentColor 7%,transparent);border-radius:999px;font:550 clamp(12px,1.2vw,17px) var(--sans);padding:5px 12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 [data-segment=build] :is(.ft-stats,.ft-ship),.lc-stage button.ft-return{display:block;background:#0b0e11ee;border:1px solid #ffffff30;box-shadow:0 3px 18px #0003;border-radius:999px;color:#f3f6f7;max-width:calc(100% - 32px);overflow:hidden;text-overflow:ellipsis;white-space:pre;font:500 clamp(11px,1vw,14px)/1.3 var(--sans);font-variant-numeric:tabular-nums;padding:8px 14px}

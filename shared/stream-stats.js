@@ -4,6 +4,60 @@ const count=value=>Number.isSafeInteger(value)&&value>=0?value:0
 const seconds=t=>Number.isFinite(t)?Math.max(0,t):0
 const validColor=value=>/^#[0-9a-f]{6}$/i.test(value)
 
+// Shared by the live table and the event timeline. A task is a display
+// label, never the command, private handoff prompt or a literal file path.
+function words(value){
+ const text=String(value||'').replace(/[\s\p{Cc}\p{Cf}]+/gu,' ').trim()
+ if(/^(?:working|joining|delegate task|follow up)[.…! ]*$/i.test(text))return ''
+ if(/[\\/]|\[(?:local path|email|REDACTED)\]|\b\S+\.[a-z0-9]{1,8}\b/i.test(text))return ''
+ return text.slice(0,40).trimEnd()
+}
+function editLabel(path){
+ const stem=String(path||'').split(/[\\/]/).at(-1).split('.')[0]
+ const feature=stem.replace(/([a-z])([A-Z])/g,'$1 $2').replace(/[_-]+/g,' ').trim().toLowerCase()
+ if(!/^[\p{L}\p{N} ]{1,30}$/u.test(feature))return 'Editing the code'
+ const name={index:'the page',style:'the layout',styles:'the layout',main:'the main logic',app:'the app'}[feature]
+ return 'Editing '+(typeof name==='string'?name:feature)
+}
+function toolLabel(e){
+ const text=words(e.task)
+ if(e.tool==='edit'&&/^edit\s+\S+\.\w+$/i.test(e.task))return editLabel(e.task.slice(5))
+ if(e.tool==='read'&&(!text||/^read /i.test(text)))return 'Reading the code'
+ if(e.tool==='test')return 'Running tests'
+ if(e.tool==='bash'&&/^(?:run command|use connected tool)$/i.test(text))return 'Running a command'
+ return text||({edit:'Editing the code',read:'Reading the code',bash:'Running a command'}[e.tool])||'Checking the project'
+}
+export function updateTask(agent,e,time,target){
+ if(e.kind==='spawn'){
+  const role=words(agent.role).toLowerCase()
+  const fallback=!agent.parent?'Planning the next step':role==='designer'?'Reviewing the design':
+   role&&!/^(worker|coder|agent|default|explorer)$/.test(role)?'Planning '+role:'Reviewing the assignment'
+  agent.assignment=words(e.task)||fallback
+  agent.step=agent.action=agent.release=''
+  agent.approval=false
+ }else if(e.kind==='assignment')agent.assignment=words(e.task)||agent.assignment
+ else if(e.kind==='approval')agent.approval=e.active
+ else if(e.kind==='handoff'){
+  if(target)target.assignment=words(e.area)||words(e.task)||target.assignment
+  agent.action='Coordinating the crew'
+ }else if(e.kind==='focus')agent.step=words(e.note)||'Updating the preview'
+ else if(e.kind==='ship'){
+  agent.step=''
+  agent.release=words(e.note)||'Reviewing the new version'
+ }else if(e.kind==='tool'||e.kind==='file'){
+  agent.release=''
+  agent.action=e.kind==='file'?editLabel(e.path):toolLabel(e)
+ }else if(!['build','preview','reload','shot','errors'].includes(e.kind))return
+ agent.activityAt=time
+}
+export function taskLine(a,t){
+ if(a.status!=='active')return a.status==='crashed'?'Task stopped':'Complete'
+ if(a.approval)return 'Waiting for approval'
+ const seconds=Math.floor(t-a.activityAt)
+ if(seconds>=20)return a.parent?'Waiting for the lead · '+seconds+'s':'Thinking… '+seconds+'s'
+ return a.step||a.release||a.action||a.assignment||'Planning the next step'
+}
+
 // Standard short-context USD per million input/output tokens (2026-12-14).
 // https://developers.openai.com/api/docs/pricing.md
 // Estimated only. The stream does not distinguish cache hits or service tiers.
@@ -83,15 +137,11 @@ export function streamStats(events=[],now,running=true){
   // A reference to another thread is not evidence that a new agent has started.
   if(!row)continue
   const a=row.agent
+  updateTask(a,e,time,rows.get(e.to)?.agent)
   if(kind==='usage')updateTokens(a,stats,e)
   if(kind==='context'&&Number.isFinite(e.fill))a.fill=Math.min(1,Math.max(0,e.fill))
   if(kind==='tool'){
    stats.tools++;a.tools++
-   a.task=e.task||e.tool
-  }
-  if(kind==='handoff'){
-   const target=rows.get(e.to)?.agent
-   if(target)a.task=(e.task||'Handoff')+' → '+target.name
   }
   if(kind==='file'){
    const key=e.fileId||e.path
@@ -113,6 +163,7 @@ export function streamStats(events=[],now,running=true){
  stats.files=files.size
  for(const {agent:a,opened,files:paths} of rows.values()){
   a.files=paths.size
+  a.task=taskLine(a,stats.elapsed)
   if(a.status==='active')a.elapsed+=Math.max(0,stats.elapsed-opened)
   if(a.id===lead){
    a.parent=null

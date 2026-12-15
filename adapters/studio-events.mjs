@@ -20,6 +20,13 @@ const previewTasks=new Map([
  ['preview_start','Start preview'],['preview_focus','Focus preview'],['preview_ship','Record demo'],
  ['preview_errors','Check preview errors'],['preview_screenshot','Inspect preview'],['preview_reload','Reload preview']
 ])
+// Only pass a known public area to the viewer, never text from a delegation.
+function assignment(prompt){
+ if(typeof prompt!=='string')return
+ const topics=['camera','controls','physics','audio','music','lighting','coins','sprites','track','car','menu','HUD','score','terrain','player','tests','levels']
+ const topic=topics.find(word=>new RegExp('\\b'+word+'\\b','i').test(prompt))
+ return topic?'Planning '+topic:undefined
+}
 
 // Inspect commands locally for categories only. Arguments, output, diffs, and
 // prompts must never be copied to the broadcast event feed.
@@ -112,11 +119,14 @@ export function studioEvents({emit,leadId='lead',clock,rootId,restore=[],onPrevi
   if(reason)post(id,'crash',{reason})
   else post(id,'finish')
  }
- function handoff(from,to,task){
+ function handoff(from,to,task,area){
   if(from===to)return
-  if(task==='Delegate task'&&delegated.has(to))return
+  if(task==='Delegate task'&&delegated.has(to)){
+   if(area)post(to,'assignment',{task:area})
+   return
+  }
   delegated.add(to)
-  post(from,'handoff',{to,task})
+  post(from,'handoff',{to,task,...(area&&{area})})
  }
  function usage(id,u){
   if(!u?.total)return
@@ -144,7 +154,7 @@ export function studioEvents({emit,leadId='lead',clock,rootId,restore=[],onPrevi
    const spawn=item.tool==='spawnAgent',send=['sendMessage','sendInput','resumeAgent','followupTask'].includes(item.tool)
    if(status==='notFound'||target===id)continue
    if(!people.has(target)||status==='running'||status==='pendingInit'||(send&&item.tool!=='sendMessage'&&!status))join(target,id)
-   if(spawn||send)handoff(id,target,spawn?'Delegate task':'Follow up')
+   if(spawn||send)handoff(id,target,spawn?'Delegate task':'Follow up',assignment(item.prompt))
    if(status==='errored')stop(target,'Task failed')
    else if(status==='interrupted'||item.tool==='interruptAgent')stop(target,'Interrupted')
    else if(status==='completed'||status==='shutdown'||item.tool==='closeAgent')stop(target)
@@ -167,7 +177,7 @@ export function studioEvents({emit,leadId='lead',clock,rootId,restore=[],onPrevi
    onPreview?.({id,item,result:{...result,url},folder,primaryURL})
    if(!shared)post(id,'preview',{url,folder})
   }else if(item.tool==='preview_focus'){
-   const target=focusTarget(result),note=previewText(result.note)
+   const target=focusTarget(result),note=previewText(result.note,40)
    if(target&&note)post(id,'focus',{...target,note})
   }else if(item.tool==='preview_screenshot'||item.tool==='preview_ship'){
    if(typeof result.file!=='string')return
