@@ -34,7 +34,12 @@ export function updateTask(agent,e,time,target){
    role&&!/^(worker|coder|agent|default|explorer)$/.test(role)?'Planning '+role:'Reviewing the assignment'
   agent.assignment=words(e.task)||fallback
   agent.step=agent.action=agent.release=''
-  agent.approval=false
+  agent.approval=agent.testing=false
+ }else if(e.kind==='testing'){
+  agent.testing=!!e.active&&agent.status==='active'
+  agent.testNote=words(e.note)||'Testing the game'
+ }else if(e.kind==='finish'||e.kind==='crash'){
+  agent.testing=false
  }else if(e.kind==='assignment')agent.assignment=words(e.task)||agent.assignment
  else if(e.kind==='approval')agent.approval=e.active
  else if(e.kind==='handoff'){
@@ -45,6 +50,7 @@ export function updateTask(agent,e,time,target){
   agent.step=''
   agent.release=words(e.note)||'Reviewing the new version'
  }else if(e.kind==='tool'||e.kind==='file'){
+  if(e.task==='Preview test')return
   agent.release=''
   agent.action=e.kind==='file'?editLabel(e.path):toolLabel(e)
  }else if(!['build','preview','reload','shot','errors'].includes(e.kind))return
@@ -53,6 +59,7 @@ export function updateTask(agent,e,time,target){
 export function taskLine(a,t){
  if(a.status!=='active')return a.status==='crashed'?'Task stopped':'Complete'
  if(a.approval)return 'Waiting for approval'
+ if(a.testing)return a.testNote
  const seconds=Math.floor(t-a.activityAt)
  if(seconds>=20)return a.parent?'Waiting for the lead · '+seconds+'s':'Thinking… '+seconds+'s'
  return a.step||a.release||a.action||a.assignment||'Planning the next step'

@@ -113,7 +113,7 @@ export function fullTalk({header,stage,voice,lab,showMain,privacy,talk,replay=fa
   put(plan,planning?(line.length>450?'…'+line.slice(-450).replace(/^\S*\s/,''):line):'')
   for(const [node,show] of [[team,planning],[roster,enabled&&segment==='build']]){
    const people=show?agents:[]
-   const key=JSON.stringify(people.map(a=>[a.id,a.name,a.color,a.task]))
+   const key=JSON.stringify(people.map(a=>[a.id,a.name,a.color,a.task,a.testing]))
    if(node.dataset.key===key)continue
    node.dataset.key=key
    // Reuse the existing badges so an elapsed-time tick doesn't replay
@@ -124,7 +124,7 @@ export function fullTalk({header,stage,voice,lab,showMain,privacy,talk,replay=fa
     previous.delete(a.id)
     badge.dataset.agent=a.id
     badge.style.setProperty('--agent',a.color)
-    put(badge,a.name+' · '+a.task)
+    put(badge,(a.testing?'▶ '+a.name+' · testing':a.name)+' · '+a.task)
     if(node.children[i]!==badge)node.insertBefore(badge,node.children[i]||null)
    }
    for(const el of previous.values())el.remove()

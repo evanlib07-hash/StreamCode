@@ -43,6 +43,13 @@
 .sc-crew .crew-card :is(b,span){overflow:hidden;text-overflow:ellipsis}
 .sc-crew .crew-who{font-weight:400;color:var(--crew-ink);text-transform:lowercase}
 .sc-crew .crew-away .crew-who::after{content:"▌";margin-left:1px}
+.sc-crew .crew-card[data-testing=true]{background:color-mix(in srgb,var(--crew-ink) 10%,var(--tm-bg))}
+.sc-crew .crew-card[data-testing=true] .crew-who{font-weight:650}
+[data-visualization=terminal] .sc-crew .crew-card[data-testing=true]{grid-template-columns:minmax(8ch,22ch) minmax(0,1fr) 6.5ch 26px}
+[data-visualization=terminal] .crew-card[data-testing=true] .crew-phase{display:none}
+@container sc-deck (width < 420px){
+ [data-visualization=terminal] .sc-crew .crew-card[data-testing=true]{grid-template-columns:minmax(7ch,19ch) minmax(0,1fr) 6ch}
+}
 .sc-crew .crew-phase{color:var(--tm-dim)}
 .sc-crew [data-phase=active] .crew-phase{color:var(--tm-ink)}
 .sc-crew [data-phase=crashed] .crew-phase{color:var(--tm-del)}

@@ -18,7 +18,12 @@ export function eventThread(method,p){
 }
 const previewTasks=new Map([
  ['preview_start','Start preview'],['preview_focus','Focus preview'],['preview_ship','Record demo'],
- ['preview_errors','Check preview errors'],['preview_screenshot','Inspect preview'],['preview_reload','Reload preview']
+ ['preview_errors','Check preview errors'],['preview_screenshot','Inspect preview'],['preview_reload','Reload preview'],
+ ['preview_test','Preview test']
+])
+const checks=new Map([
+ ['preview_screenshot','Checking the screen'],['preview_errors','Checking for errors'],
+ ['preview_ship','Recording the demo'],['preview_reload','Testing a reload']
 ])
 // Only pass a known public area to the viewer, never text from a delegation.
 function assignment(prompt){
@@ -40,7 +45,8 @@ function command(item){
  const cmd=String(item.command||'').trim().replace(/^.*?\s(?:-lc|-command|-c)\s+["']?/i,'').replace(/^(?:cd|set-location)\s+[^;&]+(?:&&|;)\s*/i,'')
  if(/^(?:get-content|select-string|get-childitem|cat|rg|ls|grep|findstr)\b/i.test(cmd))return {tool:'read',task:'Read files'}
  const script=cmd.replace(/^(?:npm(?:\.cmd)?|npx|pnpm|yarn|bun|deno|cargo|dotnet|go|make)\s+(?:run\s+)?/i,'')
- if(/^(?:test|check|pytest|jest|vitest|playwright\s+test|node\s+--test|python3?\s+-m\s+(?:pytest|unittest))\b/i.test(script))
+ if(/^(?:test|check|pytest|jest|vitest|playwright(?:\s+test)?|node\s+--test|python3?\s+-m\s+(?:pytest|unittest))\b/i.test(script)||
+   /^(?:node|bun|python3?)\s+.*(?:playwright|puppeteer|\.keyboard\.|\.mouse\.|(?:^|[\/\\ \-_.])(?:tests?|check|bot|playtest|smoke)[\-_.])/i.test(script))
   return {tool:'test',task:'Run tests',check:'test'}
  if(/^(?:build|compile|rojo\s+build|tsc|make|cmake\s+--build)\b/i.test(script))
   return {tool:'bash',task:'Run build',check:'build'}
@@ -94,6 +100,7 @@ export function studioEvents({emit,leadId='lead',clock,rootId,restore=[],onPrevi
  const previewURLs=new Set()
  const meter=makeMeter(),people=new Map(),active=new Set(),totals=new Map(),fills=new Map()
  const started=new Set(),completed=new Set(),delegated=new Set()
+ const tests=new Map()
  const post=(id,kind,fields={})=>emit(meter({t:clock(),id,kind,...fields}))
  const idFor=thread=>!thread||thread===rootId?leadId:workerId(thread)
  for(const e of restore){
@@ -116,8 +123,22 @@ export function studioEvents({emit,leadId='lead',clock,rootId,restore=[],onPrevi
  }
  function stop(id,reason){
   if(!active.delete(id))return
+  tests.delete(id)
   if(reason)post(id,'crash',{reason})
   else post(id,'finish')
+ }
+ // Keep a manual test open across any nested checks. Multiple automatic
+ // captures may also complete in a different order from their starts.
+ function testing(id,key,note){
+  const running=tests.get(id)||new Map()
+  const label=()=>running.get(null)||[...running.values()].at(-1)
+  const before=label()
+  if(note)running.set(key,note)
+  else running.delete(key)
+  if(running.size)tests.set(id,running)
+  else tests.delete(id)
+  const after=label()
+  if(before!==after)post(id,'testing',{active:!!after,note:after||''})
  }
  function handoff(from,to,task,area){
   if(from===to)return
@@ -176,6 +197,9 @@ export function studioEvents({emit,leadId='lead',clock,rootId,restore=[],onPrevi
    const folder=previewText(basename(previewRoot))+'/'
    onPreview?.({id,item,result:{...result,url},folder,primaryURL})
    if(!shared)post(id,'preview',{url,folder})
+  }else if(item.tool==='preview_test'){
+   if(result.action==='start')testing(id,null,previewText(result.note,40)||'Testing the game')
+   if(result.action==='stop')testing(id,null)
   }else if(item.tool==='preview_focus'){
    const target=focusTarget(result),note=previewText(result.note,40)
    if(target&&note)post(id,'focus',{...target,note})
@@ -187,7 +211,8 @@ export function studioEvents({emit,leadId='lead',clock,rootId,restore=[],onPrevi
    const clip=typeof result.clip==='string'&&result.clip.split(/[\\/]/).at(-1)
    if(!note||clip!==leaf.replace(/\.png$/,'.webm')||(result.url&&!url))return
    const focus=focusTarget(result.focus)
-   post(id,'ship',{file:leaf,clip,note,errors:previewErrors(result.errors),url:previewURLs.has(url)?primaryURL:url,...(focus&&{focus})})
+   // A completed ship recorded a demo and inspected this version for errors.
+   post(id,'ship',{file:leaf,clip,note,testedBy:id,errors:previewErrors(result.errors),url:previewURLs.has(url)?primaryURL:url,...(focus&&{focus})})
   }else if(item.tool==='preview_errors')post(id,'errors',{errors:previewErrors(result.errors),url:previewURLs.has(url)?primaryURL:url})
   else if(item.tool==='preview_reload')post(id,'reload')
  }
@@ -202,6 +227,7 @@ export function studioEvents({emit,leadId='lead',clock,rootId,restore=[],onPrevi
    case 'commandExecution':{
     const cmd=command(item)
     tool(cmd.tool,cmd.task)
+    if(!done&&cmd.check==='test')testing(id,key,'Running tests')
     if(done&&cmd.check&&item.status!=='declined'&&(item.exitCode!=null||item.status==='failed')){
      const ok=item.status!=='failed'&&item.exitCode===0
      post(id,'build',{check:cmd.check,ok,label:cmd.check==='test'?'Tests':'Build'})
@@ -219,6 +245,7 @@ export function studioEvents({emit,leadId='lead',clock,rootId,restore=[],onPrevi
    case 'imageGeneration':tool('edit','Generate image');break
    case 'dynamicToolCall':case 'mcpToolCall':
     tool(item.readOnlyHint?'read':'bash',item.server==='larp_preview'&&previewTasks.get(item.tool)||'Use connected tool')
+    if(!done&&item.server==='larp_preview'&&checks.has(item.tool))testing(id,key,checks.get(item.tool))
     if(done&&item.status==='completed'&&item.server==='larp_preview')preview(id,item)
     break
    case 'collabAgentToolCall':
@@ -234,6 +261,7 @@ export function studioEvents({emit,leadId='lead',clock,rootId,restore=[],onPrevi
     break
    }
   }
+  if(done&&tests.get(id)?.has(key))testing(id,key)
  }
  function accept(method,p={}){
   if(method==='thread/started'){
@@ -267,5 +295,5 @@ export function studioEvents({emit,leadId='lead',clock,rootId,restore=[],onPrevi
   else if(method==='thread/status/changed'&&p.status?.type==='systemError')stop(id,'Session error')
   else if(method==='thread/closed')stop(id)
  }
- return {accept,idFor,resetTurn(){started.clear();completed.clear();primaryURL=undefined;previewURLs.clear()}}
+ return {accept,idFor,resetTurn(){started.clear();completed.clear();tests.clear();primaryURL=undefined;previewURLs.clear()}}
 }

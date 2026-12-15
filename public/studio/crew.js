@@ -19,7 +19,7 @@ const count=n=>n>=1e6?(n/1e6).toFixed(2)+'M':n>=1000?(n/1000).toFixed(1)+'k':Str
 const stamp=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
 const put=(el,text)=>{if(el.textContent!==text)el.textContent=text}
 const ink=a=>/^#[a-f0-9]{6}$/i.test(a.color)?a.color:'#68c9ff'
-const label=a=>a.status==='done'?'Done':a.status==='crashed'?'Stopped':'Working'
+const label=a=>a.status==='done'?'Done':a.status==='crashed'?'Stopped':a.testing?'Testing':'Working'
 
 // The open inspector keeps the full live readout for one agent.
 function terminal(el){
@@ -42,8 +42,8 @@ function terminal(el){
   el.dataset.agent=a.id
   el.dataset.phase=a.status
   mark.setAttribute('d',icons[a.status]||icons.active)
-  put(role,primary)
-  put(name,a.name===primary?'':a.name)
+  put(role,a.testing?'▶ '+a.name+' · testing':primary)
+  put(name,a.testing||a.name===primary?'':a.name)
   put(total,count(a.total))
   put(task,text)
   put(numbers,a.tools+' tool'+(a.tools===1?'':'s')+' · '+a.files+' file'+(a.files===1?'':'s')+' · '+stamp(a.elapsed))
@@ -75,6 +75,7 @@ function activity(agent,events,elapsed,patch){
    case 'file':text=e.path+'  +'+e.added+' −'+e.removed;break
    case 'focus':case 'ship':text=(e.kind==='ship'?'Shipped':'Focus')+' · '+e.note;break
    case 'tool':case 'handoff':text=e.task||e.tool;break
+   case 'testing':text=e.active?e.note:'Testing ended';break
    case 'build':text=(e.ok?'Passed · ':'Failed · ')+e.label;break
    case 'spawn':text='Started';break
    case 'finish':text='Done';break
@@ -121,6 +122,7 @@ function navigate(list,event){
 function phase(a,last,elapsed){
  if(a.status==='done')return 'done'
  if(a.status==='crashed')return 'stopped'
+ if(a.testing)return 'testing'
  if(last?.kind==='ship')return 'shipped'
  if(!last||elapsed-last.t>20)return 'idle'
  if(last.kind==='file'||last.kind==='tool'&&last.tool==='edit')return 'editing'
@@ -136,7 +138,8 @@ function line(el){
   el.style.setProperty('--crew-ink',ink(a))
   el.dataset.agent=a.id
   el.dataset.phase=a.status
-  put(who,a.name||primary)
+  el.dataset.testing=String(!!a.testing)
+  put(who,a.testing?'▶ '+a.name+' · testing':a.name||primary)
   put(file,a.task)
   file.title=a.task
   put(state,phase(a,last,elapsed))
