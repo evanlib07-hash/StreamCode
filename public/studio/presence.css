@@ -46,11 +46,11 @@
 .sc-avatar.sc-arriving{visibility:hidden}
 .sc-avatar.sc-returning{opacity:0}
 .sc-cursor{
- position:absolute;right:0;top:2px;white-space:nowrap;padding:0 5px;width:max-content;max-width:min(300px,60cqw);
+ position:absolute;right:0;top:2px;white-space:nowrap;padding:0 5px;width:max-content;max-width:min(var(--sc-limit,300px),60cqw);
  background:var(--sc-ink);color:#0b0c0b;font-weight:700;line-height:16px
 }
 .sc-cursor b{font-weight:inherit;text-transform:lowercase;padding-right:1.3em}
-.sc-cursor small{display:block;overflow:hidden;text-overflow:ellipsis;font:inherit;font-weight:500}
+.sc-cursor small{display:block;white-space:normal;overflow-wrap:anywhere;font:inherit;font-weight:500}
 .sc-cursor[data-edge]::before{content:attr(data-edge);font-size:15px;line-height:0;margin-right:4px;vertical-align:-1px}
 .sc-cursor::after{content:"▌";position:absolute;right:5px;top:0;animation:sc-blink 1s steps(1) infinite}
 @keyframes sc-blink{50%{opacity:0}}

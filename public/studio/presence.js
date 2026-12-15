@@ -353,6 +353,13 @@ export function presence(layout){
      occupied.push({left:left+tx,right:left+tx+tw,top:ty,bottom:ty+16})
     }
    }
+   // Wrap longer steps before letting them pull a left-hand cursor away
+   // from its anchor. Keep enough room for a short name at the far edge.
+   const limit=r.w?clamp(Math.floor(x)-2,96,300):300
+   if(a.limit!==limit){
+    a.avatar.style.setProperty('--sc-limit',limit+'px')
+    a.limit=limit
+   }
    const footprint=size(a)
    const point=separate(x,y,w,h,occupied,footprint,controls+2)
    if(point.mirror)a.avatar.style.setProperty('--sc-below',footprint.ch+4+'px')
