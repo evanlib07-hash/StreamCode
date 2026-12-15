@@ -39,4 +39,47 @@ Implementation commits were `d2284fb` and `3e8f913` for DOM updates, `bb70259` f
 
 All **113 unit tests** and **19 UI checks** passed. The browser test compares real pixels with both suppressed text and missing covers. It checks the first paste frame, every rendered reply frame, keyboard and touch controls, preserving the originals for copy, queue edits, saving and sending, all three styles and Full talk. The first version of the test sometimes captured a copy confirmation over the field. Waiting for that toast to clear gave three consecutive clean runs with 73, 75 and 74 sampled reply frames. Recreate the screenshots with `node scripts/private-check.mjs --record`. Native WebKit remains untested.
 
-Next comes the Remotion intro. No licensed track was supplied. Use the 124 BPM click track for timing.
+Private info reached origin/visual-preview at `b336b6f`.
+
+## 3. Intro
+
+**CLICK TRACK ONLY.** No licensed song was supplied. The 124 BPM click, impacts, transitions and eight meter ticks use the existing short effects. The old score stays in the legacy pipeline. No separate teaser was made.
+
+The capture commits are `e7288da` and `1131dd5`. The opening compresses pilot assignments over the second recorded Neon Loop build. The isolated test composer uses a synthetic prompt, paste, intercepted submission and reply. Both test takes kept Private info enabled. No real builds were run. Earlier crew and stats shots were cropped to remove the entire branded header before rendering. Only the game, assignment table and stats strip enter the edit.
+
+The sound and renderer are `c00e149` and `d9b5db2`. The two-layout preview and npm entry point are `56d8f53` and `c139701`. Three rounds of [framing and timing fixes](../marketing/intro/NOTES.md) are in `de00b73`. Remotion's browser needed permission to run outside the sandbox. Both stand-in and real-footage previews completed. Opening geometry passed 348 task-label checks per orientation. Each of the 570 frames across both composer takes passed the capture checks.
+
+| Elapsed | Picture |
+| --- | --- |
+| 0.00–1.93 s | Three agents on the circuit |
+| 1.93–2.90 s | Wordmark on the drop |
+| 2.90–4.35 s | Type and send the request |
+| 4.35–5.81 s | Crew rows fill |
+| 5.81–9.68 s | Spoiler, chevrons and trails |
+| 9.68–11.62 s | Key and email covered on paste |
+| 11.62–13.55 s | Hidden-value chips in a reply |
+| 13.55–17.42 s | Subagents, Tokens used and Cost roll |
+| 17.42–19.35 s | Wordmark, tagline and optional URL |
+
+The optional voiceover and legacy guide are in `fefecef`. The tempo guard in `bea8f05` leaves room for AAC padding and was checked from 97 through 180 BPM. The final exports, review notes, README and preserved archive links are in `bbe8d44`.
+
+| Export | Bytes | Duration |
+| --- | ---: | ---: |
+| [stream-code-intro.mp4](../marketing/intro/out/stream-code-intro.mp4) | 18,370,345 | 19.37 s |
+| [stream-code-intro-nourl.mp4](../marketing/intro/out/stream-code-intro-nourl.mp4) | 18,327,809 | 19.37 s |
+| [stream-code-intro-vertical.mp4](../marketing/intro/out/stream-code-intro-vertical.mp4) | 19,529,898 | 19.37 s |
+| [stream-code-intro-vertical-nourl.mp4](../marketing/intro/out/stream-code-intro-vertical-nourl.mp4) | 19,480,086 | 19.37 s |
+| [poster.png](../marketing/intro/out/poster.png) | 1,652,323 | Still |
+| [stream-code-intro.gif](../marketing/intro/out/stream-code-intro.gif) | 7,087,242 | 19.40 s |
+
+The [machine report](../marketing/intro/qa/report.json) covers the clean 60 fps render. Each film has 1,161 frames or 19.35 seconds of picture plus AAC padding. All four passed full decode, dimensions, fast start, black-frame, size and audio checks. Stereo AAC measured −14.04 LUFS and −1.66 dBTP. TypeScript and 113 unit tests passed. No app UI changed in this phase.
+
+**Quality review.** Both compositions use deliberate camera moves, framed app windows and a single highlighted action at a time. The [phone view](../marketing/intro/qa/phone.jpg) shows legible captions, task callouts, covered values and all three counters. Small secondary labels travel through the frame edge during races. The active task is repeated below the game. The half-second sheets show continuous motion and no old branding. Each opening assignment stayed inside both crops. No shot sits still for two seconds. Timing passes against the click, including the downbeat and meter ticks. Musical fit remains untested until there is a licensed song. See [the six review answers and three passes](../marketing/intro/NOTES.md#final-review).
+
+## Remaining decisions and builds
+
+- On Windows follow the [release guide](../packaging/README.md) and run `npm run release`. The bundled installer and checksum still belong to the earlier Larp Code build.
+- On macOS run `sh desktop/mac/build.sh` for **Stream Code.app**. Native migration and packaging still need platform testing.
+- Optionally rename the GitHub repository. Its name and remote are unchanged.
+- Supply licensed music and timing metadata, replace `{{URL}}`, then rerender with `npm run intro` using the [instructions](../marketing/intro/NOTES.md#render-and-adjust). The URL-free versions are available now.
+- Review and approve the [poster](../marketing/intro/out/poster.png). The [voiceover](../marketing/intro/voiceover.md) is optional.
