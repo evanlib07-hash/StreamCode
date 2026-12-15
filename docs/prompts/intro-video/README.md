@@ -1,5 +1,7 @@
 # Intro video prompts
 
+**Current: `REMOTION REDO PROMPT FOR CODEX.md`.** The overnight run already made a version with ffmpeg and synthesized music. This prompt remakes it properly in Remotion, reusing that footage. Add a licensed track first (see the top of that prompt). Run it in one chat with `--model gpt-6.3-astra --effort xhigh`.
+
 **Easiest:** paste `INTRO VIDEO ONE CHAT PROMPT FOR CODEX.md` into a single Codex chat (`--model gpt-6.3-astra --effort xhigh`). Run `git pull` first. It does capture and the Remotion edit in order and pushes each stage. Add your music track first if you have one (step 1 below).
 
 The rest of this page is the two-chat version.
