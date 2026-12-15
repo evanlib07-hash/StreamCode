@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {mkdtempSync,readFileSync,unlinkSync,rmdirSync} from 'node:fs'
+import {mkdirSync,mkdtempSync,readFileSync,unlinkSync,rmdirSync} from 'node:fs'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {createStudio} from '../adapters/studio.mjs'
@@ -58,8 +58,21 @@ async function fixture(t,models=[{model:'test',isDefault:true}]){
  const state=async id=>(await action('state',{id})).session
  const send=body=>action('send',{project,...body})
  const finish=(status='completed')=>notice('turn/completed',{threadId:'thread',turn:{id:String(starts.length),status}})
- return {action,state,send,starts,steers,finish,notice,ask,restart:()=>createStudio({home,projectsDir,transport}),history:()=>readFileSync(db,'utf8')}
+ return {action,state,send,starts,steers,finish,notice,ask,db,restart:()=>createStudio({home,projectsDir,transport}),history:()=>readFileSync(db,'utf8')}
 }
+
+test('an idle turn retries a failed history write and clears the storage warning',async t=>{
+ const {action,send,finish,db,history}=await fixture(t)
+ const {id}=await send({text:'Start work'})
+ mkdirSync(db+'.next')
+ try{
+  finish()
+  assert((await action('state',{id})).storageError)
+ }finally{rmdirSync(db+'.next')}
+ for(let n=0;n<40&&(await action('state',{id})).storageError;n++)await new Promise(done=>setTimeout(done,50))
+ assert.equal((await action('state',{id})).storageError,'')
+ assert.equal(JSON.parse(history()).sessions[0].status,'idle')
+})
 
 test('Swarm hard steers once, preserves the prompt and cannot follow a stale click into the next turn',async t=>{
  const {send,action,state,ask,finish,steers,starts,history}=await fixture(t)

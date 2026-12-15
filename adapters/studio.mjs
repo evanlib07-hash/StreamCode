@@ -225,7 +225,7 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
   if(unattended)return releasePreviews()
  }
  let version=1,account={state:'connecting'},models=[],limits=null,rpc,connecting,saveTimer,storageError=''
- function save(){
+ function save(retry=0){
   clearTimeout(saveTimer);saveTimer=null
   try{
    // Full access is never a saved preference. Its confirmation belongs to the
@@ -236,8 +236,14 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
    }))
    writeFileSync(db+'.next',JSON.stringify({projects,sessions:saved}),{mode:0o600})
    renameSync(db+'.next',db)
+   if(storageError)version++
    storageError=''
-  }catch{storageError='Unable to save history. Check local storage.';version++}
+  }catch{
+   storageError='Unable to save history. Check local storage.';version++
+   // A sync client can briefly hold the history file. Retry the latest
+   // snapshot even when the turn has ended and no more events will arrive.
+   if(retry<3)saveTimer=setTimeout(()=>save(retry+1),200*2**retry)
+  }
  }
  function changed(s){
   version++
@@ -669,5 +675,5 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
   }
   throw Error('Unknown action.')
  }
- return {connect,action,workspaceOpen,close(){const stopped=releasePreviews();save();rpc?.close();return stopped}}
+ return {connect,action,workspaceOpen,close(){const stopped=releasePreviews();save(3);rpc?.close();return stopped}}
 }
