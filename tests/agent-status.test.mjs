@@ -57,7 +57,9 @@ test('delegation uses known topics without exposing a private prompt or command'
  accept('item/completed',{threadId:'root',item:{type:'collabAgentToolCall',id:'delegate',tool:'spawnAgent',
   status:'completed',receiverThreadIds:['child'],prompt:'Polish the camera in the PrivateFile project'}})
  assert.doesNotMatch(JSON.stringify(events),/PrivateFile/)
- assert.equal(streamStats(events).agents[1].task,'Planning camera')
+ assert.equal(streamStats(events).agents[1].task,'Planning the camera')
+ accept('thread/started',{thread:{id:'world',agentNickname:'world3',parentThreadId:'root'}})
+ assert.equal(streamStats(events).agents[2].task,'Planning the world')
 })
 
 function fixture(){
@@ -84,7 +86,7 @@ test('continuing handoffs keep identity and color, and a closed crew stays in hi
  tell('turn/started',{},'old')
  const reused=stats().agents[1]
  for(const key of ['name','color','id'])assert.equal(reused[key],original[key])
- assert.equal(reused.task,'Planning camera')
+ assert.equal(reused.task,'Planning the camera')
  assert.equal(reused.status,'active')
  assert.equal(events.filter(e=>e.resumed).length,1)
  assert.equal(events.filter(e=>e.kind==='handoff'&&e.task==='Back on it').length,1)

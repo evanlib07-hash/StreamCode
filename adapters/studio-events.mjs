@@ -28,9 +28,10 @@ const checks=new Map([
 // Only pass a known public area to the viewer, never text from a delegation.
 function assignment(prompt){
  if(typeof prompt!=='string')return
- const topics=['camera','controls','physics','audio','music','lighting','coins','sprites','track','car','menu','HUD','score','terrain','player','tests','levels']
+ const topics=['camera','controls','physics','audio','music','lighting','coins','sprites','track','car','menu','HUD','score','terrain','player','tests','levels','scenery','world','pickups','enemies','movement']
  const topic=topics.find(word=>new RegExp('\\b'+word+'\\b','i').test(prompt))
- return topic?'Planning '+topic:undefined
+ if(!topic)return
+ return 'Planning '+(['camera','track','car','menu','HUD','score','player','world'].includes(topic)?'the ':'')+topic
 }
 
 // Inspect commands locally for categories only. Arguments, output, diffs, and
@@ -126,7 +127,11 @@ export function studioEvents({emit,leadId='lead',clock,rootId,restore=[],onPrevi
    })
   }
   active.add(id);retired.delete(id)
-  post(id,'spawn',{...people.get(id),...(resumed&&{resumed:true})})
+  const person=people.get(id)
+  // Newer Codex builds send the area as a worker handle (e.g. track),
+  // without a role or a handoff prompt. Keep only a recognized topic.
+  const task=person.role==='Worker'&&assignment(person.name?.replace(/\d+$/,'').replaceAll('_',' '))
+  post(id,'spawn',{...person,...(resumed&&{resumed:true}),...(task&&{task})})
   if(resumed){
    waking.add(id)
    post(people.get(id).parent||leadId,'handoff',{to:id,task:'Back on it'})
