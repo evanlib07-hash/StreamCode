@@ -1,3 +1,5 @@
+import {storage} from './preferences.js'
+
 // Keep the in-app mini player on screen at any workspace size.
 export function movable(game,handle,grip,toggle,move){
  const clamp=(n,lo,hi)=>Math.min(Math.max(lo,n),Math.max(hi,lo))
@@ -66,8 +68,7 @@ export function movable(game,handle,grip,toggle,move){
 }
 
 export function divider(layout,bar,key){
- let ratio=0
- try{ratio=Number(localStorage.getItem(key))}catch{}
+ let ratio=Number(storage.getItem(key))
  const limit=(height)=>[Math.min(110,height*.45),Math.max(height*.45,height-104)]
  function apply(){
   const h=layout.clientHeight
@@ -79,7 +80,7 @@ export function divider(layout,bar,key){
   bar.setAttribute('aria-valuenow',Math.round(100*size/h))
   bar.setAttribute('aria-valuetext',size+' pixels for preview')
  }
- function save(){try{localStorage.setItem(key,String(ratio))}catch{}}
+ function save(){storage.setItem(key,String(ratio))}
  function set(y){
   const h=layout.clientHeight,[lo,hi]=limit(h)
   ratio=Math.min(hi,Math.max(lo,y))/h;apply()

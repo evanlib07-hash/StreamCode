@@ -1,4 +1,5 @@
 import {redact} from '../../shared/safe.js'
+import {storage} from './preferences.js'
 
 // Park the original chat nodes, including their listeners, drafts and form
 // state. They can keep receiving updates without entering the broadcast DOM.
@@ -42,7 +43,7 @@ export function safeSession(session,projects=[]){
 
 export function streamSafety({header,lab,showMain,onChange}){
  if(lab)return {enabled:false,restore(){},session:s=>s}
- const storageKey='larp-stream-safe'
+ const storageKey='stream-safe'
  const button=document.createElement('button')
  button.className='lc-safe'
  button.type='button'
@@ -95,7 +96,7 @@ export function streamSafety({header,lab,showMain,onChange}){
   button.setAttribute('aria-pressed',String(enabled))
   if(enabled){park();showMain()}
   else unpark()
-  try{localStorage.setItem(storageKey,String(enabled))}catch{}
+  storage.setItem(storageKey,String(enabled))
   window.dispatchEvent(new CustomEvent('larp:stream-safe',{detail:enabled}))
   onChange()
  }
@@ -107,7 +108,7 @@ export function streamSafety({header,lab,showMain,onChange}){
  },true)
  return {
   get enabled(){return enabled},
-  restore(){let saved=false;try{saved=localStorage.getItem(storageKey)==='true'}catch{};if(saved)set(true)},
+  restore(){if(storage.getItem(storageKey)==='true')set(true)},
   session(s,projects){
    if(!enabled)return s
    const pending=s?.request?'Approval pending':s?.status==='error'?'Task stopped':''

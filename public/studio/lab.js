@@ -1,3 +1,5 @@
+import {storage} from './preferences.js'
+
 // Isolated sample sessions. No API access, filesystem access, or agent calls.
 export function preview(){
  const initial='drift',projects=[['harbor','Harbor City'],['radar','Match Replay'],['press','Studio site']].map(([id,name])=>({id,name,path:'Sample project'}))
@@ -99,7 +101,7 @@ export function preview(){
   }
   bar.querySelector('.primary').onclick=()=>{
    const base=location.protocol==='file:'?'http://127.0.0.1:4174':location.origin
-   const thread=location.protocol==='file:'?'':localStorage.getItem('recentThread')
+   const thread=location.protocol==='file:'?'':storage.getItem('recentThread')
    window.open(base+'/?style='+getDesign()+(thread?'#'+encodeURIComponent(thread):''),'_blank','noopener')
   }
  }

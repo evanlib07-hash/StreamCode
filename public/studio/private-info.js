@@ -1,10 +1,11 @@
 import {findPrivate,hasPrivate,hidePrivate} from '../../shared/private.js'
+import {storage} from './preferences.js'
 
 // Hide private info on screen: emails, IPs, keys, card numbers and so on.
 // Display only. Saved chats, copy buttons and the text sent to Codex keep the
 // original. Text in the page is replaced with a labelled chip. Typed or pasted
 // text in fields stays editable under an opaque cover.
-const storageKey='larp-hide-private'
+const storageKey='hide-private'
 const skip='script,style,noscript,textarea,input,select,iframe,svg,.pv-mask,.pv-mirror,.pv-hint,[data-private-ok]'
 const fieldSelector='textarea,input:not([type]),input[type=text],input[type=search],input[type=url],input[type=email]'
 const attributes=['title','aria-label','alt','placeholder']
@@ -17,8 +18,7 @@ const block=node=>{
 }
 
 export function privateInfo({header,lab}={}){
- let enabled=true
- try{enabled=localStorage.getItem(storageKey)!=='false'}catch{}
+ let enabled=storage.getItem(storageKey)!=='false'
  const masks=new Set(),originals=new WeakMap(),covers=new Map()
  let titleOriginal=null
 
@@ -236,7 +236,7 @@ export function privateInfo({header,lab}={}){
  function set(value){
   if(enabled===value)return
   enabled=value
-  try{localStorage.setItem(storageKey,String(enabled))}catch{}
+  storage.setItem(storageKey,String(enabled))
   if(enabled)start()
   else{observer.disconnect();titleObserver.disconnect();unmaskAll()}
   for(const f of covers.keys())paint(f)

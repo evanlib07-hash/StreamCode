@@ -1,4 +1,5 @@
 import {permissions,dictation} from './composer.js'
+import {storage} from './preferences.js'
 import {splitter} from './resize.js'
 import {studioBoard} from './board.js'
 import {cast} from './stream-ui.js'
@@ -19,7 +20,6 @@ mountIcons()
 const params=new URLSearchParams(location.search)
 const lab=document.body.hasAttribute('data-lab')||location.pathname==='/chat-styles'
 const mock=lab?(await import('./lab.js')).preview():null
-const storage=(()=>{try{return window.localStorage}catch{return {getItem(){},setItem(){}}}})()
 const initialStyle=params.get('style')||storage.getItem(lab?'labStyle':'design')
 let design=designs.find(d=>d[0]===initialStyle)?.[0]||'carbon'
 let header=document.querySelector('[name=studio]').content
@@ -353,7 +353,8 @@ function confirmDelete(item){
    else refresh(true)
    drafts.delete(item.id)
    for(const [key,value] of queuedDrafts)if(value.id===item.id)queuedDrafts.delete(key)
-   if(storage.getItem('recentThread')===item.id)storage.removeItem?.('recentThread')
+   // An explicit empty value keeps a deleted thread from resurfacing via legacy fallback.
+   if(storage.getItem('recentThread')===item.id)storage.setItem('recentThread','')
   }catch(error){button.disabled=false;toast(alertText(error))}
  },'popup delete-thread')
 }
@@ -807,7 +808,7 @@ if(!lab)matchMedia('(max-width:734px)').addEventListener('change',e=>{
 if(!lab&&params.get('stream')!=='0'&&innerWidth>=735)setStreaming(true)
 if(lab)mock.mount({designs,switchTo,showDesign:key=>{showDesign(key);layoutForDesign()},getDesign:()=>design,refresh:()=>refresh(true)})
 if(!lab)window.addEventListener('storage',e=>{
- if(e.key==='design'&&designs.some(d=>d[0]===e.newValue)){showDesign(e.newValue,false);layoutForDesign()}
+ if(e.key===storage.key('design')&&designs.some(d=>d[0]===e.newValue)){showDesign(e.newValue,false);layoutForDesign()}
 })
 document.onvisibilitychange=()=>{if(!document.hidden)refresh(true)}
 document.onkeydown=e=>{
