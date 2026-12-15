@@ -33,13 +33,13 @@ When phase 1 is green, commit, push and log it. Then go to phase 2. The video mu
 
 ## Phase 2: intro video
 
-Do everything in `docs/prompts/intro-video/`. Read its README.md, then `BRIEF.md`, then prompts 1, 2 and 3. Instead of three separate chats, run them as three subagent lanes under you:
+Do everything in `docs/prompts/intro-video/`. Read its README.md, then `BRIEF.md`, then prompts 1 and 2. Instead of two separate chats, run them as two subagent lanes under you:
 
-- Give each lane its own branch and worktree, exactly as the brief says: `intro/capture`, `intro/motion` and `intro/assembly`.
-- Run all three lanes in parallel. Lane 3 starts on stand-ins.
-- When lanes 1 and 2 are done and you've reviewed their output, **merge them into `intro/assembly` yourself** (this replaces "the user merges"), then have lane 3 do round 2.
+- Give each lane its own branch and worktree, exactly as the brief says: `intro/capture` and `intro/video`.
+- Run both lanes in parallel. Lane 2 starts on stand-ins.
+- When lane 1 is done and you've reviewed its output, **merge it into `intro/video` yourself** (this replaces "the user merges"), then have lane 2 do round 2.
 - Review the QA contact sheets yourself. If a beat looks bad, send it back to its lane: reshoot it, re-render it, or cut it as the brief allows. Do at least one full review round after the first complete render.
-- When the outputs pass QA, merge `intro/assembly` into `visual-preview`. Make sure `npm test` and `npm run test:ui` still pass, then push and log it.
+- When the outputs pass QA, merge `intro/video` into `visual-preview`. Make sure `npm test` and `npm run test:ui` still pass, then push and log it.
 - Check the size of every file before committing. Each finished video must be within the brief's limits. Never commit `marketing/intro/raw/`, stand-ins or `.tmp/`.
 
 ## In the morning
