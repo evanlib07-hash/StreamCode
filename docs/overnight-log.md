@@ -146,13 +146,13 @@ All MP4s use 60 fps H.264 High with fast start and 48 kHz stereo AAC encoded at 
 
 | Version | Output | Bytes | Seconds | QA sheet |
 | --- | --- | ---: | ---: | --- |
-| Landscape, no URL | [larp-code-intro-nourl.mp4](../marketing/intro/out/larp-code-intro-nourl.mp4) | 17,268,665 | 60.000 | [larp-code-intro-nourl.jpg](../marketing/intro/qa/larp-code-intro-nourl.jpg) |
-| Portrait, no URL | [larp-code-intro-vertical-nourl.mp4](../marketing/intro/out/larp-code-intro-vertical-nourl.mp4) | 17,656,555 | 60.000 | [larp-code-intro-vertical-nourl.jpg](../marketing/intro/qa/larp-code-intro-vertical-nourl.jpg) |
-| Landscape, URL placeholder | [larp-code-intro.mp4](../marketing/intro/out/larp-code-intro.mp4) | 17,271,498 | 60.000 | [larp-code-intro.jpg](../marketing/intro/qa/larp-code-intro.jpg) |
-| Portrait, URL placeholder | [larp-code-intro-vertical.mp4](../marketing/intro/out/larp-code-intro-vertical.mp4) | 17,666,888 | 60.000 | [larp-code-intro-vertical.jpg](../marketing/intro/qa/larp-code-intro-vertical.jpg) |
-| Teaser | [larp-code-intro-15s.mp4](../marketing/intro/out/larp-code-intro-15s.mp4) | 5,162,260 | 15.484 | [larp-code-intro-15s.jpg](../marketing/intro/qa/larp-code-intro-15s.jpg) |
-| README loop | [larp-code-intro.gif](../marketing/intro/out/larp-code-intro.gif) | 7,080,748 | 15.51 | [larp-code-intro-gif.jpg](../marketing/intro/qa/larp-code-intro-gif.jpg) |
-| Poster | [poster.png](../marketing/intro/out/poster.png) | 941,227 | Still | At 1.500 s |
+| Landscape, no URL | [larp-code-intro-nourl.mp4](https://github.com/evanlib07-hash/larp-code/blob/b336b6f3eea79afb7a768becb1a0294a7a9e3439/marketing/intro/out/larp-code-intro-nourl.mp4) | 17,268,665 | 60.000 | [larp-code-intro-nourl.jpg](https://github.com/evanlib07-hash/larp-code/blob/b336b6f3eea79afb7a768becb1a0294a7a9e3439/marketing/intro/qa/larp-code-intro-nourl.jpg) |
+| Portrait, no URL | [larp-code-intro-vertical-nourl.mp4](https://github.com/evanlib07-hash/larp-code/blob/b336b6f3eea79afb7a768becb1a0294a7a9e3439/marketing/intro/out/larp-code-intro-vertical-nourl.mp4) | 17,656,555 | 60.000 | [larp-code-intro-vertical-nourl.jpg](https://github.com/evanlib07-hash/larp-code/blob/b336b6f3eea79afb7a768becb1a0294a7a9e3439/marketing/intro/qa/larp-code-intro-vertical-nourl.jpg) |
+| Landscape, URL placeholder | [larp-code-intro.mp4](https://github.com/evanlib07-hash/larp-code/blob/b336b6f3eea79afb7a768becb1a0294a7a9e3439/marketing/intro/out/larp-code-intro.mp4) | 17,271,498 | 60.000 | [larp-code-intro.jpg](https://github.com/evanlib07-hash/larp-code/blob/b336b6f3eea79afb7a768becb1a0294a7a9e3439/marketing/intro/qa/larp-code-intro.jpg) |
+| Portrait, URL placeholder | [larp-code-intro-vertical.mp4](https://github.com/evanlib07-hash/larp-code/blob/b336b6f3eea79afb7a768becb1a0294a7a9e3439/marketing/intro/out/larp-code-intro-vertical.mp4) | 17,666,888 | 60.000 | [larp-code-intro-vertical.jpg](https://github.com/evanlib07-hash/larp-code/blob/b336b6f3eea79afb7a768becb1a0294a7a9e3439/marketing/intro/qa/larp-code-intro-vertical.jpg) |
+| Teaser | [larp-code-intro-15s.mp4](https://github.com/evanlib07-hash/larp-code/blob/b336b6f3eea79afb7a768becb1a0294a7a9e3439/marketing/intro/out/larp-code-intro-15s.mp4) | 5,162,260 | 15.484 | [larp-code-intro-15s.jpg](https://github.com/evanlib07-hash/larp-code/blob/b336b6f3eea79afb7a768becb1a0294a7a9e3439/marketing/intro/qa/larp-code-intro-15s.jpg) |
+| README loop | [larp-code-intro.gif](https://github.com/evanlib07-hash/larp-code/blob/b336b6f3eea79afb7a768becb1a0294a7a9e3439/marketing/intro/out/larp-code-intro.gif) | 7,080,748 | 15.51 | [larp-code-intro-gif.jpg](https://github.com/evanlib07-hash/larp-code/blob/b336b6f3eea79afb7a768becb1a0294a7a9e3439/marketing/intro/qa/larp-code-intro-gif.jpg) |
+| Poster | [poster.png](https://github.com/evanlib07-hash/larp-code/blob/b336b6f3eea79afb7a768becb1a0294a7a9e3439/marketing/intro/out/poster.png) | 941,227 | Still | At 1.500 s |
 
 ### Integration
 
@@ -162,5 +162,5 @@ The video work fast-forwarded onto `visual-preview` at `9701d12` after 15 commit
 
 1. Replace `{{URL}}` in [copy.json](../scripts/intro/scenes/copy.json). Run `node scripts/intro/scenes/render.mjs --only=end` and then `npm run intro` from the repository root. The README uses the URL-free version.
 2. Record the [optional voiceover](../marketing/intro/voiceover.md) if desired. The exports contain original music and sound effects only.
-3. Approve the [poster](../marketing/intro/out/poster.png) showing three agents around the kart.
+3. Approve the [poster](https://github.com/evanlib07-hash/larp-code/blob/b336b6f3eea79afb7a768becb1a0294a7a9e3439/marketing/intro/out/poster.png) showing three agents around the kart.
 4. Check `git branch --list 'overnight/*'` before deleting any unpushed recovery branches. None were created during this run. The three local `intro/*` worktrees remain available for edits and review.

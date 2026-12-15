@@ -20,6 +20,10 @@ See [SETUP.md](SETUP.md) for the browser version on other systems, project setup
 
 ## Try Main
 
+![Three agents building a neon racer, a masked prompt and live usage counters](marketing/intro/out/stream-code-intro.gif)
+
+Watch the 19-second intro in [landscape](marketing/intro/out/stream-code-intro-nourl.mp4?raw=1) or [portrait](marketing/intro/out/stream-code-intro-vertical-nourl.mp4?raw=1). The [edit with a URL placeholder](marketing/intro/out/stream-code-intro.mp4?raw=1) is ready to customize. The videos use a click track and sound effects. See the [render notes](marketing/intro/NOTES.md) to add licensed music or change the end card.
+
 - In an agent preview, click the game to play and use **Watch demo** to return to automatic playback. Hover a version to watch its clip, click it for a larger view, or select **Play build** to watch the whole sequence.
 - Download [Stream Code Replay.html](Stream%20Code%20Replay.html?raw=1) and open it locally. This sample is simulated and uses no account or model tokens.
 - Click **Connect** for a local game URL or choose a game window in the system picker. Window sharing is video only. The preview stays separate from prompts.

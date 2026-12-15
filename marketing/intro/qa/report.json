@@ -1,0 +1,87 @@
+{
+  "fps": 60,
+  "bpm": 124,
+  "bars": 10,
+  "frames": 1161,
+  "mix": {
+    "lufs": -14.03,
+    "truePeak": -1.88,
+    "track": false,
+    "start": 0
+  },
+  "files": {
+    "stream-code-intro.mp4": {
+      "bytes": 18370345,
+      "width": 1920,
+      "height": 1080,
+      "duration": 19.37,
+      "frames": 1161,
+      "fps": 60,
+      "video": "H.264 High",
+      "faststart": true,
+      "audio": "AAC",
+      "targetKbps": 192,
+      "lufs": -14.04,
+      "truePeak": -1.66,
+      "crf": 16
+    },
+    "stream-code-intro-nourl.mp4": {
+      "bytes": 18327809,
+      "width": 1920,
+      "height": 1080,
+      "duration": 19.37,
+      "frames": 1161,
+      "fps": 60,
+      "video": "H.264 High",
+      "faststart": true,
+      "audio": "AAC",
+      "targetKbps": 192,
+      "lufs": -14.04,
+      "truePeak": -1.66,
+      "crf": 16
+    },
+    "stream-code-intro-vertical.mp4": {
+      "bytes": 19529898,
+      "width": 1080,
+      "height": 1920,
+      "duration": 19.37,
+      "frames": 1161,
+      "fps": 60,
+      "video": "H.264 High",
+      "faststart": true,
+      "audio": "AAC",
+      "targetKbps": 192,
+      "lufs": -14.04,
+      "truePeak": -1.66,
+      "crf": 16
+    },
+    "stream-code-intro-vertical-nourl.mp4": {
+      "bytes": 19480086,
+      "width": 1080,
+      "height": 1920,
+      "duration": 19.37,
+      "frames": 1161,
+      "fps": 60,
+      "video": "H.264 High",
+      "faststart": true,
+      "audio": "AAC",
+      "targetKbps": 192,
+      "lufs": -14.04,
+      "truePeak": -1.66,
+      "crf": 16
+    },
+    "poster.png": {
+      "bytes": 1652323,
+      "width": 1920,
+      "height": 1080
+    },
+    "stream-code-intro.gif": {
+      "bytes": 7087242,
+      "width": 512,
+      "height": 288,
+      "duration": 19.4,
+      "frames": 194,
+      "fps": 10
+    }
+  }
+}
