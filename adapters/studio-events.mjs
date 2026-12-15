@@ -270,11 +270,14 @@ export function studioEvents({emit,leadId='lead',clock,rootId,restore=[],onPrevi
    case 'webSearch':tool('read','Search web');break
    case 'imageView':tool('read','View image');break
    case 'imageGeneration':tool('edit','Generate image');break
-   case 'dynamicToolCall':case 'mcpToolCall':
-    tool(item.readOnlyHint?'read':'bash',item.server==='larp_preview'&&previewTasks.get(item.tool)||'Use connected tool')
+   case 'dynamicToolCall':case 'mcpToolCall':{
+    const wait=/^(?:wait_?agents?|list_?agents)$/i.test(item.tool)
+    const text=wait?'Checking crew progress':item.server==='larp_preview'&&previewTasks.get(item.tool)||'Use connected tool'
+    tool(item.readOnlyHint?'read':'bash',text)
     if(!done&&item.server==='larp_preview'&&checks.has(item.tool))testing(id,key,checks.get(item.tool))
     if(done&&item.status==='completed'&&item.server==='larp_preview')preview(id,item)
     break
+   }
    case 'collabAgentToolCall':
     if(done&&item.status==='completed')collab(id,item)
     break

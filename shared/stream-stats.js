@@ -10,7 +10,11 @@ function words(value){
  const text=String(value||'').replace(/[\s\p{Cc}\p{Cf}]+/gu,' ').trim()
  if(/^(?:working|joining|delegate task|follow up)[.…! ]*$/i.test(text))return ''
  if(/[\\/]|\[(?:local path|email|REDACTED)\]|\b\S+\.[a-z0-9]{1,8}\b/i.test(text))return ''
- return text.slice(0,40).trimEnd()
+ const letters=Array.from(text)
+ if(letters.length<=40)return text
+ const cut=letters.slice(0,39).join('')
+ const boundary=letters[39]===' '?cut:cut.replace(/\s+\S*$/,'')
+ return (boundary||cut).trimEnd()+'…'
 }
 function editLabel(path){
  const stem=String(path||'').split(/[\\/]/).at(-1).split('.')[0]
@@ -24,7 +28,8 @@ function toolLabel(e){
  if(e.tool==='edit'&&/^edit\s+\S+\.\w+$/i.test(e.task))return editLabel(e.task.slice(5))
  if(e.tool==='read'&&(!text||/^read /i.test(text)))return 'Reading the code'
  if(e.tool==='test')return 'Running tests'
- if(e.tool==='bash'&&/^(?:run command|use connected tool)$/i.test(text))return 'Running a command'
+ if(e.tool==='bash'&&text==='Run command')return 'Running a command'
+ if(text==='Run build')return 'Building the project'
  return text||({edit:'Editing the code',read:'Reading the code',bash:'Running a command'}[e.tool])||'Checking the project'
 }
 export function updateTask(agent,e,time,target){
@@ -51,6 +56,12 @@ export function updateTask(agent,e,time,target){
   agent.release=words(e.note)||'Reviewing the new version'
  }else if(e.kind==='tool'||e.kind==='file'){
   if(e.task==='Preview test')return
+  // Some providers omit the tool name. Keep the last meaningful step,
+  // instead of replacing it with the provider's plumbing label.
+  if(e.task==='Use connected tool'){
+   agent.activityAt=time
+   return
+  }
   agent.release=''
   agent.action=e.kind==='file'?editLabel(e.path):toolLabel(e)
  }else if(!['build','preview','reload','shot','errors'].includes(e.kind))return

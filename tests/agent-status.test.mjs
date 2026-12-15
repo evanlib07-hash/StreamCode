@@ -40,6 +40,15 @@ test('notes and task lines never echo paths, even from earlier sessions',()=>{
  }
 })
 
+test('provider fallback calls retain context and long ship notes end on whole words',()=>{
+ const events=[lead,worker,event(2,'ship',{note:'Race past yellow chevrons with the new markings'}),
+  event(3,'tool',{tool:'read',task:'Use connected tool'})]
+ assert.equal(streamStats(events).agents[1].task,'Race past yellow chevrons with the new…')
+ const {item,stats}=fixture()
+ item({type:'dynamicToolCall',tool:'wait_agent',readOnlyHint:true})
+ assert.equal(stats().agents[0].task,'Checking crew progress')
+})
+
 test('delegation uses known topics without exposing a private prompt or command',()=>{
  const events=[]
  const {accept}=studioEvents({emit:e=>events.push(e),rootId:'root',clock:()=>events.length})
