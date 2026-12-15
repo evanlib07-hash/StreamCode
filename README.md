@@ -1,4 +1,6 @@
-# Larp Code
+# Stream Code
+
+**Build games live. Let chat watch the agents work.**
 
 **Main** puts chat beside a live game preview. Follow each agent’s task, token usage and code changes in the cards below the game.
 
@@ -6,32 +8,20 @@
 
 ## Install and open
 
-On Windows x64, download [Larp Code Setup.exe](<install/Larp Code Setup.exe?raw=1>) and leave **Open Larp Code** checked. The installer is unsigned. It runs under the current Windows account, adds a Start menu shortcut and uses Microsoft Edge WebView2. Larp Code checks for Node.js and Codex on first launch and downloads missing tools to your local app data directory. Complete any ChatGPT sign-in yourself.
+On Windows x64, run **Start Stream Code.cmd** from the checkout. On macOS or Linux, use `sh setup.sh`. The launcher checks for Node.js and Codex. Complete ChatGPT sign-in yourself.
 
-To have a coding agent do the setup, give it access to this private repo and send this line.
+**The [bundled installer](<install/Larp Code Setup.exe?raw=1>) still installs the old Larp Code build.** To make the new installer on Windows, run `npm run release` after following the [build guide](packaging/README.md). This creates `packaging/dist/Stream Code Setup.exe` and its `.sha256` checksum. Once the pair exists, `& '.\Install.ps1'` verifies the checksum and installs the unsigned app for this account. If Windows blocks it, keep your security settings and use the source launcher.
+
+To have a coding agent do the setup, give it access to the private repo and send this line.
 
 > Set up https://github.com/evanlib07-hash/larp-code on my computer and open Main. Follow the repo’s setup instructions and leave any sign-in to me.
-
-An agent on Windows can clone the repository and run the following from its root in PowerShell. This verifies the installer against the packaged SHA-256 checksum, installs the desktop app and requests launch.
-
-```powershell
-& '.\Install.ps1'
-```
-
-If Windows blocks unsigned applications, keep your security settings in place. Use **Start Larp Code.cmd** in the source checkout for the same workspace in a standalone Edge or Chrome window. The native installer remains optional.
 
 See [SETUP.md](SETUP.md) for the browser version on other systems, project setup, video prompts and troubleshooting.
 
 ## Try Main
 
-[![Agent cursors follow a kart as its spoiler and track markings change.](marketing/intro/out/larp-code-intro.gif)](marketing/intro/out/larp-code-intro-nourl.mp4?raw=1)
-
-[Watch the one-minute introduction](marketing/intro/out/larp-code-intro-nourl.mp4?raw=1) to see agents rebuild Skyberry in 3D, add a spoiler to the Neon Loop kart and hand over the controls after testing. The video replays two recorded builds.
-
-Run from the source checkout to try these features. The bundled Windows installer is from the previous release.
-
 - In an agent preview, click the game to play and use **Watch demo** to return to automatic playback. Hover a version to watch its clip, click it for a larger view, or select **Play build** to watch the whole sequence.
-- Download [Sidecar.html](Sidecar.html?raw=1) and open it locally. This sample is simulated and uses no account or model tokens.
+- Download [Stream Code Replay.html](Stream%20Code%20Replay.html?raw=1) and open it locally. This sample is simulated and uses no account or model tokens.
 - Click **Connect** for a local game URL or choose a game window in the system picker. Window sharing is video only. The preview stays separate from prompts.
 - Drag the game badge to float the preview over the workspace. Resize from the bottom right or double-click the badge to dock. Use the diagonal arrow for a separate window with **Always on top** on Windows.
 - Drag the dividers to resize chat, game and agents. Double-click a divider to reset it. Press **F11** for full screen.
@@ -50,7 +40,7 @@ The [desktop build guide](packaging/README.md) covers WebView2, NSIS, dependency
 ```sh
 npm ci
 npm test
-node scripts/stream-lab.mjs
+npm run replay
 node setup.mjs --check
 ```
 

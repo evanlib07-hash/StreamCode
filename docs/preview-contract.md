@@ -9,10 +9,10 @@ The coding agent can run, look at and reload the game it is building. Main shows
 ## Tool server (worker A)
 
 - An MCP stdio server: `node adapters/preview-mcp.mjs`. No new npm dependencies. Implement the minimal MCP JSON-RPC surface by hand (`initialize`, `notifications/initialized`, `tools/list`, `tools/call`).
-- Registered on the Codex that Larp Code starts, in `adapters/studio-rpc.mjs`, through `-c mcp_servers.larp_preview.command=...` / `args=[...]` next to the existing skill overrides. Server name: **`larp_preview`**. Use `process.execPath` for node.
+- Registered on the Codex that Stream Code starts, in `adapters/studio-rpc.mjs`, through `-c mcp_servers.larp_preview.command=...` / `args=[...]` next to the existing skill overrides. Server name: **`larp_preview`**. Use `process.execPath` for node.
 - Only `127.0.0.1` / `localhost` URLs are ever served or captured. Servers bind to `127.0.0.1`.
-- Screenshots: system Chrome or Edge in headless mode (`--headless=new --screenshot=... --window-size=W,H`). macOS: `/Applications/Google Chrome.app/...`, `/Applications/Microsoft Edge.app/...`; Windows: Edge/Chrome under Program Files and LOCALAPPDATA; Linux: `google-chrome`, `chromium`, `microsoft-edge` on PATH. Env override `LARP_PREVIEW_BROWSER`. Use a throwaway `--user-data-dir`.
-- Screenshot files go in `<data>/previews/` where `<data>` is `%LOCALAPPDATA%\Larp Code` or `~/.local/share/Larp Code` (same rule as `setup.mjs`). File name `<Date.now()>-<6 random hex>.png`. Keep the newest 200; delete older ones.
+- Screenshots: system Chrome or Edge in headless mode (`--headless=new --screenshot=... --window-size=W,H`). macOS: `/Applications/Google Chrome.app/...`, `/Applications/Microsoft Edge.app/...`; Windows: Edge/Chrome under Program Files and LOCALAPPDATA; Linux: `google-chrome`, `chromium`, `microsoft-edge` on PATH. Env override `STREAMCODE_PREVIEW_BROWSER`. Use a throwaway `--user-data-dir`.
+- Screenshot files go in `<data>/previews/` where `<data>` is `%LOCALAPPDATA%\Stream Code` or `~/.local/share/Stream Code` (same rule as `setup.mjs`). File name `<Date.now()>-<6 random hex>.png`. Keep the newest 200; delete older ones.
 
 ### Tools
 
