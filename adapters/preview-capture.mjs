@@ -3,7 +3,7 @@ import {randomBytes} from 'node:crypto'
 import {mkdtempSync,rmSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {setTimeout as delay} from 'node:timers/promises'
-import {browserLifetime,browserPath,localUrl,prune,shotsDir} from './preview.mjs'
+import {browserLifetime,browserPath,localUrl,prune,releaseProfile,shotsDir} from './preview.mjs'
 
 // Chromium's DevTools pipe uses NUL-terminated JSON on two private handles.
 // No debugging port or installed browser automation package is needed.
@@ -23,7 +23,7 @@ function chromium(executable,profile,observe){
     for(const {reject} of pending.values())reject(failure)
     pending.clear()
   }
-  const lifetime=browserLifetime(child,25000)
+  const lifetime=browserLifetime(child,45000)
   lifetime.done.then(({error})=>fail(error||new Error('The preview browser closed before capture completed.')))
   for(const stream of [send,receive])stream.on('error',fail)
   receive.setEncoding('utf8').on('data',chunk=>{
@@ -182,6 +182,6 @@ async function capture(value,{width,height,waitMs,recording}){
     return {url:url.href,file,clip,errors,data}
   }finally{
     await browser?.close()
-    try{rmSync(profile,{recursive:true,force:true,maxRetries:3})}catch{}
+    await releaseProfile(profile)
   }
 }

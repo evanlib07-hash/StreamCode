@@ -1,4 +1,5 @@
-import {createReadStream,existsSync,mkdirSync,mkdtempSync,readdirSync,readFileSync,realpathSync,statSync,unlinkSync,rmSync,watch} from 'node:fs'
+import {createReadStream,existsSync,mkdirSync,mkdtempSync,readdirSync,readFileSync,realpathSync,statSync,unlinkSync,watch} from 'node:fs'
+import {rm} from 'node:fs/promises'
 import {createServer} from 'node:http'
 import {homedir} from 'node:os'
 import {delimiter,extname,isAbsolute,join,relative,resolve,sep} from 'node:path'
@@ -204,7 +205,9 @@ export function browserLifetime(child,timeout,drain=0){
   return {done:promise,stop}
 }
 
-async function runBrowser(browser,args,timeout=20000){
+// A parallel build can have several workers launching cold Chromium
+// profiles. Keep the deadline bounded while allowing for process startup.
+async function runBrowser(browser,args,timeout=45000){
   let stderr=''
   const child=spawn(browser,args,{windowsHide:true,stdio:['ignore','ignore','pipe']})
   const lifetime=browserLifetime(child,timeout,250)
@@ -241,6 +244,12 @@ export async function previewErrors(value,{waitMs=1500}={}){
     for(const match of result.matchAll(/CONSOLE[:(]\d+\)?\] "([\s\S]*?)", source: (.*?) \((\d+)\)$/gm))lines.push({message:match[1].slice(0,2000),source:match[2],line:Number(match[3])})
     const bad=entry=>/^Uncaught\b|Failed to load resource|Error\b/.test(entry.message)
     return {url,errors:lines.filter(bad).slice(0,50),console:lines.filter(entry=>!bad(entry)).slice(0,50)}
-  }finally{try{rmSync(profile,{recursive:true,force:true,maxRetries:3})}catch{}}
+  }finally{await releaseProfile(profile)}
+}
+// On Windows a renderer may still hold its last cache file after the
+// browser exits. Retry without blocking the preview's HTTP event loop.
+export async function releaseProfile(profile){
+  try{await rm(profile,{recursive:true,force:true,maxRetries:7,retryDelay:100})}
+  catch{/* An OS lock must not discard a completed recording. */}
 }
 export function previewReload(value){const session=sessions.get(value);if(!session)throw new Error('No preview has been started.');return {url:session.url,reloadedAt:Date.now()}}

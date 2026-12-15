@@ -50,7 +50,7 @@ test('operator can replay a build after a Studio restart',async t=>{
 test('the desktop package includes the preview process and all operator assets',async t=>{
  const {url}=await workspace(t)
  const manifest=readFileSync(new URL('../packaging/build.ps1',import.meta.url),'utf8').replaceAll('\\','/')
- for(const file of ['preview-mcp.mjs','preview.mjs','preview-shapes.mjs','preview-capture.mjs','live.js']){
+ for(const file of ['preview-mcp.mjs','preview.mjs','preview-shapes.mjs','preview-capture.mjs','live.js','live-three.js']){
   assert(manifest.includes("'adapters/"+file+"'"),file+' missing in package')
   assert.equal((await fetch(url+'/adapters/'+file)).status,404)
  }
