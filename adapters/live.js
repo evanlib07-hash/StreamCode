@@ -110,7 +110,7 @@
   // A renderer can pause while a clip is covering the game and avoid
   // drawing high-DPI frames at the unscaled size of a fitted iframe.
   let scale=1,visible=true,ratio=Math.min(devicePixelRatio,2)
-  window.larp={mark,get visible(){return visible},get scale(){return scale},get pixelRatio(){return ratio}}
+  window.larp={mark,outline,get visible(){return visible},get scale(){return scale},get pixelRatio(){return ratio}}
   function viewport(data){
     const nextScale=Number.isFinite(data.scale)&&data.scale>0&&data.scale<=1?data.scale:1
     const nextRatio=Math.max(.5,Math.min(2,devicePixelRatio)*nextScale)
@@ -131,6 +131,7 @@
     const box=canvas.getBoundingClientRect()
     if(!box.width||!box.height||!canvas.width||!canvas.height)return
     const sx=box.width/canvas.width,sy=box.height/canvas.height
+    canvasFit.set(canvas,{sx,sy})
     if(right<=left||bottom<=top){
       // The canvas itself may be inset from the corresponding viewport edge.
       return {x:right<=0?-1:left>=canvas.width?innerWidth:box.left+left*sx,
@@ -190,6 +191,123 @@
        target.fastUntil>now||el&&irregular(el,css))return el?'outline':'ellipse'
     return 'box'
   }
+
+  // Keep the stroke in Studio pixels, independent of iframe and backing scale.
+  const stroke=t=>({terminal:1.5,arcade:3,broadcast:2.25})[t.visualization]/scale
+  const sprites=new Map(),canvasFit=new WeakMap()
+  let mask
+  // Mirror the three drawImage overloads. Call immediately before drawImage.
+  // No context reads, mask allocation or layout for an unfocused sprite.
+  function outline(name,ctx,image,a,b,c,d,e,f,g,h){
+    const agents=sprites.get(name)
+    if(!agents||!visible)return false
+    const crop=arguments.length===11
+    const x=crop?e:a,y=crop?f:b,w=crop?g:c??(image.naturalWidth||image.videoWidth||image.width)
+    const height=crop?h:d??(image.naturalHeight||image.videoHeight||image.height)
+    const m=ctx.getTransform(),canvas=ctx.canvas
+    const left=m.a*x+m.c*y+m.e+Math.min(m.a*w,0)+Math.min(m.c*height,0)
+    const top=m.b*x+m.d*y+m.f+Math.min(m.b*w,0)+Math.min(m.d*height,0)
+    const width=Math.abs(m.a*w)+Math.abs(m.c*height),tall=Math.abs(m.b*w)+Math.abs(m.d*height)
+    marks.set('2d:'+name,{x:left,y:top,w:width,h:tall,canvas,shape:'outline'})
+    later()
+    if(!width||!tall||!agents.some(t=>t.style!=='box'))return false
+
+    // Tint a scratch copy, never the game canvas. Shift in backing-store
+    // coordinates so rotated and mirrored sprites get an even silhouette.
+    mask??=document.createElement('canvas')
+    const mw=Math.min(2048,Math.ceil(Math.abs(w)*Math.hypot(m.a,m.b)))
+    const mh=Math.min(2048,Math.ceil(Math.abs(height)*Math.hypot(m.c,m.d)))
+    if(!mw||!mh)return false
+    if(mask.width!==mw)mask.width=mw
+    if(mask.height!==mh)mask.height=mh
+    const brush=mask.getContext('2d')
+    brush.globalCompositeOperation='source-over'
+    brush.clearRect(0,0,mw,mh)
+    brush.imageSmoothingEnabled=ctx.imageSmoothingEnabled
+    if(crop)brush.drawImage(image,a,b,c,d,0,0,mw,mh)
+    else brush.drawImage(image,0,0,mw,mh)
+    const {sx,sy}=canvasFit.get(canvas)||{sx:1,sy:1}
+    const now=performance.now(),rings=[]
+    let radius=0
+    for(const t of agents)if(t.style!=='box'){
+      const elapsed=now-t.since
+      radius+=stroke(t)*(t.reduced?1:Math.min(1,elapsed/150)*(.95+.08*Math.sin(elapsed/450)))
+      rings.push({radius,t})
+    }
+    ctx.save()
+    try{
+      ctx.globalCompositeOperation='source-over'
+      ctx.globalAlpha=1
+      ctx.filter='none'
+      for(const {radius,t} of rings.reverse()){
+        brush.globalCompositeOperation='source-in'
+        brush.fillStyle=t.color
+        brush.fillRect(0,0,mw,mh)
+        ctx.shadowBlur=t.visualization==='terminal'?0:stroke(t)/2
+        ctx.shadowColor=t.color
+        ctx.shadowOffsetX=ctx.shadowOffsetY=0
+        for(let i=0;i<8;i++){
+          const angle=i*Math.PI/4
+          ctx.setTransform(m.a,m.b,m.c,m.d,m.e+Math.cos(angle)*radius/sx,m.f+Math.sin(angle)*radius/sy)
+          ctx.drawImage(mask,x,y,w,height)
+        }
+      }
+    }finally{ctx.restore()}
+    return true
+  }
+
+  // One reversible decoration per element, even if selectors differ. Animate
+  // a private property so the game's transform/animation and inline CSS survive.
+  const painted=new Map()
+  let serial=0
+  function decorate(groups){
+    for(const [el,d] of painted){
+      if(groups.get(el)?.key===d.key)continue
+      for(const animation of d.animations)animation.cancel()
+      d.sheet.remove()
+      if(d.original===null)el.removeAttribute('data-larp-outline')
+      else el.setAttribute('data-larp-outline',d.original)
+      painted.delete(el)
+    }
+    for(const [el,{key,agents}] of groups){
+      if(painted.has(el))continue
+      const sheet=document.createElement('style')
+      sheet.setAttribute('data-larp-outline-sheet','')
+      const id=String(++serial),original=el.getAttribute('data-larp-outline')
+      const rule='[data-larp-outline="'+id+'"]'
+      const prop='--larp-stroke'
+      sheet.textContent='@property '+prop+'{syntax:"<number>";inherits:true;initial-value:1}'+rule+'{}'
+      const css=getComputedStyle(el)
+      const shape=el instanceof SVGElement||el instanceof HTMLImageElement||css.clipPath!=='none'
+      const base=shape?css.filter:css.boxShadow
+      el.setAttribute('data-larp-outline',id)
+      document.head.append(sheet)
+      const style=sheet.sheet.cssRules[1].style
+      const px=n=>'calc('+n+'px * var('+prop+',1))'
+      const layers=[]
+      let width=0
+      for(const agent of agents){
+        const size=stroke(agent),color=agent.color
+        width+=size
+        if(shape){
+          for(const [x,y] of [[size,0],[-size,0],[0,size],[0,-size]]){
+            layers.push('drop-shadow('+px(x)+' '+px(y)+' 0 '+color+')')
+          }
+          if(agent===agents.at(-1)&&agent.visualization!=='terminal')layers.push('drop-shadow(0 0 '+size/2+'px '+color+')')
+        }else if(agent===agents.at(-1)){
+          style.setProperty('outline',px(size)+' solid '+color,'important')
+          style.setProperty('outline-offset',px(width-size+1/scale),'important')
+        }else layers.push('0 0 0 '+px(width+1/scale)+' '+color)
+      }
+      if(base!=='none')layers.unshift(base)
+      if(layers.length)style.setProperty(shape?'filter':'box-shadow',layers.join(shape?' ':','),'important')
+      const animations=agents[0].reduced?[]:[
+        el.animate({[prop]:[0,1]},{duration:150,easing:'ease-out'}),
+        el.animate({[prop]:[1,1.15]},{delay:150,duration:1250,direction:'alternate',iterations:Infinity})
+      ]
+      painted.set(el,{key,original,sheet,animations})
+    }
+  }
   if(window.MutationObserver)new MutationObserver(later).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style','hidden'],characterData:true})
   // Only embedded Studio previews opt into fitting. Standalone games and
   // capture sessions retain their own viewport and scrolling behavior.
@@ -219,7 +337,7 @@
         send('size',{width,height,viewportWidth:innerWidth,viewportHeight:innerHeight})
       }
     }
-    const elements=new Set()
+    const elements=new Set(),groups=new Map()
     let follow=false
     for(const [id,target] of targets){
       let rect,el,css,shape
@@ -241,6 +359,12 @@
         rect={x:x-scrollX,y:y-scrollY,w,h}
       }
       const style=highlight(target,rect,el,css,shape)
+      if(el&&style==='outline'&&!target.collapsed){
+        if(!groups.has(el))groups.set(el,{agents:[],key:scale+'|'+css.clipPath})
+        const group=groups.get(el)
+        group.agents.push(target)
+        group.key+='|'+target.color+target.visualization+target.reduced
+      }
       if(target.fastUntil>performance.now())follow=true
       const hidden=style==='edge'
       const pin=hidden?edge(rect?.w||rect?.h||rect?.x||rect?.y?rect:target.last):null
@@ -250,6 +374,7 @@
       target.sent=key
       send('rect',{id,style,mark:target.mark,...(hidden?{hidden,edge:pin}:{rect,width:innerWidth,height:innerHeight})})
     }
+    decorate(groups)
     watch(elements)
     if(follow&&visible)later()
   }
@@ -362,12 +487,20 @@
         const style=['box','outline'].includes(data.style)?data.style:'auto'
         const visualization=['arcade','broadcast'].includes(data.visualization)?data.visualization:'terminal'
         const reduced=data.reduced===true||matchMedia('(prefers-reduced-motion:reduce)').matches
-        targets.set(data.id,{selector,rect,mark,style,visualization,color,reduced,collapsed})
+        targets.set(data.id,{selector,rect,mark,style,visualization,color,reduced,collapsed,since:performance.now()})
       }
       const meshes=[]
-      for(const t of targets.values())if(!t.collapsed&&t.mark&&t.selector.startsWith('3d:')){
-        meshes.push({name:t.mark,style:t.style,color:t.color,visualization:t.visualization,reduced:t.reduced})
+      sprites.clear()
+      for(const t of targets.values())if(!t.collapsed&&t.mark){
+        if(t.selector.startsWith('3d:')){
+          meshes.push({name:t.mark,style:t.style,color:t.color,visualization:t.visualization,reduced:t.reduced})
+        }else{
+          if(!sprites.has(t.mark))sprites.set(t.mark,[])
+          sprites.get(t.mark).push(t)
+        }
       }
+      for(const key of marks.keys())if(key.startsWith('2d:')&&!sprites.has(key.slice(3)))marks.delete(key)
+      if(!sprites.size)mask=null
       window.larp.three?.focus(meshes)
       measure()
     }
