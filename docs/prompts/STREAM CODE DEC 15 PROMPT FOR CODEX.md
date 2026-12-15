@@ -11,10 +11,14 @@ You're working in the repo for Larp Code, which is being renamed **Stream Code**
 ## Rules
 
 - You are the orchestrator. Use subagents where work can run in parallel, and review every diff. Subagents commit only their own files, with explicit paths.
-- **Pushing** is allowed to `origin/visual-preview` only, at the end of each phase:
-  - only after `npm test` and `npm run test:ui` pass (re-running a known flaky preview test is fine; note it in the log)
-  - never force-push, and never push to `main`
-  - run `git pull --rebase` before each push, because other work may land
+- **Commit and push as you go**, not only at the end of a phase:
+  - Commit every finished step with a clear message and explicit paths: one rename area, one Private info step, one video round.
+  - Push after each green milestone, and at least every hour or so of work, so progress is never stuck on this machine. If the run stops partway, whatever finished should already be on GitHub.
+  - Before each push, `npm test` must pass. Run `npm run test:ui` too when the push changes the UI. Re-running a known flaky preview test is fine; note it in the log.
+  - Push only to `origin/visual-preview`. Never force-push, and never push to `main`.
+  - Run `git pull --rebase` before each push, because other work may land.
+  - Never push half-broken work just to push. If a step isn't green yet, keep it local until it is.
+  - Update `docs/stream-code-log.md` in the same push, so the log always matches GitHub.
 - Never touch, restart or record the user's app on :4174.
 - Only send real prompts to Codex in a separate test copy of the app, with its own port and data directory.
 - Don't start streams or enter credentials, and don't run the installer or setup steps.
