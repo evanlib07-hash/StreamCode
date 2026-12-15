@@ -21,7 +21,8 @@ export const qa=resolve('.tmp/intro-capture')
 export const script=JSON.parse(readFileSync(new URL('script.json',import.meta.url)))
 const clockBase=Date.UTC(2026,11,15,12)
 
-export async function openTape(name,sourceAt,firstEvent,{style='Terminal',mode='Main',voice=false}={}){
+// Shared by the protected pilot takes and the two isolated composer shots.
+export function restoreTape(name,sourceAt){
  const input=process.env[name==='racer'?'INTRO_RACER':'INTRO_BERRY']
  assert(input,'Point INTRO_RACER and INTRO_BERRY at the two sanitized pilot directories')
  const {snapshots,events,turns,model}=JSON.parse(readFileSync(join(input,'replay.json')))
@@ -30,7 +31,7 @@ export async function openTape(name,sourceAt,firstEvent,{style='Terminal',mode='
  assert(source?.files['index.html'])
  mkdirSync(qa,{recursive:true})
  const root=mkdtempSync(join(qa,'session-'))
- process.env.LARP_TEST_DIR=root
+ process.env.STREAMCODE_TEST_DIR=root
  const dir=join(root,'Projects','Playground','Game')
  mkdirSync(join(dir,'vendor'),{recursive:true})
  for(const [file,hash] of Object.entries(source.files)){
@@ -41,6 +42,11 @@ export async function openTape(name,sourceAt,firstEvent,{style='Terminal',mode='
   copyFileSync(path,join(dir,file))
  }
  for(const f of ['three.module.js','three.core.js'])copyFileSync(join('node_modules','three','build',f),join(dir,'vendor',f))
+ return {input,dir,events,turns,model}
+}
+
+export async function openTape(name,sourceAt,firstEvent,{style='Terminal',mode='Main',voice=false}={}){
+ const {input,dir,events,turns,model}=restoreTape(name,sourceAt)
  const server=await serveStudio({port:0,transport})
  let game,chrome
  async function close(){
@@ -110,9 +116,9 @@ export async function openTape(name,sourceAt,firstEvent,{style='Terminal',mode='
     if(origin===gameOrigin&&['load','errors'].includes(data?.larp)&&data.errors?.length)
      window.capturePreviewFailed=true
    })
-   localStorage.setItem('larp-stream-safe','true')
-   localStorage.setItem('larp-visualization-v1',style)
-   localStorage.setItem('larp-full-talk',String(mode==='Full talk'))
+   localStorage.setItem('streamcode-stream-safe','true')
+   localStorage.setItem('streamcode-visualization-v1',style)
+   localStorage.setItem('streamcode-full-talk',String(mode==='Full talk'))
    if(voice)Object.defineProperty(navigator,'mediaDevices',{value:{async getUserMedia(){
     const ctx=new AudioContext(),out=ctx.createMediaStreamDestination(),tone=ctx.createOscillator()
     tone.connect(out)

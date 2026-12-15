@@ -1,0 +1,77 @@
+{
+  "fps": 60,
+  "size": [1920, 1080],
+  "beats": {
+    "send": {
+      "file": "clips/send.mp4",
+      "duration": 3.5,
+      "in": 1,
+      "take": 1,
+      "source": "replay",
+      "focus": [
+        {
+          "t": 1,
+          "until": 1.8,
+          "rect": [23, 817, 612, 193],
+          "note": "Type “Add a spoiler and neon trails.” in the Neon Loop replay"
+        },
+        {
+          "t": 2,
+          "rect": [562, 938, 53, 53],
+          "note": "Click the send arrow"
+        },
+        {
+          "t": 2.1,
+          "rect": [285, 615, 351, 71],
+          "note": "The isolated test server acknowledges the prompt"
+        }
+      ],
+      "vertical": {
+        "rect": [
+          {"t": 1, "rect": [0, 726, 658, 336]},
+          {"t": 2, "rect": [0, 720, 658, 336]},
+          {"t": 2.1, "rect": [0, 565, 658, 465]}
+        ]
+      }
+    },
+    "private": {
+      "file": "clips/private.mp4",
+      "duration": 6,
+      "in": 1,
+      "take": 1,
+      "source": "replay",
+      "focus": [
+        {
+          "t": 1,
+          "rect": [23, 817, 612, 193],
+          "note": "The leaderboard prompt is ready for a paste"
+        },
+        {
+          "t": 1.483333,
+          "until": 2.9,
+          "rect": [23, 777, 612, 233],
+          "note": "Private info covers both synthetic values on frame 89"
+        },
+        {
+          "t": 2.9,
+          "rect": [308, 595, 327, 145],
+          "note": "Both values become chips in the sent message"
+        },
+        {
+          "t": 3.25,
+          "rect": [23, 703, 370, 32],
+          "note": "The test reply shows API key hidden and email hidden"
+        }
+      ],
+      "vertical": {
+        "rect": [
+          {"t": 1, "rect": [0, 730, 658, 316]},
+          {"t": 2.8, "rect": [0, 730, 658, 316]},
+          {"t": 2.9, "rect": [0, 552, 658, 477]},
+          {"t": 3.25, "rect": [0, 355, 658, 420]},
+          {"t": 3.733333, "rect": [0, 574, 446, 232]}
+        ]
+      }
+    }
+  }
+}
