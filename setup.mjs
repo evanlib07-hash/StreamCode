@@ -137,10 +137,10 @@ export async function freePort(preferred){
  }
 }
 
-export async function existing(port,record){
+export async function existing(port,record,fallback=4174){
  const saved=read(record)
  const known=Number.isInteger(saved?.port)&&saved.port>=1024&&saved.port<=65535?saved.port:null
- for(const candidate of new Set([known,port,4174])){
+ for(const candidate of new Set([known,port,fallback])){
   if(!candidate)continue
   if(await identify(candidate))return candidate
  }

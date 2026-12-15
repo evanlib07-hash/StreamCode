@@ -63,7 +63,7 @@ test('setup accepts explicit launch flags and rejects malformed or reserved port
 test('launcher reuses the current studio on any selected port',async t=>{
  const port=await fixture(t,{'/health':[200,JSON.stringify({app:'larp-code',version:2})]})
  assert.equal(await identify(port),'studio')
- assert.equal(await existing(port,join('fixtures','no-record.json')),port)
+ assert.equal(await existing(port,join('fixtures','no-record.json'),null),port)
 })
 
 test('launcher waits for a detached local service and remembers its actual port',async t=>{
@@ -78,6 +78,9 @@ test('launcher waits for a detached local service and remembers its actual port'
   import {createServer} from 'node:http'
   let probes=0
   const app=createServer((req,res)=>{
+    // A startup probe can hit / between the failed health check and
+    // the next retry. Only successful health responses count.
+    if(req.url!=='/health')return res.writeHead(404).end()
     res.end(JSON.stringify({app:'larp-code'}))
     if(++probes===2)app.close()
   })
@@ -87,13 +90,14 @@ test('launcher waits for a detached local service and remembers its actual port'
  const port=await freePort(0)
  await start(port,process.execPath,record,entry)
  assert.equal(JSON.parse(readFileSync(record,'utf8')).port,port)
- assert.equal(await existing(4174,record),port)
+ const other=await fixture(t,{'/health':[200,JSON.stringify({app:'larp-code'})]})
+ assert.equal(await existing(other,record,null),port)
 })
 
 test('launcher avoids opening another copy of the legacy chat store',async t=>{
  const port=await fixture(t,{'/':[200,'<meta name="studio"><script src="/studio/app.js"></script>']})
  assert.equal(await identify(port),'legacy')
- assert.equal(await existing(port,join('fixtures','no-record.json')),port)
+ assert.equal(await existing(port,join('fixtures','no-record.json'),null),port)
 })
 
 test('an unrelated running service is never treated as Larp Code',async t=>{
