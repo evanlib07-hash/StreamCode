@@ -1,0 +1,38 @@
+{
+  "fps": 60,
+  "size": [1920, 1080],
+  "beats": {
+    "opening": {
+      "file": "clips/opening.mp4",
+      "duration": 4.5,
+      "in": 1,
+      "take": 1,
+      "source": "replay",
+      "focus": [
+        {
+          "t": 1,
+          "rect": [412, 335, 860, 385],
+          "note": "Codex frames the inner bend while car and track outline the kart and road"
+        },
+        {
+          "t": 1.5,
+          "rect": [875, 470, 272, 254],
+          "note": "The kart accelerates past the turn signs as the track label moves to the far right"
+        },
+        {
+          "t": 2,
+          "rect": [410, 336, 726, 386],
+          "note": "All three assignments cluster around the bend"
+        }
+      ],
+      "vertical": {
+        "rect": [
+          {"t": 1, "rect": [410, 335, 864, 391]},
+          {"t": 1.4, "rect": [760, 356, 526, 382]},
+          {"t": 2, "rect": [410, 335, 732, 391]},
+          {"t": 2.75, "rect": [820, 332, 410, 410]}
+        ]
+      }
+    }
+  }
+}
