@@ -12,6 +12,10 @@ body.stream-safe :is(#rail,#room,#scrim,#board,#splitter,#back,.lc-close,.sc-sou
  .lc-safe[aria-pressed=true] svg{display:none}
 }
 
+.top-actions .pv-toggle{width:30px;height:32px;color:var(--dim)}
+.top-actions .pv-toggle span{display:none}
+.top-actions .pv-toggle[aria-pressed=true]{color:var(--green)}
+.top-actions .pv-toggle svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 /* Value masking is independent of hiding the entire chat. */
 .lc-right .pv-toggle svg{width:16px;height:16px}
 .lc-right .pv-toggle[aria-pressed=true]{

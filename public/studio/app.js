@@ -46,6 +46,9 @@ const queueCount=node('small','','queue-count')
 queueCount.hidden=true;document.body.append(queueCount)
 const privacy=streamSafety({header:streamHeader,lab,showMain:()=>setStreaming(true),onChange:()=>{updateStream();renderQueue();resize()}})
 const protection=privateInfo({header:streamHeader,lab})
+// Keep the same toggle available in the narrow chat-only layout.
+const privateToggle=streamHeader.querySelector('.pv-toggle')
+if(privateToggle)$('#streamMode').before(privateToggle)
 const protectTargets=()=>protectLinks($('#conversation'),protection.enabled?hasPrivate:null)
 protectTargets()
 window.addEventListener('streamcode:hide-private',protectTargets)
@@ -92,6 +95,10 @@ function setStreaming(enable){
  if(!lab)history.replaceState(null,'',location.pathname+(enable?'?stream=1':'?stream=0')+location.hash)
  document.body.classList.toggle('lc-on',enable)
  streamHeader.hidden=streamStage.hidden=!enable
+ if(privateToggle){
+  if(enable)streamHeader.querySelector('.lc-right').prepend(privateToggle)
+  else $('#streamMode').before(privateToggle)
+ }
  if(enable){
   studio.classList.add('collapsed','solo')
   studio.classList.remove('panel')
@@ -473,7 +480,19 @@ function renderInputs(){
  attr($('#send'),'aria-label',label);$('#send').title=label
  box.placeholder=active?'Steer Codex, or press Tab to queue…':s?'Ask for a follow-up…':'Ask anything, or drop files here…'
 }
-function resize(){box.style.height='auto';box.style.height=Math.max(48,box.scrollHeight)+'px';renderInputs()}
+function fitPrompt(){
+ box.style.height='auto'
+ box.style.height=Math.max(48,box.scrollHeight)+'px'
+}
+function resize(){fitPrompt();renderInputs()}
+// Splitting panes or switching to the narrow chat can wrap a draft without
+// firing input. Only react to width changes to avoid a resize feedback loop.
+let promptWidth=0
+new ResizeObserver(([entry])=>{
+ const width=entry.contentRect.width
+ if(width&&width!==promptWidth&&box.value)requestAnimationFrame(fitPrompt)
+ promptWidth=width
+}).observe(box)
 function files(){
  const target=$('#files');target.replaceChildren();target.hidden=!paper.length
  paper.forEach((item,index)=>{
