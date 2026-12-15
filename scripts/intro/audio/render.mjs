@@ -24,10 +24,10 @@ function cues(short) {
  // The sweep takes 330 ms to crest. Place the crest directly on each cut.
  for (const n of short ? [4] : [5, 12, 15, 19, 23, 26])
   cue('whoosh', n * bar - .33, short || n === 5 || n === 26 ? -8 : -12)
- // The stats count once per quarter. Playable arrives two seconds into play in both cuts.
+ // The stats count once per quarter. The teaser enters the play shot 1.69 s later.
  if (!short) for (let n = 1; n <= 11; n++)
   cue('tick', 12 * bar + n * bar / 4, n === 11 ? -9 : -12)
- cue('playable', play + 2, -10)
+ cue('playable', play + (short ? .31 : 2), -10)
  cue('riser', end - bar, -7)
  return result.sort((a, b) => a.time - b.time)
 }

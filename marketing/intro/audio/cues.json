@@ -114,14 +114,14 @@
       "gain": -8
     },
     {
+      "file": "sfx/playable.wav",
+      "time": 8.051935,
+      "gain": -10
+    },
+    {
       "file": "sfx/riser.wav",
       "time": 9.677419,
       "gain": -7
-    },
-    {
-      "file": "sfx/playable.wav",
-      "time": 9.741935,
-      "gain": -10
     }
   ]
 }

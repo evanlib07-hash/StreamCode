@@ -35,7 +35,7 @@ Change `cues()` in [render.mjs](render.mjs) and rerender to update [cues.json](.
 | Cut sweep | 9.347, 49.993 | 7.412 | −8 dB |
 | Quieter cut sweep | 22.896, 28.702, 36.444, 44.186 | — | −12 dB |
 | Stat ticks | Every quarter note from 23.710 through 28.548 | — | −12 dB, final tick −9 dB |
-| Playable blip | 52.323 | 9.742 | −10 dB |
+| Playable blip | 52.323 | 8.052 | −10 dB |
 | One-bar riser | 54.194 | 9.677 | −7 dB |
 
-Each cut sweep starts 330 ms early so its crest lands on the cut. The blip assumes the badge changes two seconds into the play shot in both edits.
+Each cut sweep starts 330 ms early so its crest lands on the cut. The Playable blip follows the badge change 2.00 seconds into the main play shot and 0.31 seconds into the trimmed teaser shot.
