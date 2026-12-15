@@ -19,9 +19,9 @@
 .lc-header,.lc-logo,.lc-header button,.lc-right,#lc-controls,#lc-controls button{display:flex;align-items:center}
 .lc-header{height:var(--lc-head);padding-inline:clamp(14px,1.8vw,32px);border-bottom:1px solid var(--lc-line);background:var(--lc-base);gap:18px;justify-content:space-between;font-family:var(--sans)}
 .lc-logo,.lc-right{gap:10px;flex:1;white-space:nowrap}
-.lc-logo i{display:block;width:31px;height:31px;flex:none;background:center / contain no-repeat url('./larp.svg')}
-.lc-logo b{font-size:clamp(16px,1.48vw,24px);font-weight:930;letter-spacing:-.055em;transform:skew(-10deg);color:#fafafa}
-.lc-logo b span{color:var(--acid)}
+.lc-logo i{display:block;width:31px;height:31px;flex:none;background:center / contain no-repeat url('./stream-code.svg')}
+.lc-logo b{font-size:clamp(16px,1.48vw,24px);font-weight:900;text-transform:uppercase;letter-spacing:-.05em;background:center / contain no-repeat url('./mark.svg');color:transparent}
+@media(forced-colors:active){.lc-logo b{background:none;color:CanvasText}}
 .lc-logo em{font:600 12px var(--mono);letter-spacing:.13em;color:#b9bec6;border-left:1px solid #3d424b;padding:3px 0 3px 17px;margin-left:8px}
 .lc-right{justify-content:flex-end;flex:0 0 auto}
 .lc-right button{font:570 13px/1 var(--sans);color:#a5abb5;padding:0 9px;height:32px;justify-content:center;gap:8px;border-radius:var(--ctl-radius);white-space:nowrap}

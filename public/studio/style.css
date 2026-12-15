@@ -8,7 +8,7 @@
  --chat-content-max-width:46rem;--workspace-gutter:clamp(16px,3.35vw,48px);
  --rail:clamp(236px,19.6vw,286px);--side:clamp(340px,32vw,670px);
  --sans:"Geist",GeistLC,"Inter Variable",-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
- /* Shared chrome: flat panes, one hairline, one radius, quiet focus (from the $ top / larp log panes). */
+ /* Shared chrome: flat panes, one hairline, one radius, quiet focus (from the $ top / stream-code log panes). */
  --pane:#0b0c0d;--hair:#25282b;--hair-strong:#3a3e43;--pane-radius:6px;--ctl-radius:5px;--focus-ring:1px solid var(--hair-strong);
  --mono:"JetBrains Mono",Consolas,monospace;
  --bg:#050505;--surface:#090909;--fg:#ececec;--dim:#a0a0a0;--quiet:#878787;--panel:#111;--raised:#191919;--hover:#191919;--active:#202020;--bubble:#202020;--code:#101010;--accent:#80baff;--line:#222;--edge:#2e2e2e;--green:#50cbaa;--red:#fa8189;--cta:#4274ee;--round:10px;--type:15px;
