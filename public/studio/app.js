@@ -103,7 +103,12 @@ function updateStream(){
  const seconds=s?.createdAt?(Date.now()-s.createdAt)/1000:0
  const session=privacy.session(s,data.projects)
  const stats=streamer.update(session?.events||[],seconds,session?.status||'idle',session?.id||'empty',session?.snippets,session?.preview)
+ updateProgress(stats.agents.find(a=>a.id==='lead'&&a.status==='active')?.task)
  full.update({session:s,stats,err})
+}
+function updateProgress(task){
+ progress.hidden=!isActive()
+ progressText.textContent=s?.request?'Waiting for you':s?.status==='stopping'?'Stopping…':task||'Planning the next step'
 }
 setInterval(()=>{if(streamEnabled&&isActive()&&!document.hidden)updateStream()},1000)
 $('#streamMode').onclick=()=>setStreaming(true)
@@ -774,8 +779,7 @@ function render(){
  $('#connection').hidden=false;$('#connection').title=ready()?'ChatGPT connected':'Connect ChatGPT'
  $('#connection').textContent=lab?'Preview':ready()?'ChatGPT':a.state==='connecting'?'Connecting…':'Sign in'
  $('#connection').classList.toggle('ready',ready())
- progress.hidden=!isActive()
- progressText.textContent=s?.request?'Waiting for you':s?.status==='stopping'?'Stopping…':s?.events?.at(-1)?.task||'Codex is working…'
+ if(!streamEnabled)updateProgress(s?.events?.at(-1)?.task)
  renderQueue()
  warning();decision(s?.request);messages()
 }

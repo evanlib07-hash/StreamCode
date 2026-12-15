@@ -322,9 +322,13 @@ try{
  await submit(originalPrompt)
  const threadId=turns.at(-1).threadId,turnCount=turns.length,steerCount=steers.length
  await visible('#progress #swarmHard')
+ notify('item/completed',{threadId,item:{id:'target',status:'completed',type:'mcpToolCall',server:'larp_preview',tool:'preview_focus',
+  result:{structuredContent:{selector:'#player',note:'Adding double jump'}}}})
+ await el('#progress>span').filter({hasText:'Adding double jump'}).waitFor()
  if(process.argv.includes('--record'))await p.screenshot({path:'.tmp/swarm-main.png'})
  request('review','item/commandExecution/requestApproval',{threadId,command:'example'})
  await visible('#decision')
+ assert.equal(await el('#progress>span').innerText(),'Waiting for you')
  await hidden('#swarmHard')
  await el('#decision').getByText('Decline').click()
  await visible('#swarmHard')
