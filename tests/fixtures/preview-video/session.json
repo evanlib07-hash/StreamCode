@@ -1,0 +1,13 @@
+{
+  "title": "Star Run · An orbital arcade game",
+  "agents": [
+    {"id":"skiff","name":"Scout","role":"Flight","tokens":1940},
+    {"id":"sky","name":"Nova","role":"Scenery","tokens":1520},
+    {"id":"stars","name":"Atlas","role":"Scoring","tokens":1130}
+  ],
+  "ships": [
+    {"agent":"skiff","note":"Skiff enters orbit"},
+    {"agent":"sky","note":"Twin moons rise","path":"moons.css","focus":"Lighting the moons","rect":[0.767,0.17,0.18,0.3]},
+    {"agent":"stars","note":"Collect starlight","path":"stars.css","focus":"Counting starlight","selector":"#hud"}
+  ]
+}

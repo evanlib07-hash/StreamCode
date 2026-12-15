@@ -1,19 +1,42 @@
 import {createServer} from 'node:http'
 import {fileURLToPath} from 'node:url'
-import {readFileSync,existsSync} from 'node:fs'
+import {createReadStream,readFileSync,existsSync,statSync} from 'node:fs'
 import {resolve,join,extname} from 'node:path'
 import {homedir} from 'node:os'
 import {randomBytes} from 'node:crypto'
 import {execFile} from 'node:child_process'
 import {promisify} from 'node:util'
 import {createStudio} from './adapters/studio.mjs'
-import {transcribe} from './adapters/dictation.mjs'
-import {displaySnippets} from './adapters/snippets.mjs'
+import {createSpeech} from './adapters/dictation.mjs'
 import {redact} from './shared/safe.js'
 
 const root=fileURLToPath(new URL('.',import.meta.url))
 const content={'.js':'text/javascript; charset=utf-8','.css':'text/css','.html':'text/html; charset=utf-8','.woff2':'font/woff2','.svg':'image/svg+xml'}
-const assets=/^\/(?:studio\/(?:(?:inter|race)\.woff2|(?:app|composer|resize|board|markdown|ui|lab|style|mark|index|video|frames|audio|larp|cast|stream|stream-ui|stream-demo|preview|stack|crew|sidecar|player|float|race|replay)\.(?:html|js|css|svg))|stream\/(?:agents\.(?:js|css)|model\.js|fonts\/(?:figtree|jetbrains-mono)-[4-9]00\.woff2)|shared\/(?:state|chat|stream-stats)\.js)$/
+const assets=/^\/(?:studio\/(?:(?:inter|geist|race)\.woff2|(?:app|model-picker|full-talk|talk|ideas|composer|speech|stream-safe|visualizations|resize|board|markdown|ui|lab|style|mark|index|video|frames|audio|larp|cast|stream|stream-ui|stream-demo|preview|crew|sidecar|timeline|presence|player|float|race|replay)\.(?:html|js|css|svg))|stream\/(?:agents\.(?:js|css)|model\.js|fonts\/(?:figtree|jetbrains-mono)-[4-9]00\.woff2)|shared\/(?:state|chat|stream-stats|safe)\.js)$/
+// WebKit uses range requests even to start a short clip. Stream only the
+// requested bytes so hovering a chip never buffers every clip on the server.
+function serveClip(req,res,file,size){
+ const headers={'Content-Type':'video/webm','Accept-Ranges':'bytes'}
+ let start=0,end=size-1
+ const range=req.headers.range
+ if(range){
+  const match=/^bytes=(\d*)-(\d*)$/.exec(range)
+  if(match){
+   start=match[1]?Number(match[1]):Math.max(0,size-Number(match[2]))
+   if(match[1]&&match[2])end=Math.min(end,Number(match[2]))
+  }
+  if(!match||start>end){
+   res.writeHead(416,{'Content-Range':'bytes */'+size})
+   return res.end()
+  }
+  headers['Content-Range']='bytes '+start+'-'+end+'/'+size
+ }
+ res.writeHead(range?206:200,{...headers,'Content-Length':end-start+1})
+ if(req.method==='HEAD'||!size)return res.end()
+ const stream=createReadStream(file,{start,end})
+ res.once('close',()=>stream.destroy())
+ stream.once('error',()=>res.destroy()).pipe(res)
+}
 const key=()=>randomBytes(24).toString('hex')
 // Only invoked by the user's Browse button. The command contains no user input.
 async function chooseFolder(){
@@ -37,10 +60,21 @@ async function chooseFolder(){
  }catch{throw Error('Could not open the folder picker. Paste a project path instead.')}
 }
 export async function serveStudio({port=0,home,projectsDir,transport}={}){
+ // Direct dev launches only. Keep chats, new games, recordings and models together.
+ if(process.env.LARP_TEST_DIR){
+  const testDir=resolve(process.env.LARP_TEST_DIR)
+  home??=join(testDir,'Studio')
+  projectsDir??=join(testDir,'Projects')
+ }
  const local=process.env.LOCALAPPDATA||join(homedir(),'.local','share')
  projectsDir??=existsSync(join(root,'Larp Code.exe'))?join(local,'Larp Code','Projects'):join(root,'Projects')
- const studio=createStudio({home:home||join(local,'Larp Code','Studio'),projectsDir,transport})
+ home??=join(local,'Larp Code','Studio')
+ const studio=createStudio({home,projectsDir,transport})
+ const speech=createSpeech(join(home,'..','speech-models'))
  const nonce=key()
+ // The desktop launchers can share a detached Studio. Track workspace
+ // connections separately so closing one window or refreshing is harmless.
+ let windows=0,releaseTimer,closing=false
  const app=createServer(async(req,res)=>{
   const host='127.0.0.1:'+app.address().port
   res.setHeader('Cache-Control','no-store')
@@ -48,7 +82,7 @@ export async function serveStudio({port=0,home,projectsDir,transport}={}){
   res.setHeader('Cross-Origin-Resource-Policy','same-origin')
   res.setHeader('Referrer-Policy','no-referrer')
   res.setHeader('X-Frame-Options','DENY')
-  res.setHeader('Content-Security-Policy',"default-src 'self'; frame-src http://127.0.0.1:* http://localhost:*; img-src 'self' data:; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; style-src 'self' 'unsafe-inline'")
+  res.setHeader('Content-Security-Policy',"default-src 'self'; connect-src 'self' wss://irc-ws.chat.twitch.tv:443 https://youtube.googleapis.com; frame-src http://127.0.0.1:*; img-src 'self' data:; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; style-src 'self' 'unsafe-inline'")
   function send(status,data,type='application/json'){
    res.writeHead(status,{'Content-Type':type})
    res.end(type==='application/json'?JSON.stringify(data):data)
@@ -67,21 +101,33 @@ export async function serveStudio({port=0,home,projectsDir,transport}={}){
     }
     const body=JSON.parse(Buffer.concat(chunks).toString())
     const method=route.slice(5)
-    if(method==='dictate')return send(200,{text:await transcribe(body.data)})
-    if(method==='browse'&&process.platform==='win32')return send(200,await chooseFolder())
-    if(method==='display'){
-     const result=await studio.action('state',body)
-     const s=result.session
-     // Only the explicitly selected chat, never operator controls or patches.
-     return send(200,{version:result.version,session:s?{id:s.id,status:s.status,model:s.model,createdAt:s.createdAt,updatedAt:s.updatedAt,events:s.events,diff:'',
-      ...(body.showCode===true?{snippets:displaySnippets(s.snippets)}:{}),
-      messages:body.agentsOnly===true?[]:s.messages.filter(m=>m.role!=='notice').map(m=>({role:m.role,text:redact(m.text)}))}:undefined})
+    if(method==='workspace'){
+     clearTimeout(releaseTimer)
+     windows++;studio.workspaceOpen(true)
+     res.writeHead(200,{'Content-Type':'text/event-stream'})
+     res.write(': workspace open\n\n')
+     res.once('close',()=>{
+      if(--windows===0&&!closing)releaseTimer=setTimeout(()=>studio.workspaceOpen(false),4000)
+     })
+     return
     }
+    if(method==='speech')return send(200,await speech.action(body.action))
+    if(method==='dictate')return send(200,{text:await speech.transcribe(body.data,body.windows===true)})
+    if(method==='browse'&&process.platform==='win32')return send(200,await chooseFolder())
     return send(200,await studio.action(method,body))
+   }
+   if((req.method==='GET'||req.method==='HEAD')&&route.startsWith('/preview-shots/')){
+    const name=route.slice('/preview-shots/'.length)
+    if(!/^\d+-[0-9a-f]{6}\.(?:png|webm)$/.test(name))return send(404,{error:'Not found'})
+    const file=join(home,'..','previews',name)
+    const stat=statSync(file,{throwIfNoEntry:false})
+    if(!stat?.isFile())return send(404,{error:'Not found'})
+    if(name.endsWith('.webm'))return serveClip(req,res,file,stat.size)
+    return send(200,readFileSync(file),'image/png')
    }
    if(req.method!=='GET')return denied()
    if(route==='/health')return send(200,{app:'larp-code',version:2})
-   const path=route==='/preview'?'/studio/player.html':['/styles','/stream-lab'].includes(route)?'/studio/stream.html':['/','/display','/chat-styles'].includes(route)?'/studio/index.html':route
+   const path=route==='/preview'?'/studio/player.html':['/styles','/stream-lab'].includes(route)?'/studio/stream.html':['/','/chat-styles'].includes(route)?'/studio/index.html':route
    if(!assets.test(path))return send(404,{error:'Not found'})
    const file=join(root,path.startsWith('/shared/')?'':'public',path)
    if(!existsSync(file))return send(404,{error:'Not found'})
@@ -92,10 +138,14 @@ export async function serveStudio({port=0,home,projectsDir,transport}={}){
  })
  await new Promise((ok,no)=>app.once('error',no).listen(port,'127.0.0.1',ok))
  const ready=studio.connect()
- return {ready,url:'http://127.0.0.1:'+app.address().port,close(){studio.close();app.close();app.closeAllConnections()}}
+ return {ready,url:'http://127.0.0.1:'+app.address().port,close(){
+  closing=true;clearTimeout(releaseTimer)
+  app.close();app.closeAllConnections()
+  return Promise.all([studio.close(),speech.close()])
+ }}
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
- const s=await serveStudio({port:+process.env.STUDIO_PORT||4174})
+ const s=await serveStudio({port:Number(process.env.STUDIO_PORT??(process.env.LARP_TEST_DIR?0:4174))})
  console.log('Larp Code · '+s.url)
  process.once('SIGINT',()=>s.close())
  process.once('SIGTERM',()=>s.close())

@@ -1,12 +1,13 @@
 # Larp Code 2.3.0 for Windows
 
-The installer includes the native app, Sidecar game preview and a standalone sample replay in `Sidecar.html`. Installation is per user and requires no administrator access.
+The installer includes the native app, Main game preview and a standalone sample replay in `Sidecar.html`. Installation is per user and requires no administrator access.
 
 ## Build
 
-Run these commands from the project root in PowerShell on Windows x64. Generating the offline replay requires Node.js.
+Run these commands from the project root in PowerShell on Windows x64. Use Node 22 or newer. Install optional dependencies to include the Windows x64 speech runtime.
 
 ```powershell
+npm ci
 node scripts/stream-lab.mjs
 & '.\packaging\build.ps1'
 ```
@@ -27,7 +28,7 @@ Open **Larp Code Setup.exe**. The wizard adds a shortcut to the current user's S
 
 Pop out the game preview to move it to another monitor or keep it visible while the main window is minimized. Drag the title bar to move it and drag any edge to resize it. Clear **Always on top** to unpin it. The app saves this preference and each window’s position and size separately in `%LOCALAPPDATA%\Larp Code`.
 
-Dictation requires microphone permission and a Windows speech recognizer for the spoken language. Windows transcribes the recording locally. You can edit the transcript before sending it.
+The build includes `transcribe-cpp` 0.4.1, its Windows CPU/Vulkan backend, Koffi and the Koffi x64 prebuild. Local dictation needs microphone permission and Visual C++ 2015–2022 x64 runtime 14.40 or newer. [Download the speech models](../SETUP.md#dictate-a-prompt) on first use or select Windows speech if the models are missing. You can edit the transcript before sending it.
 
 An agent asked to install and open the app can use this from the directory containing the installer.
 

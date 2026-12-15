@@ -1,0 +1,96 @@
+/* Host layer spans the preview and the crew. Nothing intercepts game input
+   except a focus title, which can be hovered to light up its agent.
+   Terminal palette: bg #0b0c0b, ink #d7dad5, dim #6b706a, line #262a25. */
+.sc-layout,.sc-game{
+ --tm-bg:#0b0c0b;--tm-ink:#d7dad5;--tm-dim:#6b706a;--tm-line:#262a25;--tm-add:#79d18a;--tm-del:#e06c6c;--tm-sel:#1c211b;
+ --tm-font:JetLC,ui-monospace,'SF Mono',SFMono-Regular,Menlo,Consolas,monospace
+}
+.sc-presence{
+ position:absolute;inset:0;z-index:5;pointer-events:none;user-select:none;overflow:hidden;
+ font:400 10px/16px var(--tm-font);color:var(--tm-ink)
+}
+.sc-presence [hidden]{display:none!important}
+.sc-presence.sc-collapsed :is(.sc-focus,.sc-avatar){display:none}
+
+/* The host anchors every name, but only paints boxes and projected ellipses.
+   For outlines the game paints the actual shape within the iframe. */
+.sc-presence .sc-focus[data-agent][data-style]{
+ position:absolute;border:none;box-shadow:none;background:none;
+ --ring-width:1px;--ring-glow:none;--ring-radius:0
+}
+[data-visualization=arcade] .sc-presence .sc-focus[data-agent][data-style]{
+ --ring-width:3px;--ring-glow:0 0 7px var(--sc-ink);--ring-radius:8px
+}
+[data-visualization=broadcast] .sc-presence .sc-focus[data-agent][data-style]{
+ --ring-width:2px;--ring-glow:0 0 6px color-mix(in srgb,var(--sc-ink) 55%,transparent);--ring-radius:10px
+}
+.sc-focus:is([data-style=box],[data-style=ellipse])::before{
+ content:"";position:absolute;inset:var(--sc-gap,0px);border:var(--ring-width) solid var(--sc-ink);
+ border-radius:var(--ring-radius);box-shadow:var(--ring-glow);
+ animation:sc-draw .22s ease-out,sc-pulse 2.4s ease-in-out .22s infinite
+}
+.sc-focus[data-style=box]::before{background:color-mix(in srgb,var(--sc-ink) 6%,transparent)}
+.sc-focus[data-style=ellipse]::before{
+ border-radius:50%;box-shadow:0 0 8px var(--sc-ink),inset 0 0 6px color-mix(in srgb,var(--sc-ink) 60%,transparent)
+}
+@keyframes sc-draw{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(-10px)}}
+@keyframes sc-pulse{50%{opacity:.77}}
+.sc-focus span{
+ position:absolute;top:-9px;left:6px;pointer-events:auto;cursor:default;
+ width:max-content;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+ padding:0 4px;line-height:16px;background:var(--tm-bg);color:var(--sc-ink)
+}
+
+/* A named block cursor. The avatar is a 1px anchor at the box corner. */
+.sc-avatar{position:absolute;left:0;top:0;width:1px;height:1px;z-index:1;will-change:transform;transition:opacity .15s linear}
+.sc-avatar.sc-arriving{visibility:hidden}
+.sc-avatar.sc-returning{opacity:0}
+.sc-cursor{
+ position:absolute;right:0;top:2px;white-space:nowrap;padding:0 5px;width:max-content;max-width:min(var(--sc-limit,300px),60cqw);
+ background:var(--sc-ink);color:#0b0c0b;font-weight:700;line-height:16px
+}
+.sc-cursor b{font-weight:inherit;text-transform:lowercase;padding-right:1.3em}
+.sc-cursor small{display:block;white-space:normal;overflow-wrap:anywhere;font:inherit;font-weight:500}
+.sc-cursor[data-edge]::before{content:attr(data-edge);font-size:15px;line-height:0;margin-right:4px;vertical-align:-1px}
+.sc-cursor::after{content:"▌";position:absolute;right:5px;top:0;animation:sc-blink 1s steps(1) infinite}
+@keyframes sc-blink{50%{opacity:0}}
+
+/* The last two changed lines as a real diff. */
+.sc-bubble{
+ position:absolute;left:6px;top:2px;width:max-content;max-width:320px;
+ padding:3px 8px;background:#0b0c0bee;border-left:2px solid var(--sc-ink)
+}
+.sc-mirror .sc-bubble{left:auto;right:0;top:var(--sc-below,20px)}
+.sc-bubble code{display:block;font:inherit;white-space:pre;overflow:hidden}
+.sc-bubble code span{display:block;overflow:hidden;text-overflow:ellipsis}
+.sc-bubble .sc-add{color:var(--tm-add)}
+.sc-bubble .sc-del{color:var(--tm-del)}
+.sc-avatar.sc-placing .sc-bubble{animation:sc-edit-flash .6s steps(2) 1}
+@keyframes sc-edit-flash{from{background:color-mix(in srgb,var(--sc-ink) 22%,#0b0c0b)}}
+
+.sc-presence .sc-linked{z-index:3}
+.sc-focus.sc-linked::before{outline:1px solid var(--sc-ink);outline-offset:2px}
+.sc-focus.sc-linked span{outline:1px solid var(--sc-ink)}
+.sc-avatar.sc-linked .sc-bubble{background:color-mix(in srgb,var(--sc-ink) 12%,#0b0c0b)}
+
+/* Play mode: one status line, and o brings the boxes back. */
+.sc-status{
+ position:absolute;left:0;right:0;bottom:0;height:var(--sc-head);z-index:6;display:flex;align-items:center;gap:14px;
+ padding:3px 10px;background:#0b0c0bd9;border-top:1px solid var(--tm-line);
+ font:400 11px/18px var(--tm-font);color:var(--tm-dim);white-space:nowrap;overflow:hidden
+}
+.sc-status-crew{display:flex;gap:8px;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.sc-status-crew b{font-weight:500;text-transform:lowercase}
+.sc-status-crew i{font-style:normal;margin:0 2px}
+.sc-game .sc-status button{
+ margin-left:auto;flex:none;padding:0 5px;height:18px;border:1px solid var(--tm-line);border-radius:0;
+ background:transparent;color:var(--tm-dim);font:inherit;cursor:pointer
+}
+.sc-game .sc-status button:hover,.sc-game .sc-status button[aria-pressed=true]{color:var(--tm-ink);border-color:var(--tm-dim)}
+
+@media(prefers-reduced-motion:reduce){
+ .sc-presence *,.sc-presence *::before,.sc-presence *::after{animation:none!important;transition:none!important}
+}
+
+/* Terminal focus ring, quieter than the app-wide accent ring. */
+:is(.sc-layout,.sc-game) button:focus-visible{outline:1px solid var(--crew-ink,var(--author,var(--tm-dim)))!important;outline-offset:-1px!important}

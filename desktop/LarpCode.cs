@@ -52,7 +52,7 @@ internal static class Launcher
                 Guid.TryParseExact(uri.Fragment.Substring(1), "D", out channel);
         }
         return uri.AbsolutePath == "/" || uri.AbsolutePath == "/styles" ||
-            uri.AbsolutePath == "/stream-lab" || uri.AbsolutePath == "/display";
+            uri.AbsolutePath == "/stream-lab";
     }
 
     public static bool PreviewPath(Uri uri)
@@ -206,7 +206,7 @@ internal sealed class Workspace : Form
         this.floating = floating;
         Text = floating ? "Game preview  ·  Larp Code" :
             requested == null || requested.AbsolutePath == "/" ? "Larp Code" :
-            (requested.AbsolutePath == "/display" ? "Stream preview  ·  Larp Code" : "Sidecar replay  ·  Larp Code");
+            "Main replay  ·  Larp Code";
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         BackColor = Color.FromArgb(9, 10, 14);
         ForeColor = Color.WhiteSmoke;
@@ -214,7 +214,7 @@ internal sealed class Workspace : Form
         if (!verify) layoutPath = Path.Combine(Launcher.Data,
             floating ? "floating-window.json" :
             requested == null || requested.AbsolutePath == "/" ? "window.json" :
-            requested.AbsolutePath == "/display" ? "preview-window.json" : "replay-window.json");
+            "replay-window.json");
         var initial = WindowLayout.Read(layoutPath);
         if (floating) {
             FormBorderStyle = FormBorderStyle.SizableToolWindow;
@@ -298,7 +298,7 @@ internal sealed class Workspace : Form
         bar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         var label = new Label {
-            Text = "Sidecar",
+            Text = "Main",
             AutoSize = true, Anchor = AnchorStyles.Left, ForeColor = Color.FromArgb(177, 186, 203)
         };
         var pin = new CheckBox {
@@ -469,14 +469,10 @@ internal sealed class Workspace : Form
         if (SameApp(uri)) {
             BeginInvoke(new Action(delegate {
                 if (IsDisposed) return;
-                if (uri.AbsolutePath == "/" && Owner is Workspace) {
-                    // Apply only the selected view, leaving the main chat and drafts intact.
-                    var parent = (Workspace)Owner;
-                    var style = Regex.Match(uri.Query, @"^\?(?:stream=1&)?view=([a-z0-9_-]{1,40})(?:&stream=1)?$");
-                    if (style.Success) {
-                        ApplyStyle(parent, style.Groups[1].Value);
-                        return;
-                    }
+                if (uri.AbsolutePath == "/" && uri.Query == "?stream=1" && Owner is Workspace) {
+                    // Return to Main without reloading its chat or unsent draft.
+                    OpenMain((Workspace)Owner);
+                    return;
                 }
                 new Workspace(uri, false).Show(this);
             }));
@@ -487,13 +483,13 @@ internal sealed class Workspace : Form
         if (user || auth) BeginInvoke(new Action(delegate { Launcher.OpenExternal(uri); }));
     }
 
-    private async void ApplyStyle(Workspace parent, string style)
+    private async void OpenMain(Workspace parent)
     {
         try {
-            await parent.view.CoreWebView2.ExecuteScriptAsync("window.dispatchEvent(new CustomEvent('larp:stream-view',{detail:'" + style + "'}))");
+            await parent.view.CoreWebView2.ExecuteScriptAsync("window.dispatchEvent(new Event('larp:open-main'))");
             if (!parent.IsDisposed) parent.BringBack();
             Close();
-        } catch { Failure("Couldn't apply the style. Try the appearance menu in your main window."); }
+        } catch { Failure("Couldn't return to Main. Open the workspace from your chat window."); }
     }
 
     private void Wire(CoreWebView2 web)

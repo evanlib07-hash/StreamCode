@@ -1,0 +1,8 @@
+:root { --build: 1; color: #f5fbff; background: #080e24; font-family: system-ui, sans-serif }
+body { margin: 0 }
+#game { width: 100vw; height: 100vh; display: block; outline: none; touch-action: none; cursor: pointer }
+#hud { position: fixed; top: 33%; left: 7%; transform: translateY(-50%); pointer-events: none; display: grid; gap: .24em; font-size: clamp(12px, 1.8vw, 4vh) }
+#hud b { letter-spacing: .08em; font-style: italic; font-weight: 900 }
+#hud span { font: 700 1.6em monospace; color: #ffcf65 }
+#hud output { color: white; letter-spacing: .05em }
+#hud small { color: #b7caee; font-size: max(10px, .65em) }

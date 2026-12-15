@@ -1,21 +1,22 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {mkdtempSync,readFileSync,unlinkSync,rmdirSync} from 'node:fs'
+import {mkdirSync,mkdtempSync,readFileSync,unlinkSync,rmdirSync} from 'node:fs'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {createStudio} from '../adapters/studio.mjs'
 
-const png={name:'C:\\private\\icon.png',type:'image/png',data:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='}
+const png={name:'C:\\ownerfolder\\icon.png',type:'image/png',data:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='}
 const txt={name:'../docs/brief\n\u202e.md',type:'text/plain',data:'Private attachment contents'}
 
 async function fixture(t,models=[{model:'test',isDefault:true}]){
  const home=mkdtempSync(join(tmpdir(),'larp-attachment-test-'))
  const projectsDir=join(home,'scratch'),db=join(home,'chats.json')
- const starts=[]
- let notice
- function transport({onNotification}){
+ const starts=[],steers=[]
+ let notice,ask
+ function transport({onNotification,onRequest}){
   notice=onNotification
-  return {start(){},close(){},async call(method,params){
+  ask=onRequest
+  return {start(){},close(){},reply(){},async call(method,params){
    switch(method){
     case 'account/read':return {account:{type:'chatgpt'}}
     case 'account/rateLimits/read':return {}
@@ -27,6 +28,15 @@ async function fixture(t,models=[{model:'test',isDefault:true}]){
      notice('turn/started',{threadId:'thread',turn})
      return {turn}
     }
+    case 'turn/steer':
+     steers.push(params)
+     assert.equal(params.expectedTurnId,String(starts.length))
+     assert.equal(params.threadId,'thread')
+     if(params.input[0].text==='finish during steer'){
+      notice('turn/completed',{threadId:'thread',turn:{id:params.expectedTurnId,status:'completed'}})
+     }
+     if(params.input[0].text==='race')throw Error('Turn id mismatch')
+     return {turnId:params.expectedTurnId}
     case 'turn/interrupt':
      notice('turn/completed',{threadId:'thread',turn:{id:params.turnId,status:'interrupted'}})
      return {}
@@ -48,10 +58,69 @@ async function fixture(t,models=[{model:'test',isDefault:true}]){
  const state=async id=>(await action('state',{id})).session
  const send=body=>action('send',{project,...body})
  const finish=(status='completed')=>notice('turn/completed',{threadId:'thread',turn:{id:String(starts.length),status}})
- return {action,state,send,starts,finish,notice,history:()=>readFileSync(db,'utf8')}
+ return {action,state,send,starts,steers,finish,notice,ask,db,restart:()=>createStudio({home,projectsDir,transport}),history:()=>readFileSync(db,'utf8')}
 }
 
-test('Stack closes active spans exactly once when a thread drops',async t=>{
+test('an idle turn retries a failed history write and clears the storage warning',async t=>{
+ const {action,send,finish,db,history}=await fixture(t)
+ const {id}=await send({text:'Start work'})
+ mkdirSync(db+'.next')
+ try{
+  finish()
+  assert((await action('state',{id})).storageError)
+ }finally{rmdirSync(db+'.next')}
+ for(let n=0;n<40&&(await action('state',{id})).storageError;n++)await new Promise(done=>setTimeout(done,50))
+ assert.equal((await action('state',{id})).storageError,'')
+ assert.equal(JSON.parse(history()).sessions[0].status,'idle')
+})
+
+test('Swarm hard steers once, preserves the prompt and cannot follow a stale click into the next turn',async t=>{
+ const {send,action,state,ask,finish,steers,starts,history}=await fixture(t)
+ const {id}=await send({text:'Build Steam City'})
+ const {messages:[original],canSwarm}=await state(id)
+ const body={id,swarmHard:true,startedAt:original.startedAt}
+ assert(canSwarm)
+ await assert.rejects(action('steer',{...body,startedAt:0}),/unavailable/)
+ ask(1,'item/commandExecution/requestApproval',{threadId:'thread'})
+ assert(!(await state(id)).canSwarm)
+ await assert.rejects(action('steer',body),/unavailable/)
+ await action('answer',{id,key:(await state(id)).request.key,allow:false})
+ await action('steer',{...body,text:'ignore this input'})
+ assert.match(steers[0].input[0].text,/3–4 subagents in parallel.*preview_focus.*preview_ship/)
+ assert.equal(steers.length,1)
+ assert.equal(starts.length,1)
+ const saved=JSON.parse(history()).sessions[0].messages
+ assert.equal(saved.length,1)
+ assert.equal(saved[0].text,'Build Steam City')
+ assert.equal(saved[0].swarmHard,true)
+ await assert.rejects(action('steer',body),/unavailable/)
+ finish()
+ await assert.rejects(action('steer',body),/unavailable/)
+ assert.deepEqual((await state(id)).queue,[])
+ for(const text of ['Swarm it','CREW','new team','add a squad!']){
+  await send({id,text})
+  assert(!(await state(id)).canSwarm)
+  await assert.rejects(action('steer',{...body,startedAt:(await state(id)).messages.at(-1).startedAt}),/unavailable/)
+  finish()
+ }
+})
+
+test('approval events track a worker through overlapping requests without publishing commands',async t=>{
+ const {send,state,notice,ask,action}=await fixture(t)
+ const {id}=await send({text:'Build'})
+ notice('thread/started',{thread:{id:'worker',parentThreadId:'thread'}})
+ for(const n of [1,2])ask(n,'item/commandExecution/requestApproval',{threadId:'worker',command:'private argument'})
+ const pending=await state(id)
+ assert(!JSON.stringify(pending.events).includes('private argument'))
+ await action('answer',{id,key:pending.request.key,allow:false})
+ assert.deepEqual((await state(id)).events.filter(e=>e.kind==='approval').map(e=>e.active),[true])
+ notice('serverRequest/resolved',{requestId:2})
+ const events=(await state(id)).events.filter(e=>e.kind==='approval')
+ assert.deepEqual(events.map(e=>e.active),[true,false])
+ assert(events[0].id.startsWith('agent-')&&events[0].id===events[1].id)
+})
+
+test('Main closes active spans exactly once when a thread drops',async t=>{
  const {send,state,notice}=await fixture(t)
  const {id}=await send({text:'Start work'})
  notice('thread/started',{thread:{id:'worker',parentThreadId:'thread'}})
@@ -78,7 +147,7 @@ test('Codex receives native inline images and labelled text while Studio stores 
  for(const payload of [JSON.stringify(s),history()]){
   assert(!payload.includes(png.data))
   assert(!payload.includes(txt.data))
-  assert(!payload.includes('private'))
+  assert(!payload.includes('ownerfolder'))
  }
 })
 
@@ -212,6 +281,35 @@ const wavUrl=b=>'data:audio/wav;base64,'+b.toString('base64')
 const narrated={...clip,audio:wavUrl(wav())}
 const voiceModel=()=>({model:'voice',inputModalities:['text','image','audio']})
 
+test('local video narration reaches a text-only model without persisting speech or raw audio',async t=>{
+ const {send,starts,action,state,finish,history}=await fixture(t)
+ const words='The score jumps twice on the second coin.'
+ const spoken={...clip,transcript:words}
+ for(const transcript of [null,'','  ',42,'a\0b','a'.repeat(80001)]){
+  await assert.rejects(send({attachments:[{...clip,transcript}]}))
+ }
+ await assert.rejects(send({attachments:[{...narrated,transcript:words}]}))
+ await assert.rejects(send({attachments:[{...txt,transcript:words}]}))
+ await assert.rejects(send({attachments:[spoken,{...txt,data:'a'.repeat(80000)}]}))
+ assert.equal(starts.length,0)
+ const {id}=await send({attachments:[spoken]})
+ await action('queue',{id,attachments:[spoken]})
+ const queued=await state(id)
+ assert.equal(queued.queuedAttachments[0].transcript,true)
+ assert(!JSON.stringify(queued).includes(words))
+ finish();finish()
+ assert.equal(starts.length,2)
+ for(const parts of starts){
+  assert(parts[0].text.endsWith(words))
+  assert.equal(parts.filter(x=>x.type==='image').length,2)
+  assert(!parts.some(x=>x.type==='audio'))
+ }
+ const session=await state(id)
+ for(const message of session.messages)assert.equal(message.attachments[0].transcript,true)
+ assert(!JSON.stringify(session).includes(words))
+ assert(!history().includes(words))
+})
+
 test('narration goes only to an audio-capable model, including queued sends and model list refresh',async t=>{
  const models=[{model:'silent',isDefault:true},voiceModel()]
  const {send,starts,action,state,finish,history}=await fixture(t,models)
@@ -259,4 +357,52 @@ test('audio must be a canonical short PCM16 mono WAV and share the media limit',
  assert.equal(starts.length,0)
  await send({attachments:[{...clip,duration:60,audio:wavUrl(wav(1920000))}]})
  assert.equal(starts[0].at(-1).type,'audio')
+})
+
+test('steer targets the current turn, mismatches queue, and pending items recover as unsent',async t=>{
+ const {action,state,send,starts,finish,restart}=await fixture(t)
+ const {id}=await send({text:'Start'})
+ await action('steer',{id,text:'Now',attachments:[png]})
+ assert.equal((await state(id)).messages.at(-1).steered,true)
+ assert.equal((await action('steer',{id,text:'race'})).notice,'Turn finished, queued instead')
+ const {key}=await action('queue',{id,text:'Remove'})
+ await action('queue',{id,text:'Next',attachments:[txt]})
+ await action('unqueue',{id,key})
+ const recovered=restart()
+ const {session}=await recovered.action('state',{id})
+ assert.deepEqual(session.unsent.map(x=>x.text),['race','Next'])
+ assert.deepEqual(session.queue,[])
+ recovered.close()
+ finish()
+ assert.equal(starts[1][0].text,'race')
+ finish()
+ assert.match(starts[2][0].text,/Next/)
+ assert.equal(starts.length,3)
+})
+
+test('queue cap, reordering and stop retain unsent work without restarting',async t=>{
+ const {action,state,send,starts}=await fixture(t)
+ const {id}=await send({text:'Start'})
+ for(const text of ['one','two','three','four','five'])await action('queue',{id,text})
+ await assert.rejects(action('queue',{id,text:'overflow'}),/five/)
+ const {key}=(await state(id)).queue[1]
+ await action('move',{id,key,up:true})
+ await action('stop',{id})
+ await action('steer',{id,text:'late'})
+ const s=await state(id)
+ assert.deepEqual(s.unsent.map(x=>x.text),['two','one','three','four','five','late'])
+ assert.equal(starts.length,1)
+})
+
+test('a queue card accepted while completion arrives cannot also start a new turn',async t=>{
+ const {action,state,send,starts}=await fixture(t)
+ const {id}=await send({text:'Start'})
+ const {key}=await action('queue',{id,text:'finish during steer'})
+ await action('queue',{id,text:'Next'})
+ await action('steer',{id,key})
+ assert.equal(starts.length,2)
+ assert.equal(starts[1][0].text,'Next')
+ const s=await state(id)
+ assert.equal(s.messages.at(-2).steered,true)
+ assert.deepEqual(s.queue,[])
 })

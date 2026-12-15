@@ -1,0 +1,93 @@
+/* The live pill is the original form. Parked drafts have no display copy. */
+.ft-private,.ft-partial{display:none}
+body.full-talk.lc-on #studio:not(.display) #room,body.full-talk #room #dock,body.full-talk #composer{display:contents}
+body.full-talk #room>:is(.top,#chat),body.full-talk #room :is(#intro,#access,#latest,#progress,#nudge),body.full-talk:not([data-segment=talk]) #compose{display:none}
+body.full-talk[data-segment=talk] #compose,body.full-talk.stream-safe[data-segment=talk] .ft-private{
+ --level:var(--ft-level,0);--size:clamp(42px,4vw,58px);
+ position:fixed;z-index:4;top:calc(50dvh + 4px);left:50%;transform:translate(-50%,-50%);
+ width:min(860px,100vw - 72px);padding:clamp(12px,1.5vw,22px);margin:0;
+ display:grid;align-items:center;grid-template-columns:auto 1fr auto auto;gap:clamp(8px,1vw,16px);
+ background:linear-gradient(170deg,#1a1d21,#111316);color:#f2f4f6;
+ border-radius:calc(var(--size) / 2 + clamp(12px,1.5vw,22px));border:1px solid #3b4047;
+ box-shadow:0 16px 48px #0004,inset 0 1px #ffffff09;
+ transition:box-shadow .12s,border-color .12s
+}
+body.full-talk #compose::before{display:none}
+body.full-talk[data-segment=talk] #compose:focus-within{border-color:#676f79}
+body.full-talk[data-segment=talk] #compose.listening,body.full-talk.stream-safe[data-segment=talk] .ft-private[aria-pressed=true]{
+ border-color:color-mix(in srgb,var(--acid) calc(40% + var(--level)*60%),#343934);
+ box-shadow:0 0 calc(14px + var(--level)*55px) rgb(186 255 83 / calc(.08 + var(--level)*.21)),inset 0 0 22px #baff5309
+}
+body.full-talk.stream-safe[data-segment=talk] .ft-private{display:flex;min-height:92px;font-size:clamp(16px,2.2vw,28px)}
+body.full-talk #compose #controls,body.full-talk #compose #voice:not([hidden]){display:contents}
+body.full-talk #compose :is(.spacer,#attach,#voiceWave,#voiceStatus),body.full-talk #compose.listening :is(#prompt,#controls){display:none}
+body.full-talk #compose #prompt,body.full-talk #compose.listening .ft-partial{
+ display:block;grid-column:2;grid-row:1;font:500 clamp(18px,2.15vw,31px)/1.35 var(--sans);
+ letter-spacing:-.025em;max-height:40dvh;min-height:1.35em;color:#f3f5f7;overflow:auto;
+ overflow-wrap:anywhere;caret-color:var(--acid);padding:0
+}
+@supports(field-sizing:content){body.full-talk #compose #prompt{field-sizing:content;height:auto!important}}
+body.full-talk #compose #prompt::placeholder{color:transparent}
+body.full-talk #compose:not(.listening):has(#prompt:placeholder-shown)::after{
+ content:'Type or hold F8 to talk';grid-area:1/2;pointer-events:none;color:#979fa9;font:450 clamp(17px,2.15vw,31px)/1.35 var(--sans);letter-spacing:-.025em
+}
+body.full-talk #compose.listening #prompt{display:none}
+body.full-talk #compose #controls :is(#dictate,#send,#stop,#videoPrompt),body.full-talk #voice button{
+ width:var(--size);height:var(--size);margin:0;grid-row:1;border-radius:50%;color:#c4c9d1
+}
+body.full-talk #compose #controls #dictate,body.full-talk #voice #useVoice{
+ grid-column:1;background:var(--acid);color:#142006
+}
+body.full-talk #compose #controls #dictate:hover,body.full-talk #voice #useVoice:hover{background:#d0ff8c}
+body.full-talk #compose #controls #videoPrompt,body.full-talk #voiceTime{grid-column:3}
+body.full-talk #compose #controls #send,body.full-talk #voice #discardVoice{grid-column:4;background:#30353a;color:#f9fbfe}
+body.full-talk #compose #controls #send:enabled{color:#101411;background:#f5f7fa}
+body.full-talk #compose #controls #send:disabled{color:#858c94;background:#25292f}
+body.full-talk #compose #controls #send:enabled:hover{background:var(--acid)}
+body.full-talk #compose #controls #stop{grid-column:5}
+body.full-talk[data-segment=talk] .ft-stop{display:none}
+body.full-talk #compose :is(#dictate,#videoPrompt,#send,#useVoice,#discardVoice) svg{width:44%;height:44%}
+body.full-talk #compose #controls #modelPick{
+ position:absolute;top:calc(100% + 16px);left:50%;transform:translateX(-50%);border:1px solid var(--hair);
+ border-radius:999px;padding:6px 13px;color:#adb5bf;background:#131519;max-width:100%
+}
+body.full-talk #compose #controls #modelPick:hover{background:#202329}
+body.full-talk #compose #files{position:absolute;bottom:calc(100% + 14px);left:7%;max-width:86%;margin:0}
+body.full-talk #voiceError:not([hidden]),body.full-talk #pending:not([hidden]){position:fixed;z-index:20;left:50%;transform:translateX(-50%);bottom:7dvh;max-width:min(90vw,660px);background:var(--panel);padding:14px;border:1px solid var(--edge);border-radius:16px}
+body.full-talk #voiceError:not([hidden]){bottom:24dvh}
+.ft-transcript{width:min(800px,94vw);max-width:none;height:min(80dvh,850px);max-height:none;padding:0;border-radius:22px}
+.ft-transcript[open]{display:flex;flex-direction:column}
+.ft-transcript header{border-bottom:1px solid var(--line);margin:0;padding:16px 24px}
+.ft-transcript header button{margin-left:auto;font-size:24px;width:32px;height:32px}
+body.full-talk .ft-transcript #chat{display:block;padding:8px 24px 18px}
+.ft-transcript #conversation:empty::before{content:'No messages yet.';display:block;text-align:center;padding:20px;color:var(--dim)}
+body.full-talk #sheet.video-dialog:has(.clip-stage:not([hidden])){width:96vw;max-width:96vw;max-height:96dvh;border-radius:22px}
+body.full-talk .clip-stage{position:relative;border-radius:14px}
+body.full-talk .clip-stage video{max-height:calc(96dvh - 310px)}
+body.full-talk #sheetBody:has(.clip-status.capturing) .clip-stage video{height:calc(96dvh - 176px);max-height:none}
+body.full-talk #sheetBody:has(.clip-status.capturing) .clip-note{display:none}
+body.full-talk .clip-transcript{
+ position:absolute;bottom:9%;left:50%;transform:translateX(-50%);padding:14px 25px;
+ max-height:50%;overflow:auto;background:#101214e8;color:#fff;text-align:center;
+ border-radius:40px;border:1px solid #baff5366;max-width:86%;width:max-content;
+ font:500 clamp(17px,2.2vw,32px)/1.35 var(--sans);overflow-wrap:anywhere
+}
+@media(max-width:730px){
+ .lc-right .ft-history span{display:none}
+ .lc-right .ft-history{width:28px;padding:0}
+ body.full-talk[data-segment=talk] #compose,body.full-talk.stream-safe[data-segment=talk] .ft-private{
+  width:calc(100vw - 40px);gap:5px;--size:36px;padding:8px
+ }
+ body.full-talk #compose #controls #videoPrompt{width:28px}
+ body.full-talk #compose #controls #videoPrompt svg{width:18px;height:18px}
+ body.full-talk #compose #prompt,body.full-talk #compose.listening .ft-partial{font-size:17px;max-height:35dvh}
+ body.full-talk #compose #controls #modelPick{top:calc(100% + 12px)}
+ body.full-talk #voiceTime{display:none}
+ body.full-talk .clip-stage video{max-height:max(110px,calc(96dvh - 325px))}
+}
+@media(prefers-reduced-motion:no-preference){
+ body.full-talk[data-segment=talk] #compose,body.full-talk.stream-safe[data-segment=talk] .ft-private{animation:ft-enter .28s ease-out}
+}
+@media(prefers-reduced-motion:reduce){
+ body.full-talk[data-segment=talk] #compose,body.full-talk.stream-safe[data-segment=talk] .ft-private{transition:none}
+}

@@ -1,7 +1,8 @@
 import {clipAudio} from './audio.js'
+import {speechModel} from './speech.js'
 import {icon} from './ui.js'
 
-const $=s=>document.querySelector(s)
+import {studioNode as $} from './stream-safe.js'
 const modes=[
  ['read','Read only','eye','Inspect files without editing the project.'],
  ['edit','Default permissions','shield','Edit project files. Ask me when a command needs approval.'],
@@ -10,7 +11,7 @@ const modes=[
 ]
 export function permissions({openSheet,sheet,content,button,box}){
  const mode=$('#mode')
- let selected='edit'
+ let selected='auto'
  function set(id){
   const [value,title,glyph,description]=modes.find(m=>m[0]===id)||modes[1]
   selected=value
@@ -42,9 +43,9 @@ export function permissions({openSheet,sheet,content,button,box}){
   }
   content.querySelector('[aria-pressed=true]').focus()
  }
- set('edit')
+ set('auto')
  return {
-  restore(mode){set(mode==='full'?'edit':mode)},
+  restore(mode){set(mode==='full'||!mode?'auto':mode)},
   label(mode){return modes.find(m=>m[0]===mode)?.[1]||''},
   params(){return selected==='full'?{mode:'full',confirmFullAccess:true}:{mode:selected}}
  }
@@ -53,8 +54,7 @@ export function permissions({openSheet,sheet,content,button,box}){
 export function dictation({box,api,resize,lab}){
  const mic=$('#dictate'),bar=$('#voice'),status=$('#voiceStatus'),elapsed=$('#voiceTime'),meter=$('#voiceWave')
  const done=$('#useVoice'),discard=$('#discardVoice'),error=$('#voiceError')
- const local=navigator.platform.startsWith('Win')
- const speech=window.SpeechRecognition||window.webkitSpeechRecognition
+ const speech=speechModel(api)
  const lines=Array.from({length:30},()=>meter.appendChild(document.createElement('i')))
  let current
  function report(text){
@@ -64,7 +64,6 @@ export function dictation({box,api,resize,lab}){
  function cleanup(r){
   clearInterval(r.timer);clearTimeout(r.limit);cancelAnimationFrame(r.frame)
   if(r.recorder?.state==='recording')try{r.recorder.stop()}catch{}
-  if(r.speech)try{r.speech.abort()}catch{}
   for(const track of r.stream?.getTracks()||[])track.stop()
   if(r.audio)r.audio.close().catch(()=>{})
  }
@@ -98,11 +97,11 @@ export function dictation({box,api,resize,lab}){
  }
  function finish(){
   const r=current
-  if(!r||done.disabled)return
+  if(!r||r.finishing)return
+  if(!r.started){cancel();return}
   r.finishing=true;done.disabled=true;status.textContent='Transcribing…';clearInterval(r.timer)
   cancelAnimationFrame(r.frame);clearTimeout(r.limit)
   r.limit=setTimeout(()=>close(r,'Transcription timed out. Please try again.'),65000)
-  if(r.speech){r.speech.stop();return}
   try{r.recorder.stop()}catch{close(r,'Recording stopped unexpectedly. Try again.')}
   for(const track of r.stream.getTracks())track.stop()
  }
@@ -120,6 +119,7 @@ export function dictation({box,api,resize,lab}){
      analyser.getByteTimeDomainData(samples)
      let peak=0
      for(const sample of samples)peak=Math.max(peak,Math.abs(sample-128))
+     r.level=peak/128
      const line=meter.appendChild(lines.shift());lines.push(line)
      line.style.height=Math.min(100,10+peak*1.8)+'%';prior=t
     }
@@ -128,31 +128,35 @@ export function dictation({box,api,resize,lab}){
    r.frame=requestAnimationFrame(paint)
   }catch{}
  }
- async function start(){
+ async function start({live:interim=false}={}){
   if(current||mic.disabled)return
   if(lab)return report('Open the live workspace to dictate a prompt.')
-  if(!local&&!speech)return report('Voice recognition is unavailable. Use your device’s dictation shortcut in the prompt field.')
-  if(!local&&!window.confirm('Your browser may send speech to its recognition service. Continue with browser dictation?'))return
   const r=current={start:box.selectionStart,end:box.selectionEnd,original:box.value}
+  try{
+   if(!await speech.ensureReady())return close(r)
+   if(current!==r)return
+  }catch(e){return close(r,e.message)}
   report('');bar.hidden=false;box.readOnly=true;status.textContent='Starting mic…';elapsed.textContent='00:00'
   for(const line of lines)line.style.height='10%'
   $('#compose').classList.add('listening');mic.setAttribute('aria-pressed','true');done.disabled=true
   resize();discard.focus()
   try{
-   if(!local){
-    const engine=r.speech=new speech()
-    engine.lang=navigator.language;engine.continuous=true;engine.interimResults=true
-    engine.onstart=()=>{if(current===r)live(r)}
-    engine.onresult=e=>{r.text=Array.from(e.results,x=>x[0].transcript).join(' ')}
-    engine.onerror=e=>close(r,e.error==='not-allowed'?'Microphone permission denied.':'Could not recognize speech. Try again.')
-    engine.onend=()=>insert(r,r.text)
-    engine.start();return
-   }
-   if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)throw Error('Recording is unavailable. Focus the prompt and press Windows + H for Windows voice typing.')
+   if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)throw Error('This browser cannot record microphone audio.')
    r.stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true}})
    if(current!==r){cleanup(r);return}
    const recorder=r.recorder=new MediaRecorder(r.stream),parts=[]
-   recorder.ondataavailable=e=>{if(e.data?.size)parts.push(e.data)}
+   // Full talk can show a tentative transcript from the recording so far.
+   // Keep at most one request running. A browser that needs a finalized
+   // container can still decode and transcribe the complete recording.
+   recorder.ondataavailable=e=>{
+    if(!e.data?.size)return
+    parts.push(e.data)
+    if(interim&&!r.finishing&&!r.pending&&current===r){
+     r.pending=clipAudio(new Blob(parts,{type:recorder.mimeType}))
+      .then(data=>current===r&&!r.finishing?speech.transcribe(data):'')
+      .then(text=>{r.partial=text}).catch(()=>{}).finally(()=>{r.pending=null})
+    }
+   }
    recorder.onerror=()=>close(r,'The microphone stopped. Check your input device.')
    recorder.onstop=async()=>{
     if(current!==r)return
@@ -160,18 +164,20 @@ export function dictation({box,api,resize,lab}){
     try{
      const data=await clipAudio(new Blob(parts,{type:recorder.mimeType}))
      if(current!==r)return
-     const reply=await api('dictate',{data})
-     insert(r,reply.text)
-    }catch(e){close(r,e.message+' You can also use Windows + H in the prompt.')}
+     await r.pending
+     if(current===r)insert(r,await speech.transcribe(data))
+    }catch(e){close(r,e.message)}
    }
-   recorder.start();live(r);waveform(r)
+   if(interim)recorder.start(1800)
+   else recorder.start()
+   live(r);waveform(r)
   }catch(e){
    close(r,e.name==='NotAllowedError'?'Allow microphone access to dictate.':e.name==='NotFoundError'?'Connect a microphone and try again.':e.message)
   }
  }
- const cancel=(focus=false)=>{if(current)close(current,'',focus)}
+ const cancel=(focus=false)=>{if(current){speech.cancel();close(current,'',focus)}}
  mic.onclick=start;done.onclick=finish;discard.onclick=()=>cancel(true)
- mic.title='Dictate · Ctrl+Shift+M'+(local?' · On this PC':'')
+ mic.title='Dictate locally · Ctrl+Shift+M'
  window.addEventListener('pagehide',()=>cancel())
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&current&&!current.finishing)cancel()})
  document.addEventListener('keydown',e=>{
@@ -182,5 +188,8 @@ export function dictation({box,api,resize,lab}){
   }
  },true)
  box.addEventListener('input',()=>report(''))
- return {cancel,get active(){return !!current},clear(){cancel();report('')}}
+ return {start,finish,cancel,settings:speech.settings,ensureReady:speech.ensureReady,transcribe:speech.transcribe,
+  get active(){return !!current},get listening(){return !!current?.started&&!current.finishing},
+  get partial(){return current?.partial||''},get level(){return current?.level||0},
+  clear(){cancel();report('')}}
 }

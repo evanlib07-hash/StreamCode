@@ -1,5 +1,6 @@
 import {execFile} from 'node:child_process'
 import {join} from 'node:path'
+import {modelStore} from './speech-models.mjs'
 
 const prefix='data:audio/wav;base64,'
 export const maxWavBytes=44+60*16000*2
@@ -81,16 +82,94 @@ function runRecognizer(wav){
  })
 }
 
-let active=false
-export async function transcribe(data){
- if(active)throw Error('Dictation is already in progress. Wait for it to finish.')
+function decode(data){
  if(typeof data!=='string'||!data.startsWith(prefix))throw Error('Use an inline WAV recording for dictation.')
  if(data.length-prefix.length>4*Math.ceil(maxWavBytes/3))throw Error('Dictation supports up to 60 seconds of speech.')
  const encoded=data.slice(prefix.length)
  const wav=Buffer.from(encoded,'base64')
  if(!isClipAudio(wav)||wav.toString('base64')!==encoded)throw Error('Use up to 60 seconds of mono 16 kHz PCM16 WAV audio.')
  if(!wav.subarray(44).some(sample=>sample!==0))throw Error(silence)
- if(process.platform!=='win32')throw Error('Local dictation requires Windows.')
- active=true
- try{return await runRecognizer(wav)}finally{active=false}
+ return wav
+}
+
+// Keep optional native code out of Studio startup. Also check it on an
+// explicit download request so a blocked binary doesn't cost a 733 MB fetch.
+async function loadEngine(){
+ const engine=await import('transcribe-cpp')
+ await engine.getAvailableBackendsAsync()
+ return engine.TranscribeModel
+}
+let active=false
+export function createSpeech(root,{engine=loadEngine,...options}={}){
+ const store=modelStore(root,options),windows=process.platform==='win32'
+ let runtime,asr,vad,timer,removing=false,closed=false
+ async function prepare(){
+  try{return runtime??=await engine()}
+  catch(e){
+   const why=/application control/i.test(e.message)?'Windows Application Control blocked the native speech library.':
+    'Install transcribe-cpp 0.4.1 with optional native packages for this platform.'
+   throw Error('Local dictation is unavailable. '+why+(windows?' You can use Windows speech instead.':''))
+  }
+ }
+ function release(){
+  clearTimeout(timer)
+  asr?.dispose();vad?.dispose()
+  asr=vad=null
+ }
+ async function recognize(wav){
+  const model=await prepare()
+  const pcm=new Float32Array((wav.length-44)/2)
+  for(let i=0;i<pcm.length;i++)pcm[i]=wav.readInt16LE(44+i*2)/32768
+  const [speechPath,vadPath]=store.paths
+  try{
+   vad??=await model.load(vadPath,{backend:'cpu'})
+   const session=vad.createVadSession()
+   try{
+    if(!(await session.run(pcm)).segments.length)throw Error(silence)
+   }finally{session.dispose()}
+   asr??=await model.load(speechPath)
+   const result=await asr.transcribe(pcm)
+   const text=result.text.trim()
+   if(!text)throw Error(silence)
+   return text
+  }catch(e){
+   if(e.message===silence)throw e
+   release()
+   throw Error('The local engine could not transcribe this recording. Check the speech runtime and try again.')
+  }
+ }
+ return {
+  async action(action='status'){
+   if(action!=='status'){
+    if(active||removing||closed)throw Error('Wait for the current dictation operation to finish.')
+    if(action==='download'){
+     if(!store.busy){release();store.download(prepare)}
+    }else if(action==='remove'){
+     removing=true
+     try{release();await store.remove()}finally{removing=false}
+    }else throw Error('Unknown speech operation.')
+   }
+   return {...await store.status(),windows}
+  },
+  async transcribe(data,useWindows=false){
+   if(active||removing||closed)throw Error('Dictation is already in progress. Wait for it to finish.')
+   const wav=decode(data)
+   active=true;clearTimeout(timer)
+   try{
+    const status=await store.status()
+    if(status.state==='ready')return await recognize(wav)
+    if(useWindows&&windows)return await runRecognizer(wav)
+    throw Error('Download the local speech model before dictating.')
+   }finally{
+    active=false
+    if(closed)release()
+    else if(asr||vad)timer=setTimeout(release,180000).unref()
+   }
+  },
+  close(){
+   closed=true
+   if(!active)release()
+   return store.close()
+  }
+ }
 }

@@ -11,7 +11,7 @@
 }
 .sb-board [hidden] {display:none!important}
 .sb-board * {box-sizing:border-box;min-width:0;scrollbar-color:#344450 transparent;scrollbar-width:thin}
-.sb-board button:focus-visible,.sb-board summary:focus-visible {outline:2px solid var(--c);outline-offset:2px}
+.sb-board button:focus-visible,.sb-board summary:focus-visible {outline:1px solid var(--hair-strong,#3a3e43);outline-offset:1px}
 .sb-board button {cursor:pointer}
 .sb-bar,.sb-tabs,.sb-heading,.sb-agent,.sb-legend {display:flex;align-items:center}
 .sb-bar {gap:clamp(6px,1.8cqw,24px);height:58px;border-bottom:1px solid var(--sb-border);padding:0 var(--sb-pad);white-space:nowrap}

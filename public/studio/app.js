@@ -5,7 +5,11 @@ import {cast} from './stream-ui.js'
 import {renderMessage} from './markdown.js'
 import {clipType,clipTitle,videoDialog} from './video.js'
 import {mountIcons,badge,designs,icon,since,filesChanged,workLog} from './ui.js'
-const $=selector=>document.querySelector(selector)
+import {modelPicker} from './model-picker.js'
+import {ideas} from './ideas.js'
+import {fullTalk} from './full-talk.js'
+import {talk} from './talk.js'
+import {streamSafety,studioNode as $} from './stream-safe.js'
 const attr=(el,key,value)=>el.setAttribute(key,String(value))
 const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n}
 const appendButton=(root,label,fn,cls='popup')=>{
@@ -18,7 +22,8 @@ const mock=lab?(await import('./lab.js')).preview():null
 const storage=(()=>{try{return window.localStorage}catch{return {getItem(){},setItem(){}}}})()
 const initialStyle=params.get('style')||storage.getItem(lab?'labStyle':'design')
 let design=designs.find(d=>d[0]===initialStyle)?.[0]||'carbon'
-const header=document.querySelector('[name=studio]').content,display=location.pathname==='/display'
+let header=document.querySelector('[name=studio]').content
+let stale=false,reconnecting=false,reopenWorkspace
 const board=studioBoard($('#board')),studio=$('#studio'),box=$('#prompt'),sheet=$('#sheet'),content=$('#sheetBody')
 let id=lab?mock.initial:location.hash.slice(1),project=lab?'harbor':storage.getItem('project'),data={},s=null,revision=0,epoch=0,busy=false,toastTimer,pollTimer,err='',lastPrompt='',lastDecision,lastNav,lastChoice
 const isActive=()=>['running','stopping'].includes(s?.status)
@@ -31,21 +36,53 @@ const streamHeader=$('#lc-bar'),streamStage=$('#lc-stage')
 let streamEnabled=false,compactSplit=false
 const access=permissions({openSheet,sheet,content,button:appendButton,box})
 const voice=dictation({box,api,resize,lab})
-if(!lab&&!display)splitter(studio,$('#splitter'),storage)
-const streamer=cast({header:streamHeader,stage:streamStage,wrapper:document.body,display,exit:()=>setStreaming(false)})
-const obsButton=streamHeader.querySelector('.lc-obs')
-if(!display&&!lab){
+if(!lab)splitter(studio,$('#splitter'),storage)
+const streamer=cast({header:streamHeader,stage:streamStage,wrapper:document.body,exit:()=>setStreaming(false)})
+ideas({header:streamHeader,box,lab})
+const queueCount=node('small','','queue-count')
+queueCount.hidden=true;document.body.append(queueCount)
+const privacy=streamSafety({header:streamHeader,lab,showMain:()=>setStreaming(true),onChange:()=>{updateStream();renderQueue();resize()}})
+const full=fullTalk({header:streamHeader,stage:streamStage,voice,lab,showMain:()=>setStreaming(true),privacy,talk})
+const progress=$('#progress'),progressText=node('span')
+progress.append(progressText)
+const swarm=appendButton(progress,'Swarm hard',swarmHard,'swarm-hard')
+swarm.id='swarmHard';swarm.hidden=true
+swarm.title='Steer this turn to split the work among 3–4 agents'
+const compactMain=matchMedia('(max-width:734px)')
+function placeSwarm(){
+ // Keep one control even when Stream safe parks the composer off-document.
+ const parent=full.enabled||privacy.enabled||streamEnabled&&compactMain.matches?streamHeader.querySelector('.lc-right'):progress
+ if(swarm.parentNode!==parent)parent.append(swarm)
+}
+new MutationObserver(placeSwarm).observe(document.body,{attributeFilter:['class']})
+compactMain.addEventListener('change',placeSwarm)
+let swarming=false
+function swarmTarget(){
+ if(stale||loading||swarming||s?.status!=='running'||s.request)return
+ const user=s.messages.findLast(m=>m.role==='user'&&!m.steered)
+ if(user&&!user.swarmHard&&(s.canSwarm??!(/\b(swarm|crew|team|squad)\b/i.test(user.text))))return user
+}
+async function swarmHard(){
+ const user=swarmTarget()
+ if(!user||busy)return
+ busy=swarming=true;renderInputs()
+ try{
+  await api('steer',{id,swarmHard:true,startedAt:user.startedAt})
+  await refresh(true)
+ }catch(e){toast(alertText(e))}
+ finally{busy=swarming=false;renderInputs()}
+}
+if(!lab){
  const review=appendButton(streamHeader.querySelector('.lc-right'),'Review request',()=>{
   if(innerWidth<735)setStreaming(false)
-  else streamer.expand(false)
   $('#decision').scrollIntoView({block:'nearest'})
  },'lc-review')
  review.title='Open chat to review a pending request'
 }
-if(obsButton){obsButton.disabled=true;obsButton.onclick=()=>$('#obs').click()}
 function setStreaming(enable){
+ if(!enable&&(privacy.enabled||full.enabled))return
  streamEnabled=enable;compactSplit=false
- if(!display&&!lab)history.replaceState(null,'',location.pathname+(enable?'?stream=1':'?stream=0')+location.hash)
+ if(!lab)history.replaceState(null,'',location.pathname+(enable?'?stream=1':'?stream=0')+location.hash)
  document.body.classList.toggle('lc-on',enable)
  streamHeader.hidden=streamStage.hidden=!enable
  if(enable){
@@ -57,7 +94,6 @@ function setStreaming(enable){
   streamer.redraw()
  }else{
   streamer.leave()
-  streamer.expand(false)
   board.render(s,data.limits)
   responsive()
  }
@@ -65,21 +101,80 @@ function setStreaming(enable){
 function updateStream(){
  if(!streamEnabled)return
  const seconds=s?.createdAt?(Date.now()-s.createdAt)/1000:0
- streamer.update(s?.events||[],seconds,s?.status||'idle',s?.id||'empty',s?.snippets)
+ const session=privacy.session(s,data.projects)
+ const stats=streamer.update(session?.events||[],seconds,session?.status||'idle',session?.id||'empty',session?.snippets,session?.preview)
+ updateProgress(stats.agents.find(a=>a.id==='lead'&&a.status==='active')?.task)
+ full.update({session:s,stats,err})
+}
+function updateProgress(task){
+ progress.hidden=!isActive()
+ progressText.textContent=s?.request?'Waiting for you':s?.status==='stopping'?'Stopping…':task||'Planning the next step'
 }
 setInterval(()=>{if(streamEnabled&&isActive()&&!document.hidden)updateStream()},1000)
 $('#streamMode').onclick=()=>setStreaming(true)
-window.addEventListener('larp:stream-view',e=>{streamer.selectScene(e.detail);setStreaming(true)})
+window.addEventListener('larp:open-main',()=>setStreaming(true))
 const ready=()=>data.account?.state==='ready'
 const name=()=>data.projects?.find(p=>p.id===project)
 const alertText=e=>e?.message==='Failed to fetch'?'Connection lost. Check that Larp Code is running.':e.message
+// Let the shared launcher release its preview servers when the last window
+// closes. A held connection also works when the native shell exits abruptly.
+if(!lab){
+ let controller,retry
+ async function register(){
+  const current=controller=new AbortController()
+  try{
+   const response=await fetch('/api/workspace',{method:'POST',headers:{'content-type':'application/json','x-studio':header},body:'{}',signal:current.signal})
+   if(!response.ok)return
+   await response.text()
+  }catch{}
+  if(!current.signal.aborted)retry=setTimeout(register,1200)
+ }
+ reopenWorkspace=()=>{controller?.abort();clearTimeout(retry);register()}
+ window.addEventListener('pagehide',()=>{controller?.abort();clearTimeout(retry)})
+ window.addEventListener('pageshow',e=>{if(e.persisted)register()})
+ register()
+}
 async function api(method,body={}){
  if(lab)return mock.action(method,body)
- const r=await fetch('/api/'+method,{method:'POST',headers:{'content-type':'application/json','x-studio':header},body:JSON.stringify(body)})
- if(r.status===403){if(!box.value.trim()&&!paper.length&&!sheet.open)location.reload();throw Error('Server restarted. Copy your draft before refreshing.')}
+ if(stale)throw Error(err)
+ const token=header
+ const r=await fetch('/api/'+method,{method:'POST',redirect:'error',headers:{'content-type':'application/json','x-studio':token},body:JSON.stringify(body)})
+ if(token!==header)throw Error('Connection changed. Review your draft.')
+ if(r.status===403){
+  const hasDraft=box.value.trim()||paper.length||[...drafts.values()].some(d=>d.text.trim()||d.files.length)
+  if(!hasDraft&&!sheet.open&&!voice.active&&!reading)location.reload()
+  stale=true;clearTimeout(pollTimer)
+  if($('#mode').value==='full')access.restore('edit')
+  err='Server restarted. Reconnect to review your draft.'
+  warning();renderInputs();throw Error(err)
+ }
  const d=await r.json()
  if(!r.ok)throw Error(d.error)
  return d
+}
+// Reconnect only after a click. Check the workspace before adopting its nonce.
+// The text, selection and attachments stay in the existing composer.
+async function reconnect(){
+ if(!stale||reconnecting||privacy.enabled)return
+ const thread=id,pid=project,path=name()?.path
+ reconnecting=true;warning()
+ try{
+  const page=await fetch('/',{cache:'no-store',redirect:'error'})
+  const token=(await page.text()).match(/<meta name="studio" content="([a-f0-9]{48})">/)?.[1]
+  if(!page.ok||!token)throw Error()
+  const response=await fetch('/api/state',{method:'POST',redirect:'error',headers:{'content-type':'application/json','x-studio':token},body:JSON.stringify({id:thread})})
+  if(!response.ok)throw Error()
+  const next=await response.json()
+  if(id!==thread||project!==pid||!path||!next.projects?.some(p=>p.id===pid&&p.path===path)||
+     (thread&&(next.session?.id!==thread||next.session?.project!==pid))){
+   err='Workspace or thread changed. Copy your draft before refreshing.'
+   return
+  }
+  header=token;document.querySelector('[name=studio]').content=token
+  stale=false;err='';revision=0;lastDecision=null;loading=true
+  reopenWorkspace();await refresh(true)
+ }catch{err='Could not reconnect. Your draft is still here.'}
+ finally{reconnecting=false;warning()}
 }
 function toast(message){clearTimeout(toastTimer);$('#toast').hidden=false;$('#toast').textContent=message;toastTimer=setTimeout(()=>$('#toast').hidden=true,3000)}
 async function copy(value){try{await navigator.clipboard.writeText(value);toast('Copied')}catch{window.prompt('Copy this text',value)}}
@@ -104,12 +199,12 @@ function appearance(){
   const info=node('span',label);info.append(node('small',description))
   b.append(swatch,info,icon('check'))
  }
- if(!lab){const link=node('a','Watch a sample session ↗','compare');link.href='/styles?view='+streamer.view;link.target='_blank';link.rel='noopener';content.append(link)}
 }
 $('#themes').onclick=appearance
 function accountDialog(){
  openSheet('ChatGPT subscription')
  if(lab){content.append(node('p','The style preview uses sample conversations and never sends your prompts to Codex.'));return}
+ voice.settings(content)
  const a=data.account
  const label={ready:'Connected through Codex using ChatGPT '+(a?.plan||'')+'.',offline:a?.error,other:'Codex is configured for a different sign-in method. Use codex login to sign in through ChatGPT, then reconnect.',signedOut:'Sign in with your ChatGPT account to use Codex.',connecting:'Connecting to Codex…'}
  content.append(node('p',label[a?.state]||'Start the Larp Code server to connect.'))
@@ -127,15 +222,20 @@ function accountDialog(){
  appendButton(content,'Reconnect',async()=>{try{await api('connect');sheet.close();refresh(true)}catch(e){content.append(node('p',alertText(e),'notice'))}})
 }
 $('#connection').onclick=$('#account').onclick=accountDialog
-function projectDialog(){
- openSheet('Project folder')
- if(name())content.append(node('p','Working in '+name().name),node('code',name().path))
+function projectDialog(createOnly=false){
+ openSheet(createOnly?'New project':'Project folder')
+ if(!createOnly&&name())content.append(node('p','Working in '+name().name),node('code',name().path))
  const form=node('form')
- form.innerHTML='<label>Open an existing folder<input name="path" placeholder="Paste an absolute folder path" autocomplete="off"></label><label>Or create a new project<input name="name" maxlength="70" placeholder="Project name" autocomplete="off"></label><p>Choose a folder you trust. Edit mode lets Codex change files there.</p><button class="popup primary">Open project</button>'
- const [path,label]=form.querySelectorAll('input')
- path.oninput=()=>{label.disabled=!!path.value};label.oninput=()=>{path.disabled=!!label.value}
+ form.innerHTML=createOnly?
+  '<label>Project name<input name="name" maxlength="70" required autocomplete="off"></label><p>Your draft and attachments will move to a new thread in an empty folder.</p><button class="popup primary">Create project</button>':
+  '<label>Open an existing folder<input name="path" placeholder="Paste an absolute folder path" autocomplete="off"></label><label>Or create a new project<input name="name" maxlength="70" placeholder="Project name" autocomplete="off"></label><p>Choose a folder you trust. Edit mode lets Codex change files there.</p><button class="popup primary">Open project</button>'
+ const path=form.elements.path,label=form.elements.name,submit=form.querySelector('.primary')
+ if(path){
+  path.oninput=()=>{label.disabled=!!path.value};label.oninput=()=>{path.disabled=!!label.value}
+ }
  const error=node('p','','notice')
- if(!lab&&/Win/.test(navigator.platform)){
+ attr(error,'role','alert')
+ if(path&&!lab&&/Win/.test(navigator.platform)){
   const browse=appendButton(path.parentNode,'Browse…',async()=>{
    browse.disabled=true
    try{
@@ -147,44 +247,47 @@ function projectDialog(){
  }
  form.onsubmit=async e=>{
   e.preventDefault()
+  if(submit.disabled)return
+  submit.disabled=true
   try{
-   const selected=await api('project',{path:path.value,name:label.value})
-   sheet.close();switchTo('',selected.id)
+   const selected=await api('project',{path:path?.value,name:label.value,createOnly})
+   if(!sheet.open||!form.isConnected)return
+   sheet.close();switchTo('',selected.id,createOnly)
   }catch(e){error.textContent=alertText(e)}
+  finally{submit.disabled=false}
  }
- content.append(form,error);path.focus()
+ content.append(form,error);(path||label).focus()
 }
-$('#add').onclick=$('#folder').onclick=projectDialog
+$('#add').onclick=$('#folder').onclick=()=>projectDialog()
 $('#pick').onclick=()=>{
  openSheet('Switch project')
- for(const p of data.projects||[])appendButton(content,p.name,()=>{sheet.close();switchTo('',p.id)}).title=p.path
- appendButton(content,'+ Add project',projectDialog,'popup primary')
-}
-$('#obs').onclick=()=>{
- openSheet('Stream this chat')
- if(lab){content.append(node('p','Open a real chat in Larp Code to copy its OBS link.'));return}
- const url=location.origin+'/display?view=stack#'+id
- content.append(node('p','The OBS link shows Stack with this chat and its agents. It leaves out the game, approval dialogs, and account details. Use Window Capture for the floating game preview.'))
- content.append(node('p','Secrets can still appear in messages. Review the chat before sharing it. Add the URL as a 1920 × 1080 OBS browser source.'))
- const link=node('a','Preview ↗');link.href=url;link.target='_blank';link.rel='noopener noreferrer'
- const label=node('label'),toggle=node('input');toggle.type='checkbox'
- label.className='lc-obsCheck';label.append(toggle,'Show agents and stats only')
- toggle.checked=document.body.classList.contains('lc-expanded')
- const code=document.createElement('input'),show=node('label')
- code.type='checkbox';show.className='lc-obsCheck';show.append(code,'Show code diffs in terminals')
- toggle.onchange=code.onchange=()=>{
-  const target=new URL(url)
-  if(toggle.checked)target.searchParams.set('focus','1')
-  if(code.checked)target.searchParams.set('code','1')
-  link.href=target.href
+ const create=appendButton(content,'New project…',()=>projectDialog(true),'choice')
+ create.append(icon('folderPlus'))
+ for(const p of data.projects||[]){
+  const option=appendButton(content,p.name,()=>{sheet.close();switchTo('',p.id)},'choice')
+  option.title=p.path
+  if(p.id===project)option.append(icon('check'))
  }
- toggle.onchange()
- content.append(label,show,node('p','Code previews can expose private source. Leave this off for sensitive workspaces.'))
- appendButton(content,'Copy OBS URL',()=>copy(link.href),'popup primary')
- content.append(link)
+ appendButton(content,'Open a folder…',()=>projectDialog(),'choice')
+ create.focus()
+}
+const nudge=node('div','','project-nudge'),suggestion=node('span')
+nudge.hidden=true
+attr(suggestion,'role','status')
+nudge.append(suggestion)
+let keptDraft=false
+appendButton(nudge,'Create',()=>projectDialog(true),'create-project')
+appendButton(nudge,'Keep',()=>{keptDraft=true;nudge.hidden=true;box.focus()},'keep-project')
+$('#compose').before(nudge)
+function suggestProject(){
+ const p=name()
+ if(!/\b(?:new|from\s+scratch)\b/i.test(box.value)){keptDraft=false;nudge.hidden=true;return}
+ nudge.hidden=!p?.hasIndex||keptDraft||loading||busy||reading||voice.active
+ if(nudge.hidden)return
+ const question=' already has a game. Start this in a new project?'
+ if(suggestion.textContent!==p.name+question)suggestion.replaceChildren(node('strong',p.name),question)
 }
 function showBoard(show,page){
- if(display)return
  if(streamEnabled&&!show)return
  if(streamEnabled&&show)setStreaming(false)
  const floating=small.matches
@@ -198,28 +301,31 @@ function showBoard(show,page){
  }
 }
 function layoutForDesign(){
- if(display||streamEnabled)return
+ if(streamEnabled)return
  const side=design==='harbor'||(design==='signal'&&window.innerWidth>1280)
  showBoard(!small.matches&&side,design==='signal'?'technical':'activity')
 }
-function responsive(){studio.classList.toggle('collapsed',tablet.matches||display||streamEnabled);layoutForDesign()}
-showDesign(design,!display)
-if(!display&&!lab&&(params.has('style')||params.has('view')))history.replaceState(null,'',location.pathname+(params.has('view')?'?stream=1':'')+location.hash)
+function responsive(){studio.classList.toggle('collapsed',tablet.matches||streamEnabled);layoutForDesign()}
+showDesign(design,true)
+if(!lab&&params.has('style'))history.replaceState(null,'',location.pathname+location.hash)
 responsive()
 small.onchange=tablet.onchange=responsive
 $('#menu').onclick=$('#closeRail').onclick=$('#scrim').onclick=()=>studio.classList.toggle('collapsed')
 $('#monitor').onclick=$('#back').onclick=()=>showBoard($('#monitor').getAttribute('aria-pressed')!=='true')
 $('#usage').onclick=()=>lab?showBoard(true,'activity'):setStreaming(true)
 $('#new').onclick=$('#quickNew').onclick=()=>switchTo('',project)
-function switchTo(chat,pid){
- voice.clear();access.restore('edit')
- drafts.set(id||project,{text:box.value,files:paper})
+function switchTo(chat,pid,moveDraft=false){
+ voice.clear();access.restore('auto')
+ const current={text:box.value,files:paper,keptDraft}
+ if(moveDraft)drafts.delete(id||project)
+ else drafts.set(id||project,current)
  id=chat;project=pid;revision=0;s=null;lastChoice=null;lastDecision=null;lastNav=null;loading=true;modeOwner=null
  updateStream()
  if(!lab)history.replaceState(null,'',location.pathname+(streamEnabled?'?stream=1':'?stream=0')+(id?'#'+id:''))
- const draft=drafts.get(id||project)
+ const draft=moveDraft?current:drafts.get(id||project)
+ keptDraft=!moveDraft&&!!draft?.keptDraft
  box.value=draft?.text||'';paper=draft?.files||[];files();resize()
- $('#conversation').replaceChildren();$('#patches')?.remove();$('#decision').hidden=true;$('#pending').hidden=true
+ $('#conversation').replaceChildren();$('#patches')?.remove();$('#decision').hidden=true;$('#pending').hidden=true;queueCount.hidden=true;queueView=null
  $('#search').value='';filter='all';closed.delete(pid)
  if(tablet.matches||streamEnabled)studio.classList.add('collapsed')
  board.clear();if(design==='signal')$('#board [data-page=technical]').click();renderInputs();refresh(true);if(!small.matches)box.focus()
@@ -233,6 +339,24 @@ function switchFilter(){
 }
 $('#filter').onclick=switchFilter
 $('#search').oninput=navigation
+function confirmDelete(item){
+ openSheet('Delete thread?')
+ content.append(node('p','Delete “'+item.title+'” and its local chat history? Your project files will stay in place.'))
+ appendButton(content,'Cancel',()=>sheet.close()).focus()
+ appendButton(content,'Delete thread',async e=>{
+  const button=e.currentTarget
+  button.disabled=true
+  try{
+   await api('delete',{id:item.id})
+   sheet.close()
+   if(id===item.id)switchTo('',item.project)
+   else refresh(true)
+   drafts.delete(item.id)
+   for(const [key,value] of queuedDrafts)if(value.id===item.id)queuedDrafts.delete(key)
+   if(storage.getItem('recentThread')===item.id)storage.removeItem?.('recentThread')
+  }catch(error){button.disabled=false;toast(alertText(error))}
+ },'popup delete-thread')
+}
 function navigation(){
  if(!data.projects)return
  const search=$('#search').value.trim().toLowerCase()
@@ -260,11 +384,18 @@ function navigation(){
    const n=appendButton(target,'New thread',()=>box.focus(),'topic new-thread');attr(n,'aria-current',true)
   }
   for(const item of chats){
-   const x=appendButton(target,'',()=>switchTo(item.id,p.id),'topic')
+   const line=node('div','','thread-row')
+   target.append(line)
+   const x=appendButton(line,'',()=>switchTo(item.id,p.id),'topic')
    attr(x,'aria-current',item.id===id);x.title=item.title
    const state=item.pendingApproval?'Approval':item.status==='running'?'Working':item.status==='stopping'?'Stopping':item.status==='error'?'Stopped':since(item.updatedAt)
    const time=node('small',state);time.dataset.status=item.pendingApproval?'approval':item.status
    x.append(node('span',item.title),time)
+   if(!lab&&!['running','stopping'].includes(item.status)){
+    const del=appendButton(line,'',()=>confirmDelete(item),'thread-delete')
+    del.title='Delete thread';attr(del,'aria-label','Delete thread '+item.title)
+    del.append(icon('x'))
+   }
   }
  }
  if(!target.childElementCount)target.append(node('p','No matching threads','empty-result'))
@@ -277,10 +408,11 @@ function selectOptions(el,list,want){
 function efforts(effort){
  const m=data.models?.find(m=>m.id===$('#model').value)
  selectOptions($('#effort'),(m?.efforts||[]).map(value=>({value,label:value[0].toUpperCase()+value.slice(1)})),effort||m?.effort)
- $('#effort').hidden=!m?.efforts?.length
 }
 const selectedModel=()=>data.models?.find(m=>m.id===$('#model').value)
-$('#model').onchange=()=>{storage.setItem(preference('model'),$('#model').value);efforts();renderInputs()}
+modelPicker({trigger:$('#modelPick'),model:$('#model'),effort:$('#effort')})
+$('#model').onchange=()=>{storage.setItem(preference('model'),$('#model').value);efforts();renderInputs();renderQueue()}
+$('#effort').addEventListener('change',renderQueue)
 function controls(){
  const current=id||project
  if(modeOwner!==current){access.restore(s?.mode);modeOwner=current}
@@ -293,20 +425,26 @@ function controls(){
  if(!list.length)$('#model').append(new Option('Codex',''))
  efforts(s?.effort)
 }
+sheet.addEventListener('close',renderInputs)
 function renderInputs(){
- if(display)return
+ suggestProject()
  const active=isActive()
- $('#send').disabled=loading||voice.active||busy||reading||!ready()||(!box.value.trim()&&!paper.length)||!!s?.queued||s?.status==='stopping'
+ swarm.hidden=!swarmTarget()
+ swarm.disabled=busy
+ $('#send').disabled=stale||loading||voice.active||busy||reading||!ready()||(!box.value.trim()&&!paper.length)||s?.status==='stopping'
  $('#videoPrompt').disabled=$('#attach').disabled=$('#dictate').disabled=busy||loading||reading||voice.active
- $('#mode').disabled=loading||busy||voice.active
+ $('#mode').disabled=stale||loading||busy||voice.active
  $('#accessNote').classList.toggle('full',active&&s?.mode==='full')
  $('#accessNote').textContent=active?(s.mode==='full'?'Full access running':'For next prompt'):''
  $('#stop').hidden=!active;$('#stop').disabled=s?.status==='stopping'
- $('#obs').disabled=!s
- if(obsButton){obsButton.disabled=!s;obsButton.title=s?'Stream this chat in OBS':'Start a thread to get its OBS link'}
- const label=active?'Queue follow-up':'Send'
+ $('#queue').hidden=$('#steerHint').hidden=!active
+ $('#queue').disabled=$('#send').disabled||s?.queue?.length>=5
+ const reason=s?.request?'Resolve the request to steer':active&&access.params().mode!==s.mode?'Match running permissions to steer':''
+ $('#steerHint').textContent=(reason||'Enter to steer')+' · Tab to queue'
+ if(reason)$('#send').disabled=true
+ const label=active?'Steer':'Send'
  attr($('#send'),'aria-label',label);$('#send').title=label
- box.placeholder=active?'Queue a follow-up…':s?'Ask for a follow-up…':'Ask anything, or drop files here…'
+ box.placeholder=active?'Steer Codex, or press Tab to queue…':s?'Ask for a follow-up…':'Ask anything, or drop files here…'
 }
 function resize(){box.style.height='auto';box.style.height=Math.max(48,box.scrollHeight)+'px';renderInputs()}
 function files(){
@@ -328,12 +466,12 @@ function files(){
  })
 }
 function openClip(file,existing){
- if(display||sheet.open||busy||reading||voice.active)return
+ if(sheet.open||busy||reading||voice.active)return
  if(!existing&&paper.length>=4)return toast('Attach up to four files.')
  if(!existing&&paper.some(x=>x.type===clipType))return toast('Remove the attached clip before adding another.')
  const source=id||project
  openSheet('Video prompt')
- videoDialog({sheet,content,node,appendButton,icon,model:selectedModel(),withAudio:data.models?.find(m=>m.audio),lab,file,existing,save:item=>{
+ videoDialog({sheet,content,node,appendButton,icon,voice,model:selectedModel(),lab,file,existing,save:item=>{
   if(source!==(id||project))throw Error('The active conversation changed. Reopen this clip in your new chat.')
   const other=paper.filter(x=>x!==existing)
   if(other.reduce((n,x)=>n+x.size,item.size)>6*1024*1024)throw Error('Files must total 6 MB or less. Try a shorter clip.')
@@ -344,7 +482,7 @@ function openClip(file,existing){
 $('#videoPrompt').onclick=()=>openClip(undefined,paper.find(x=>x.type===clipType))
 async function attach(selected){
  const source=id||project
- if(reading||display||busy||sheet.open||voice.active)return
+ if(reading||busy||sheet.open||voice.active)return
  const video=selected.find(f=>f.type.startsWith('video/')||/\.(mp4|m4v|webm|mov|mkv)$/i.test(f.name))
  if(video)return selected.length===1?openClip(video):toast('Attach the video separately so you can review it first.')
  reading=true;renderInputs()
@@ -373,20 +511,38 @@ $('#file').onchange=e=>{void attach([...e.target.files]);e.target.value=''}
 box.onpaste=e=>{if(e.clipboardData.files.length){e.preventDefault();attach([...e.clipboardData.files])}}
 document.ondragover=e=>{if(e.dataTransfer.types.includes('Files')){e.preventDefault();$('#compose').classList.add('drag')}}
 document.ondragleave=e=>{if(!e.relatedTarget)$('#compose').classList.remove('drag')}
-document.ondrop=e=>{e.preventDefault();$('#compose').classList.remove('drag');attach([...e.dataTransfer.files])}
+document.ondrop=e=>{e.preventDefault();if(privacy.enabled)return;$('#compose').classList.remove('drag');attach([...e.dataTransfer.files])}
 box.oninput=resize
-box.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!$('#send').disabled)$('#compose').requestSubmit()}}
+box.onkeydown=e=>{
+ if(e.shiftKey||e.isComposing)return
+ const queue=e.key==='Tab'&&isActive()&&(box.value.trim()||paper.length)
+ if(e.key!=='Enter'&&!queue)return
+ e.preventDefault()
+ const button=$(queue?'#queue':'#send')
+ if(!button.disabled)$('#compose').requestSubmit(button)
+}
 $('#compose').onsubmit=async e=>{
  e.preventDefault()
- if($('#send').disabled)return
+ if((e.submitter||$('#send')).disabled)return
  const text=box.value,initial=id,initialProject=project
  const queueing=isActive(),sending=paper
- if(sending.some(item=>item.audio)&&!selectedModel()?.audio)return toast('Choose a model with audio support or turn off audio in your clip.')
- const args={id,project,text,attachments:sending.map(({name,type,data,duration,audio})=>({name,type,data,duration,audio})),model:$('#model').value,effort:$('#effort').value,...access.params()}
+ const model=$('#model').value,allowAudio=selectedModel()?.audio
+ // Switching models can change how a clip is delivered. Let the author
+ // review the local transcript before committing a prompt or queue entry.
+ const pending=sending.find(item=>item.audio&&!allowAudio&&!item.transcript)
+ if(pending)return openClip(undefined,pending)
+ const args={id,project,text,attachments:[],model,effort:$('#effort').value,...access.params()}
  busy=true;renderInputs()
  try{
-  const reply=await api(queueing?'queue':'send',args)
-  if(queueing)queuedDrafts.set(initial,{text,files:sending})
+  for(const item of sending){
+   const {name,type,data,duration}=item,attachment={name,type,data,duration}
+   if(item.audio&&allowAudio)attachment.audio=item.audio
+   else if(item.transcript)attachment.transcript=item.transcript
+   args.attachments.push(attachment)
+  }
+  const reply=await api(queueing?(e.submitter?.id==='queue'?'queue':'steer'):'send',args)
+  if(reply.notice)toast(reply.notice)
+  if(reply.key&&sending.length)queuedDrafts.set(reply.key,{id:initial,text,files:sending})
   if(id===initial&&project===initialProject){
    if(box.value===text)box.value=''
    paper=[];files()
@@ -422,6 +578,7 @@ function decision(request){
   target.append(node('strong',request.kind==='command'?'Allow this command?':'Allow this file change?'))
   for(const text of [request.reason,request.path,request.host])if(text)target.append(node('p',text))
   if(request.command)target.append(node('pre',request.command))
+  if(request.kind==='file')target.append(node('p',request.changes?.length?'The reported patch may be incomplete.':'No patch was provided for review.'))
   for(const file of request.changes||[]){
    target.append(node('p',file.kind.type+' · '+file.path),node('pre',file.diff))
   }
@@ -456,16 +613,16 @@ function messages(){
  const root=$('#conversation'),scroll=$('#chat'),messages=s?.messages||[]
  const follow=lastPrompt!==id||scroll.scrollHeight-scroll.scrollTop-scroll.clientHeight<100
  lastPrompt=id
- $('#intro').hidden=messages.length>0||display
- studio.classList.toggle('empty',!display&&!messages.length)
- const latest=messages.findLastIndex(m=>m.role==='user')
+ $('#intro').hidden=messages.length>0
+ studio.classList.toggle('empty',!messages.length)
+ const latest=messages.findLastIndex(m=>m.role==='user'&&!m.steered)
  for(let i=0;i<messages.length;i++){
   const m=messages[i],user=m.role==='user'
   if(!root.children[i])root.append(node('article'))
   const row=root.children[i]
   if(!row.body||row.dataset.role!==m.role){
    row.dataset.role=m.role;row.body=node('div');row.replaceChildren(row.body)
-   if(!display&&m.role!=='notice'){
+   if(m.role!=='notice'){
     const bar=node('div','','message-actions')
     if(m.startedAt){const date=new Date(m.startedAt);bar.append(node('time',date.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})))}
     const clipboard=appendButton(bar,'',()=>copy(row.body.original),'copy-message')
@@ -478,7 +635,8 @@ function messages(){
    }
   }
   if(row.body.original!==m.text){
-   renderMessage(row.body,m,{display,copy});row.body.original=m.text
+   renderMessage(row.body,m,{copy});row.body.original=m.text
+   if(m.steered)row.body.prepend(node('small','steered','steered'))
    if(m.attachments?.length){
     const files=node('div','','file-labels')
     for(const item of m.attachments){
@@ -488,6 +646,11 @@ function messages(){
    }
   }
   if(user){
+   if(m.swarmHard&&!row.querySelector('.swarm-chip')){
+    const chip=node('small','Swarm hard','swarm-chip')
+    chip.title='Steered the running turn to use parallel agents'
+    row.body.after(chip)
+   }
    const start=m.eventStart??(i===latest?0:null)
    const finish=m.eventEnd??s.events.length
    const working=i===latest&&isActive()
@@ -505,7 +668,7 @@ function messages(){
  }
  while(root.children.length>messages.length)root.lastChild.remove()
  const after=$('#patches')
- if(!display&&s?.diff){
+ if(s?.diff){
   if(after?.original!==s.diff){
    after?.remove()
    const card=changesCard(s.diff)
@@ -517,7 +680,7 @@ function messages(){
 }
 function updateJump(){
  const v=$('#chat')
- $('#latest').hidden=display||v.scrollHeight-v.scrollTop-v.clientHeight<120
+ $('#latest').hidden=v.scrollHeight-v.scrollTop-v.clientHeight<120
 }
 $('#chat').onscroll=updateJump
 $('#latest').onclick=()=>$('#chat').scrollTo({top:$('#chat').scrollHeight,behavior:'smooth'})
@@ -528,18 +691,77 @@ function warning(){
  target.hidden=!message
  if(message){
   target.append(message)
-  if(!err&&!ready()&&data.account?.state!=='connecting')appendButton(target,'Account',accountDialog,'')
+  if(stale)appendButton(target,reconnecting?'Reconnecting…':'Reconnect',reconnect,'').disabled=reconnecting
+  else if(!err&&!ready()&&data.account?.state!=='connecting')appendButton(target,'Account',accountDialog,'')
  }
 }
-function render(){
- if(!display&&!streamEnabled)board.render(s,data.limits)
- updateStream()
- if(display){
-  $('#title').textContent=s?'Codex · '+s.model:'Waiting for this chat'
-  messages()
-  if(!s)$('#intro').hidden=true
-  return
+let queueView=null
+const expanded=new Set()
+function renderQueue(){
+ const root=$('#pending'),queue=s?.queue||[],unsent=s?.unsent||[],owner=id
+ queueCount.hidden=!queue.length
+ queueCount.textContent=queue.length+' queued'
+ // Keep focus and scroll position through unrelated streaming updates.
+ const view=JSON.stringify([owner,privacy.enabled,s?.status,s?.mode,!!s?.request,$('#model').value,$('#effort').value,queue,unsent])
+ if(queueView===view)return
+ queueView=view
+ root.replaceChildren()
+ root.hidden=privacy.enabled||!(queue.length+unsent.length)
+ const keys=new Set([...queue,...unsent].map(item=>item.key))
+ for(const [key,value] of queuedDrafts)if(value.id===owner&&!keys.has(key))queuedDrafts.delete(key)
+ if(root.hidden)return
+ function draw(item,i,draft){
+  const {key,text,attachments,mode,model,effort}=item
+  const card=node('div','','queued-card'),bar=node('div','','queued-bar')
+  const meta=[draft?'Unsent':'Queued '+(i+1),mode&&access.label(mode),model!==$('#model').value&&model,effort!==$('#effort').value&&effort]
+  bar.append(node('span',meta.filter(Boolean).join(' · ')))
+  card.append(bar);root.append(card)
+  async function act(method,edit=false,up=false){
+   if(busy||loading||owner!==id||reading||voice.active)return
+   const prev=queuedDrafts.get(key)
+   busy=true;renderInputs()
+   try{
+    const result=await api(method,{id,key,draft,up})
+    if(result.notice)toast(result.notice)
+    if(edit&&owner===id){
+     if(!box.value&&!paper.length&&data.models.some(m=>m.id===model)){
+      $('#model').value=model;efforts(effort)
+      if(mode&&mode!=='full')access.restore(mode)
+     }
+     box.value=[box.value,prev?.text??text].filter(Boolean).join('\n')
+     if(prev){paper=[...paper,...prev.files];files()}
+     else if(attachments?.length)toast('Select the attachments again before sending.')
+     resize();box.focus()
+    }
+    await refresh(true)
+   }catch(e){toast(alertText(e))}
+   finally{busy=false;renderInputs()}
+  }
+  if(!draft){
+   if(i>0)attr(appendButton(bar,'↑',()=>act('move',false,true),''),'aria-label','Move up')
+   if(i<queue.length-1)attr(appendButton(bar,'↓',()=>act('move'),''),'aria-label','Move down')
+   const steer=appendButton(bar,'Steer now',()=>act('steer'),'')
+   steer.disabled=!!s.request||mode!==s.mode||s.status!=='running'
+   if(steer.disabled)steer.title=s.request?'Resolve the request before steering':'Steering requires matching running permissions'
+  }
+  appendButton(bar,draft?'Restore':'Edit',()=>act('unqueue',true),'')
+  const remove=appendButton(bar,draft?'Discard':'×',()=>act('unqueue'),'')
+  if(!draft)attr(remove,'aria-label','Remove')
+  if(text){
+   const body=appendButton(card,text,()=>{
+    if(expanded.has(key))expanded.delete(key);else expanded.add(key)
+    attr(body,'aria-expanded',String(expanded.has(key)))
+   },'queued-text')
+   attr(body,'aria-expanded',String(expanded.has(key)))
+  }
+  for(const file of attachments||[])card.append(node('span',file.name,'queued-file'))
  }
+ queue.forEach((item,i)=>draw(item,i,false))
+ unsent.forEach((item,i)=>draw(item,i,true))
+}
+function render(){
+ if(!streamEnabled)board.render(s,data.limits)
+ updateStream()
  if(s)project=s.project
  if(!name())project=data.projects[0].id
  if(!lab)storage.setItem('project',project)
@@ -557,60 +779,45 @@ function render(){
  $('#connection').hidden=false;$('#connection').title=ready()?'ChatGPT connected':'Connect ChatGPT'
  $('#connection').textContent=lab?'Preview':ready()?'ChatGPT':a.state==='connecting'?'Connecting…':'Sign in'
  $('#connection').classList.toggle('ready',ready())
- $('#progress').hidden=!isActive()
- $('#progress').textContent=s?.request?'Waiting for you':s?.status==='stopping'?'Stopping…':s?.events?.at(-1)?.task||'Codex is working…'
- $('#pending').hidden=!(s?.queued||s?.draft)
- if(s&&!s.queued&&!s.draft)queuedDrafts.delete(s.id)
- if(s?.queued||s?.draft){
-  const draft=!s.queued,text=s.queued||s.draft
-  $('#pending').replaceChildren(node('span',(draft?'Unsent · ':'Queued · '+(s.queuedMode?access.label(s.queuedMode)+' · ':''))+text))
-  appendButton($('#pending'),draft?'Restore':'Remove',async()=>{
-   try{
-    const prev=queuedDrafts.get(id)
-    await api('unqueue',{id,draft})
-    box.value=[box.value,prev?.text??text].filter(Boolean).join('\n')
-    if(prev){paper=[...paper,...prev.files];files();queuedDrafts.delete(id)}
-    else if((s.draftAttachments||s.queuedAttachments)?.length)toast('Select the attachments again before sending.')
-    resize();refresh(true)
-   }catch(e){toast(alertText(e))}
-  },'')
- }
+ if(!streamEnabled)updateProgress(s?.events?.at(-1)?.task)
+ renderQueue()
  warning();decision(s?.request);messages()
 }
 async function refresh(force=false){
  clearTimeout(pollTimer)
  const t=++epoch
  try{
-  const next=await api(display?'display':'state',{id,since:force?0:revision,...(display?{agentsOnly:params.get('focus')==='1',showCode:params.get('code')==='1'}:{})})
+  const next=await api('state',{id,since:force?0:revision})
   if(t!==epoch)return
-  if(err){err='';if(!display)warning()}
+  if(err){err='';warning()}
   if('session' in next||next.projects){
    data=next;s=data.session||null;loading=false
-   if(!s&&id&&!display){id='';history.replaceState(null,'',location.pathname)}
-   if(!lab&&!display&&id)storage.setItem('recentThread',id)
+   if(!s&&id){id='';history.replaceState(null,'',location.pathname)}
+   if(!lab&&id)storage.setItem('recentThread',id)
    render();revision=data.version
   }
- }catch(e){if(t===epoch){err=alertText(e);if(!display)warning();else $('#title').textContent=err}}
- finally{if(t===epoch)pollTimer=setTimeout(()=>refresh(),isActive()?185:1100)}
+ }catch(e){if(t===epoch){err=alertText(e);warning()}}
+ finally{if(t===epoch&&!stale)pollTimer=setTimeout(()=>refresh(),isActive()?185:1100)}
 }
-studio.classList.toggle('display',display)
-if(!lab&&!display)matchMedia('(max-width:734px)').addEventListener('change',e=>{
- if(e.matches&&streamEnabled&&!document.body.classList.contains('lc-expanded')){
+if(!lab)matchMedia('(max-width:734px)').addEventListener('change',e=>{
+ if(e.matches&&streamEnabled&&!privacy.enabled&&!full.enabled){
   setStreaming(false);compactSplit=true
  }else if(!e.matches&&compactSplit)setStreaming(true)
 })
-if(display||!lab&&params.get('stream')!=='0'&&innerWidth>=735)setStreaming(true)
-streamHeader.querySelector('.lc-focus')?.addEventListener('click',()=>voice.cancel())
+if(!lab&&params.get('stream')!=='0'&&innerWidth>=735)setStreaming(true)
 if(lab)mock.mount({designs,switchTo,showDesign:key=>{showDesign(key);layoutForDesign()},getDesign:()=>design,refresh:()=>refresh(true)})
-if(!lab&&!display)window.addEventListener('storage',e=>{
+if(!lab)window.addEventListener('storage',e=>{
  if(e.key==='design'&&designs.some(d=>d[0]===e.newValue)){showDesign(e.newValue,false);layoutForDesign()}
 })
 document.onvisibilitychange=()=>{if(!document.hidden)refresh(true)}
 document.onkeydown=e=>{
+ if(privacy.enabled)return
  if(document.querySelector('dialog[open]'))return
- if(!display&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();streamer.expand(false);studio.classList.remove('collapsed');$('#search').focus();return}
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();studio.classList.remove('collapsed');$('#search').focus();return}
  if(lab&&!e.target.matches('textarea,input,select')&&/^[1-5]$/.test(e.key))$('#lab [data-theme="'+designs[Number(e.key)-1][0]+'"]').click()
- if(!display&&e.key.toLowerCase()==='n'&&(e.metaKey||e.ctrlKey)&&e.shiftKey){e.preventDefault();streamer.expand(false);switchTo('',project)}
+ if(e.key.toLowerCase()==='n'&&(e.metaKey||e.ctrlKey)&&e.shiftKey){e.preventDefault();switchTo('',project)}
  if(e.key==='Escape'&&small.matches){showBoard(false);studio.classList.add('collapsed')}
 }
+privacy.restore()
+full.restore()
 renderInputs();refresh(true)

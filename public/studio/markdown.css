@@ -27,7 +27,7 @@
 .assistant blockquote{padding-left:.92em;margin-inline:0;border-left:3px solid color-mix(in srgb,var(--md-muted) 56%,transparent);color:color-mix(in srgb,var(--md-fg) 62%,var(--md-muted))}
 .assistant hr{border:0;border-top:1px solid var(--md-line);margin-block:1.3em}
 .assistant code{font:450 .88em/1.5 var(--mono,monospace);letter-spacing:-.02em;background:var(--md-tint);color:inherit;border-radius:.34em;padding:.09em .32em;box-decoration-break:clone;-webkit-box-decoration-break:clone}
-.assistant .md-snippet,.assistant .md-table{max-width:100%;overflow:hidden;border:1px solid var(--md-line);border-radius:10px}
+.assistant .md-snippet,.assistant .md-table{max-width:100%;overflow:hidden;border:1px solid var(--md-line);border-radius:var(--pane-radius,6px)}
 .assistant .md-snippet{background:var(--code,var(--md-tint))}
 .md-caption{display:flex;align-items:center;justify-content:space-between;background:var(--md-tint);color:var(--md-muted);padding:.45em 1.04em;border-bottom:1px solid var(--md-line);font-size:.83em;font-weight:550;line-height:1.75}
 .md-copy{font:inherit;line-height:inherit;display:inline-flex;align-items:center;gap:.48em;background:none;color:inherit;border:0;cursor:pointer;border-radius:5px;padding:0 .42em;margin-right:-.42em}

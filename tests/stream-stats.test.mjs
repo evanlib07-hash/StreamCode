@@ -36,7 +36,8 @@ test('agent history retains completed workers, nesting, and independent usage ac
  assert.deepEqual(s.agents.map(a=>a.total),[222,57,110])
  assert.deepEqual(s.history,[0,142,199,309,389])
  assert.equal(s.agents[2].fill,.3)
- assert(!('cost' in s))
+ assert.equal(s.estimated,true)
+ assert(Math.abs(s.cost-(352*2.5+37*15)/1e6)<1e-10)
 })
 
 test('file counts distinguish duplicate basenames without exposing the source directories',()=>{
@@ -83,4 +84,27 @@ test('broader teams retain stable distinct colors and a single lead',()=>{
  assert.equal(s.active,60)
  assert.equal(new Set(s.agents.map(a=>a.color)).size,61)
  assert(s.agents.every(a=>/^#[0-9a-f]{6}$/i.test(a.color)))
+})
+
+test('published GPT-6 standard prices are estimates and unknown models retain the fallback',()=>{
+ const spawn={kind:'spawn',id:'lead'}
+ for(const [model,input,output] of [
+  ['gpt-6.3-astra',8,40],['gpt-6.2-astra',8,40],['gpt-6-astra',10,50],
+  ['gpt-6.2-sol',2,10],['gpt-6.1-sol',2,10],['gpt-6-sol',2,10],
+  ['gpt-6.1-terra',1,5],['gpt-6-luna',.1,.5],['unlisted',2.5,15]
+ ]){
+  const stats=streamStats([spawn,{kind:'usage',id:'lead',model,input:10000,output:1000}])
+  assert.equal(stats.estimated,true,model)
+  assert.equal(stats.cost,(input*10+output)/1000,model)
+ }
+})
+
+test('usage prices follow the model, prefer reported dollars and ignore repeated counters',()=>{
+ const spawn={kind:'spawn',id:'lead'}
+ const usage={kind:'usage',id:'lead',model:'gpt-5.4-mini',total:{input:1000000,output:1000000,cost:0}}
+ assert.equal(streamStats([spawn,usage,usage]).cost,5.25)
+ usage.total.cost=1.23
+ const result=streamStats([spawn,usage,usage])
+ assert.equal(result.cost,1.23)
+ assert.equal(result.estimated,false)
 })

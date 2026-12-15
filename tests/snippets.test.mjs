@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {trackSnippet,displaySnippets} from '../adapters/snippets.mjs'
+import {trackSnippet} from '../adapters/snippets.mjs'
 
 function file(session,id,path,diff,method='item/completed',status='completed'){
  return trackSnippet(session,id,method,{item:{id:'call-'+id,type:'fileChange',status,changes:[{path,diff,kind:{type:'update'}}]}})
@@ -15,8 +15,6 @@ test('edits track the correct worker, update in place and clear on rejection',()
  assert.deepEqual(s.snippets.two.lines,['-tone(1)','+tone(3)'])
  trackSnippet(s,'one','item/fileChange/patchUpdated',{itemId:'call-one',changes:[{path:'src/drive.lua',diff:diff.replace('9','12')}]})
  assert.equal(s.snippets.one.lines[1],'+local speed = 12')
- const shown=JSON.stringify(displaySnippets(s.snippets))
- assert.doesNotMatch(shown,/call-one|projects|private/)
  file(s,'one','drive.lua',diff,'item/completed','declined')
  assert.equal(s.snippets.one,undefined)
  assert.equal(s.snippets.two.proposed,false)

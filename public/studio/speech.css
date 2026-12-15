@@ -1,0 +1,7 @@
+.speech-sheet strong{font-size:16px;font-weight:590}
+.speech-sheet p{color:var(--dim);line-height:1.5;margin:10px 0}
+.speech-sheet progress{width:100%;height:9px;accent-color:var(--accent)}
+.speech-status{font-size:13px;font-variant-numeric:tabular-nums}
+.speech-settings{display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--line);padding:9px 0;font-size:13px}
+.speech-settings .popup{margin:0}
+.speech-sheet [hidden],.speech-settings [hidden]{display:none!important}

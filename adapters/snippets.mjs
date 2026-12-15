@@ -64,5 +64,3 @@ export function trackSnippet(session,agent,method,p){
  return true
 }
 
-// Explicitly exclude provider item IDs from the optional OBS payload.
-export const displaySnippets=snippets=>Object.fromEntries(Object.entries(snippets||{}).map(([id,{name,lines,proposed}])=>[id,{name,lines,proposed}]))

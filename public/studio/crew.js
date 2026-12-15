@@ -1,4 +1,5 @@
-// Sidecar's six 9×8 sprites. All labels, activity, and metrics come from the run.
+// All labels, activity, and metrics in the agent table come from the run.
+// The six original 9×8 crew sprites, tinted with the agent's existing color.
 const faces=[
  ['010000010','001111100','011111110','110010011','110010011','111111111','010101010','100000001'],
  ['001000100','011101110','111111111','100111001','100111001','111111111','011000110','010000010'],
@@ -18,31 +19,31 @@ const count=n=>n>=1e6?(n/1e6).toFixed(2)+'M':n>=1000?(n/1000).toFixed(1)+'k':Str
 const stamp=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
 const put=(el,text)=>{if(el.textContent!==text)el.textContent=text}
 const ink=a=>/^#[a-f0-9]{6}$/i.test(a.color)?a.color:'#68c9ff'
-const state=a=>a.status==='done'?'Done':a.status==='crashed'?'Stopped':'Working'
+const label=a=>a.status==='done'?'Done':a.status==='crashed'?'Stopped':a.testing?'Testing':'Working'
 
-// Both compact terminals and the open inspector use the same live readout.
+// The open inspector keeps the full live readout for one agent.
 function terminal(el){
  el.innerHTML=`<span class="crew-person">
-  <svg viewBox="0 0 9 8" aria-hidden="true" class="crew-bot"><path/></svg>
   <b></b><span></span><small></small>
  </span>
  <span class="crew-task">${icon('active')}<span></span></span>
  <span class="crew-numbers"></span>
  <span class="crew-context"><i></i><span></span></span>`
+ const shot=document.createElement('img');shot.className='crew-shot';shot.alt='';shot.hidden=true;el.append(shot)
  const $=s=>el.querySelector(s)
- const face=$('.crew-bot path'),role=$('b'),name=$('.crew-person span'),total=$('small')
+ const role=$('b'),name=$('.crew-person span'),total=$('small')
  const mark=$('.crew-task path'),task=$('.crew-task span'),numbers=$('.crew-numbers')
  const context=$('.crew-context'),meter=$('i'),percent=$('.crew-context span')
- return {el,paint(a,i){
+ return {el,paint(a,i,latest){
   const primary=a.role==='Worker'?a.name:a.role
-  const status=state(a)
+  const status=label(a)
   const text=a.task?(a.status==='active'?'':status+' · ')+a.task:status
   el.style.setProperty('--crew-ink',ink(a))
+  el.dataset.agent=a.id
   el.dataset.phase=a.status
-  face.setAttribute('d',faces[i%faces.length])
   mark.setAttribute('d',icons[a.status]||icons.active)
-  put(role,primary)
-  put(name,a.name===primary?'':a.name)
+  put(role,a.testing?'▶ '+a.name+' · testing':primary)
+  put(name,a.testing||a.name===primary?'':a.name)
   put(total,count(a.total))
   put(task,text)
   put(numbers,a.tools+' tool'+(a.tools===1?'':'s')+' · '+a.files+' file'+(a.files===1?'':'s')+' · '+stamp(a.elapsed))
@@ -51,6 +52,12 @@ function terminal(el){
    const value=Math.round(a.fill*100)+'%'
    meter.style.setProperty('--fill',value)
    put(percent,value+' ctx')
+  }
+  shot.hidden=!latest
+  if(latest){
+   const src='/preview-shots/'+encodeURIComponent(latest.file)
+   if(shot.getAttribute('src')!==src)shot.src=src
+   shot.title=latest.note||'View screenshot'
   }
   el.title=[a.name,a.role,status,a.task,a.total.toLocaleString()+' tokens',numbers.textContent].filter(Boolean).join(' · ')
   if(el.tagName==='BUTTON')el.setAttribute('aria-label','Inspect '+el.title)
@@ -66,9 +73,12 @@ function activity(agent,events,elapsed,patch){
   let text
   switch(e.kind){
    case 'file':text=e.path+'  +'+e.added+' −'+e.removed;break
+   case 'focus':case 'ship':text=(e.kind==='ship'?'Shipped':'Focus')+' · '+e.note;break
    case 'tool':case 'handoff':text=e.task||e.tool;break
+   case 'testing':text=e.active?e.note:'Testing ended';break
    case 'build':text=(e.ok?'Passed · ':'Failed · ')+e.label;break
    case 'spawn':text='Started';break
+   case 'retire':text='Left the crew';break
    case 'finish':text='Done';break
    case 'crash':text=e.reason||'Stopped';break
   }
@@ -109,26 +119,85 @@ function navigate(list,event){
  if(next){next.focus({preventScroll:true});reveal(list,next)}
 }
 
-export function crew(root,choose){
+// One line per agent in a top-style table: AGENT  TASK  STATE  TOK.
+function phase(a,last,elapsed){
+ if(a.status==='retired')return 'leaving'
+ if(!a.testing&&a.status==='active'&&elapsed-a.wokeAt<4)return 'back on it'
+ if(a.status==='done')return 'done'
+ if(a.status==='crashed')return 'stopped'
+ if(a.testing)return 'testing'
+ if(last?.kind==='ship')return 'shipped'
+ if(!last||elapsed-last.t>20)return 'idle'
+ if(last.kind==='file'||last.kind==='tool'&&last.tool==='edit')return 'editing'
+ return 'working'
+}
+function line(el){
+ el.innerHTML='<b class="crew-who"></b><span class="crew-file"></span><span class="crew-phase"></span><span class="crew-tok"></span><svg class="crew-bot" aria-hidden="true" viewBox="0 0 9 8"><path/></svg>'
+ const shot=document.createElement('img');shot.className='crew-shot';shot.alt='';shot.hidden=true;el.append(shot)
+ const [who,file,state,tok,bot]=el.children
+ return {el,paint(a,i,latest,{last,elapsed,peak}){
+  const primary=a.role==='Worker'?a.name:a.role
+  const status=label(a)
+  el.style.setProperty('--crew-ink',ink(a))
+  el.dataset.agent=a.id
+  el.dataset.phase=a.status
+  el.dataset.testing=String(!!a.testing)
+  el.classList.toggle('crew-back',a.status==='active'&&elapsed-a.wokeAt<4)
+  put(who,a.testing?'▶ '+a.name+' · testing':a.name||primary)
+  put(file,a.task)
+  file.title=a.task
+  put(state,phase(a,last,elapsed))
+  put(tok,count(a.total))
+  if(bot.dataset.index!==String(i)){
+   bot.dataset.index=i
+   bot.firstChild.setAttribute('d',faces[i%faces.length])
+  }
+  tok.title=a.total.toLocaleString()+' tokens · bar relative to the busiest agent'
+  el.style.setProperty('--token-share',a.total/peak*100+'%')
+  shot.hidden=!latest
+  if(latest){
+   const src='/preview-shots/'+encodeURIComponent(latest.file)
+   if(shot.getAttribute('src')!==src)shot.src=src
+   shot.title=latest.note||'View screenshot'
+  }
+  el.title=[a.name,a.role,status,a.task,a.total.toLocaleString()+' tokens',a.tools+' tools · '+a.files+' files · '+stamp(a.elapsed)].filter(Boolean).join(' · ')
+  el.setAttribute('aria-label','Inspect '+el.title)
+ }}
+}
+
+export function crew(root,choose,replay=false){
  root.innerHTML=`<div class="crew-bar">
-  ${icon('agents')}<b>Agents</b><span class="crew-count"></span><span class="crew-state"></span>
-  <span class="crew-stat">${icon('tokens')}<b></b><span>tokens</span></span>
-  <span class="crew-stat">${icon('files')}<b></b><span>files</span></span>
-  <button type="button" class="crew-close" hidden aria-label="Back to agents" title="Back to agents (Esc)">${icon('crashed')}</button>
+  <b>$ top</b><span class="crew-overflow" hidden></span>
+  <span class="crew-ticker"><strong></strong><span></span></span>
+  <span class="crew-stat"><span>Subagents</span><b></b></span>
+  <span class="crew-stat"><span>Tokens used</span><b></b></span>
+  <span class="crew-stat"><span>Cost</span><b></b></span>
+  <button type="button" class="crew-close" hidden aria-label="Back to agents" title="Back to agents (Esc)">esc</button>
  </div>
- <div class="crew-empty" hidden>Agents will appear here when work starts.</div>
+ <div class="crew-empty" hidden><span>no agents yet · they appear here when work starts</span></div>
+ <div class="crew-head" aria-hidden="true"><span>AGENT</span><span>TASK</span><span>STATE</span><span>TOK</span></div>
  <div class="crew-cards"></div>
  <div class="crew-detail" hidden>
   <div class="crew-summary"></div>
   <div class="crew-log" tabindex="0" role="region" aria-label="Agent activity"></div>
  </div>`
  const $=s=>root.querySelector(s)
- const badge=$('.crew-count'),status=$('.crew-state'),close=$('.crew-close')
- const [tokens,files]=root.querySelectorAll('.crew-stat')
- const list=$('.crew-cards'),empty=$('.crew-empty'),detail=$('.crew-detail'),log=$('.crew-log')
+ const close=$('.crew-close')
+ const [subagents,tokens,cost]=root.querySelectorAll('.crew-stat b')
+ const ticker=$('.crew-ticker')
+ const motion=matchMedia('(prefers-reduced-motion: no-preference)')
+ function metric(el,value){
+  if(el.textContent===value)return
+  if(el.textContent&&motion.matches&&!el.getAnimations().length)
+   el.animate([{transform:'translateY(1px)'},{transform:'translateY(0)'}],{duration:220,easing:'ease-out'})
+  put(el,value)
+ }
+ const list=$('.crew-cards'),head=$('.crew-head'),empty=$('.crew-empty'),detail=$('.crew-detail'),log=$('.crew-log')
  const summary=terminal($('.crew-summary')),cards=new Map()
  let selected=null,lastLog
  list.onclick=e=>{
+  const shot=e.target.closest('.crew-shot')
+  if(shot){e.preventDefault();e.stopPropagation();window.open(shot.src,'_blank','noopener');return}
   const button=e.target.closest('[data-crew-id]')
   if(button)choose(button.dataset.crewId)
  }
@@ -140,35 +209,42 @@ export function crew(root,choose){
   }
  }
  return (stats,picked,events=[],snippets={})=>{
-  const agents=stats.agents.length>1?stats.agents.slice(1):stats.agents
-  const focus=stats.agents.find(a=>a.id===picked)
-  const working=agents.filter(a=>a.status==='active').length
-  const done=agents.filter(a=>a.status==='done').length
-  const stopped=agents.length-working-done
-  const description=working+' working · '+done+' done'+(stopped?' · '+stopped+' stopped':'')
-  put(badge,String(agents.length))
-  badge.title=description
-  put(status,agents.length?description:'')
-  put(tokens.querySelector('b'),count(stats.total))
-  tokens.title=stats.total.toLocaleString()+' tokens'
-  put(files.querySelector('b'),String(stats.files))
-  put(files.querySelector('span'),stats.files===1?'file':'files')
-  files.title=stats.files+(stats.files===1?' file':' files')
+  // Only the scripted race replay has a separate narrator outside the crew.
+  const agents=(replay&&stats.agents.length>1?stats.agents.slice(1):stats.agents)
+    .filter(a=>a.status!=='retired'||motion.matches&&stats.elapsed-a.retiredAt<.7)
+  const shotFor=id=>events.findLast(e=>e.id===id&&(e.kind==='shot'||e.kind==='ship')&&e.file)
+  const focus=stats.agents.find(a=>a.id===picked&&a.status!=='retired')
+  metric(subagents,String(stats.crewCount))
+  metric(tokens,stats.total.toLocaleString('en-US'))
+  metric(cost,(stats.estimated?'≈':'')+'$'+stats.cost.toFixed(2))
+  cost.title=stats.estimated?'Estimated token cost in USD, excluding discounts. Actual billing may differ.':'Reported cost in USD'
+  const lasts=new Map()
+  for(let i=events.length-1;i>=0;i--){
+   const e=events[i]
+   if(!e.id||e.t>stats.elapsed)continue
+   if(['file','tool','ship','focus','handoff','spawn'].includes(e.kind)&&!lasts.has(e.id))lasts.set(e.id,e)
+  }
   const hadFocus=root.contains(document.activeElement)
+  // Before the first version ships, the ticker follows the latest agent task.
+  const latest=agents.reduce((best,a)=>(lasts.get(a.id)?.t??-1)>(lasts.get(best?.id)?.t??-1)?a:best,agents[0])
+  put(ticker.firstChild,latest?.name||'')
+  put(ticker.lastChild,latest?.task||(latest?label(latest):'Waiting for agents'))
+  ticker.style.setProperty('--crew-ink',latest?ink(latest):'var(--tm-ink)')
+  const peak=agents.reduce((max,a)=>Math.max(max,a.total),1)
   const ids=new Set(agents.map(a=>a.id))
   for(const [id,card] of cards)if(!ids.has(id)){card.el.remove();cards.delete(id)}
   for(const [i,a] of agents.entries()){
    if(!cards.has(a.id)){
     const el=document.createElement('button')
     el.type='button';el.className='crew-card';el.dataset.crewId=a.id
-    cards.set(a.id,terminal(el))
+    cards.set(a.id,line(el))
    }
    const card=cards.get(a.id)
    if(list.children[i]!==card.el)list.insertBefore(card.el,list.children[i]||null)
-   card.paint(a,i)
+   card.paint(a,i,shotFor(a.id),{last:lasts.get(a.id),elapsed:stats.elapsed,peak})
   }
   empty.hidden=agents.length>0
-  list.hidden=!!focus||!agents.length
+  list.hidden=head.hidden=!!focus||!agents.length
   detail.hidden=close.hidden=!focus
   if(focus){
    summary.paint(focus,Math.max(0,agents.indexOf(focus)))

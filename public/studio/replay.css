@@ -1,11 +1,9 @@
-/* Replay-specific sizing. Stack retains its compact moment selector. */
-#lc-lab .replay-sidecar,#lc-lab .replay-stack,#lc-lab .lc-clock span,#lc-lab .lc-chapters,#lc-lab .lc-clean-toggle,#lc-lab .lc-clean-leave{display:none}
-#lc-lab[data-scene=stack] .replay-stack,#lc-lab[data-scene=sidecar] .replay-sidecar,#lc-lab .lc-timeline{display:contents}
-#lc-lab[data-scene=stack] .lc-clock time b{font-weight:inherit}
+/* Replay-specific sizing. */
+#lc-lab .replay-sidecar{display:contents}
+#lc-lab .lc-clean-leave{display:none}
 #lc-lab[data-scene=sidecar]{--lc-head:clamp(58px,7.5vh,74px);--replay-pad:clamp(14px,1.42vw,32px);--replay-green:#bdff4b;grid-template-rows:var(--lc-head) minmax(0,1fr) clamp(66px,8.6vh,84px)}
-#lc-lab[data-scene=sidecar] .lc-jump{display:none}
-#lc-lab[data-scene=sidecar] #lc-controls{position:relative;z-index:4;padding:0 clamp(16px,2vw,40px);gap:clamp(11px,1.22vw,25px);background:#111216;color:#f5f6f8;border-color:#2a2d33;font:14px var(--sans)}
-#lc-lab[data-scene=sidecar] #lc-controls .lc-toggle{flex:none;width:36px;height:36px;background:#2c2f36;color:white;border-radius:9px}
+#lc-lab[data-scene=sidecar] #lc-controls{position:relative;z-index:4;padding:0 clamp(16px,2vw,40px);gap:clamp(11px,1.22vw,25px);background:var(--lc-base);color:#f5f6f8;border-color:var(--hair);font:14px var(--sans)}
+#lc-lab[data-scene=sidecar] #lc-controls .lc-toggle{flex:none;width:36px;height:36px;background:#17191c;color:white;border:1px solid var(--hair);border-radius:var(--ctl-radius)}
 #lc-lab[data-scene=sidecar] #lc-controls .lc-toggle:hover{background:#41444b}
 #lc-lab[data-scene=sidecar] #lc-controls .lc-toggle svg{width:18px;height:18px;stroke-width:4}
 #lc-lab.lc-paused[data-scene=sidecar] #lc-controls .lc-toggle svg{stroke-width:1;fill:currentColor}
@@ -15,7 +13,6 @@
 #lc-lab[data-scene=sidecar] .lc-clock b{font-weight:inherit;color:#f1f4ff}
 #lc-lab[data-scene=sidecar] .lc-timeline{position:relative;display:block;flex:1;height:44px;margin:0 1.4vw}
 #lc-lab .lc-track{position:absolute;top:11px;left:0;right:0;height:4px;border-radius:4px;background:linear-gradient(to right,var(--replay-green) var(--pos),#3e424c var(--pos))}
-#lc-lab[data-scene=stack] .lc-track{display:none}
 #lc-lab[data-scene=sidecar] #lc-controls input{position:absolute;z-index:2;left:-6px;top:2px;height:22px;width:calc(100% + 12px);background:none;margin:0}
 #lc-lab[data-scene=sidecar] #lc-controls input::-webkit-slider-thumb{background:white;box-shadow:0 0 0 2px #191b21}
 #lc-lab[data-scene=sidecar] #lc-controls input::-moz-range-thumb{background:white;width:12px;height:12px;border:2px solid #191b21;border-radius:50%}
@@ -25,9 +22,9 @@
 #lc-lab #lc-controls .lc-chapters button.reached::before{background:var(--replay-green)}
 #lc-lab #lc-controls .lc-chapters button[aria-current=step]{color:var(--replay-green)}
 #lc-lab #lc-controls .lc-chapters button:hover{color:white}
-#lc-lab[data-scene=sidecar] #lc-controls .lc-speed{flex:none;font-size:13px;font-weight:650;height:32px;width:44px;background:#23262c}
+#lc-lab[data-scene=sidecar] #lc-controls .lc-speed{flex:none;font-size:13px;font-weight:650;height:32px;width:44px;background:#17191c;border:1px solid var(--hair)}
 #lc-lab[data-scene=sidecar] #lc-controls .lc-speed:hover{background:#383b42}
-#lc-lab[data-scene=sidecar] .lc-clean-toggle,#lc-lab.lc-clean .lc-clean-leave{display:flex;align-items:center;justify-content:center;background:none;width:35px;height:35px;border-radius:7px;color:#b5bbc5;flex:none}
+#lc-lab[data-scene=sidecar] .lc-clean-toggle,#lc-lab.lc-clean .lc-clean-leave{display:flex;align-items:center;justify-content:center;background:none;width:35px;height:35px;border-radius:var(--ctl-radius);color:#b5bbc5;flex:none}
 #lc-lab[data-scene=sidecar] .lc-clean-toggle:hover{background:#ffffff0f;color:white}
 #lc-lab .lc-clean-toggle svg,#lc-lab .lc-clean-leave svg,#lc-lab .replay-sidecar svg{display:block;flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #lc-lab.lc-clean .lc-clean-leave{position:fixed;right:14px;bottom:14px;background:#11141fe8;border:1px solid #ffffff24;z-index:12;color:white}
@@ -37,22 +34,22 @@
 /* Harbor City conversation, matching the five chapters in the timeline. */
 #lc-lab[data-scene=sidecar] #lc-lines{background:#121418;container:replay-chat / inline-size;line-height:normal;overflow:hidden}
 #lc-lab .replay-title,#lc-lab .replay-joined,#lc-lab .replay-joined>div,#lc-lab .replay-actions,#lc-lab .replay-reply b,#lc-lab .replay-actions button{display:flex;align-items:center}
-#lc-lab .replay-title{min-height:clamp(48px,6.25vh,70px);border-bottom:1px solid #2a2d33;font-size:15px;gap:9px;padding:0 var(--replay-pad);flex:none}
+#lc-lab .replay-title{min-height:clamp(48px,6.25vh,70px);border-bottom:1px solid var(--hair);font-size:15px;gap:9px;padding:0 var(--replay-pad);flex:none}
 #lc-lab .replay-title b,#lc-lab .replay-reply b{font-weight:640}
 #lc-lab .replay-title svg{width:17px;height:17px;color:#a4acb9}
 #lc-lab .replay-title span{margin-left:auto;font-size:12px;color:#989fab;font-weight:480}
 #lc-lab .replay-messages{display:flex;flex-direction:column;flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#353941 transparent;padding:var(--replay-pad);font-size:clamp(13px,1.01vw,18px);line-height:1.55;letter-spacing:-.005em;text-wrap:pretty}
 #lc-lab .replay-exchange{display:flex;flex-direction:column;gap:clamp(14px,2.5vh,26px);flex:none}
 #lc-lab .replay-exchange+.replay-exchange{margin-top:clamp(20px,3vh,38px)}
-#lc-lab .replay-user{align-self:flex-end;padding:11px 15px;border-radius:15px 15px 4px 15px;background:#292c33;max-width:94%;color:#f5f6fb}
+#lc-lab .replay-user{align-self:flex-end;padding:11px 15px;border-radius:10px 10px 3px 10px;background:#1d2025;max-width:94%;color:#f5f6fb}
 #lc-lab .replay-reply{color:#e3e5ea}
 #lc-lab .replay-reply b{gap:8px;margin:0 0 5px;font-size:.94em;color:white}
 #lc-lab .replay-reply svg{stroke-width:2.8;color:var(--replay-green)}
 #lc-lab .replay-joined{gap:12px;color:#afb6c3;font-size:12px;font-weight:510}
 #lc-lab .replay-joined i{width:12px;height:12px;border:2px solid #121418;border-radius:50%;margin-right:-3px}
-#lc-lab .replay-actions{flex:none;padding:14px var(--replay-pad);border-top:1px solid #2a2d33;gap:7px;font-size:12px;color:#a8afba;flex-wrap:wrap}
+#lc-lab .replay-actions{flex:none;padding:14px var(--replay-pad);border-top:1px solid var(--hair);gap:7px;font-size:12px;color:#a8afba;flex-wrap:wrap}
 #lc-lab .replay-actions span{margin-right:auto;font-weight:480}
-#lc-lab .replay-actions button{padding:7px 10px;background:#202328;border:1px solid #353941;gap:6px;color:#e3e5e9;font-weight:560;border-radius:7px;justify-content:center}
+#lc-lab .replay-actions button{padding:7px 10px;background:#141619;border:1px solid var(--hair);gap:6px;color:#e3e5e9;font-weight:560;border-radius:var(--ctl-radius);justify-content:center}
 #lc-lab .replay-actions button:hover{background:#30343b}
 #lc-lab .replay-actions button[aria-pressed=true]{background:#bdff4b19;color:var(--replay-green);border-color:#baff474a}
 #lc-lab .replay-actions svg{width:15px;height:15px}
@@ -97,7 +94,6 @@
 
 /* On phones the game and roster sit above the latest conversation. */
 @media(max-width:845px){
- #lc-lab #lc-bar nav{display:flex;flex:none}
  #lc-lab #lc-bar .lc-right,#lc-lab #lc-bar .lc-logo{flex:none}
  #lc-lab[data-scene=sidecar] main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(326px,1fr) clamp(132px,27dvh,272px);overflow:auto;scrollbar-width:thin}
  #lc-lab[data-scene=sidecar] #lc-stage{grid-area:1/1}
@@ -110,18 +106,11 @@
  #lc-lab[data-scene=sidecar] .replay-user{padding:6px 10px}
 }
 @media(max-width:658px){
- #lc-lab[data-scene=sidecar] .crew-cards{--cols:2;--crew-gap:4px;gap:4px;margin:0 8px 5px}
- #lc-lab[data-scene=sidecar] .crew-bar{height:30px}
- #lc-lab[data-scene=sidecar] .crew-card{min-height:40px;padding:2px 6px;gap:2px}
- #lc-lab[data-scene=sidecar] .crew-card .crew-person{font-size:12px;gap:5px}
- #lc-lab[data-scene=sidecar] .crew-card .crew-bot{width:16px;height:14px}
- #lc-lab[data-scene=sidecar] .crew-card .crew-task{font-size:10px}
+ #lc-lab[data-scene=sidecar] .sc-foot{gap:6px;padding:6px}
+ #lc-lab[data-scene=sidecar] .sc-crew{padding:3px 8px}
 }
 @media(max-width:425px){
  #lc-lab #lc-bar{padding-inline:8px;gap:4px}
- #lc-lab #lc-bar nav{padding:3px;gap:2px}
- #lc-lab #lc-bar nav .lc-focus{font-size:0;gap:0}
- #lc-lab #lc-bar nav .lc-focus svg{display:block;width:15px}
 }
 @media(max-width:340px){#lc-lab #lc-bar .lc-logo{display:none}}
 @media(max-width:845px) and (max-height:700px){

@@ -1,0 +1,13 @@
+.lc-right .lc-safe svg{height:16px;width:16px}
+.lc-on .lc-header .lc-right{flex:0 0 auto;margin-inline-start:auto}
+.lc-right .lc-safe[aria-pressed=true]{color:var(--acid);background:color-mix(in srgb,var(--acid) 10%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acid) 30%,transparent)}
+body.lc-on.stream-safe #studio.solo:not(.display){grid-template-columns:minmax(0,1fr)}
+body.stream-safe :is(#rail,#room,#scrim,#board,#splitter,#back,.lc-close,.sc-source,.lc-review,.clip-transcript){display:none!important}
+.lc-private-notice{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);padding:16px 22px;max-width:90vw;width:max-content;color:var(--lc-fg);background:var(--lc-base);font:550 15px/1.5 var(--sans);border-radius:9px;border:1px solid var(--hair-strong);z-index:80;box-shadow:0 10px 40px #0005;pointer-events:none}
+@media(max-width:735px){
+ .lc-safe[aria-pressed=false] span,.stream-safe .lc-logo b{display:none}
+ .lc-right .lc-safe{gap:4px;padding-inline:6px;font-size:12px}
+}
+@media(max-width:400px){
+ .lc-safe[aria-pressed=true] svg{display:none}
+}

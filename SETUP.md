@@ -4,29 +4,48 @@
 
 Open **Larp Code Setup.exe** on a Windows x64 computer with Microsoft Edge WebView2 Runtime. The wizard installs the app for your Windows account and adds a Start menu shortcut. Leave **Open Larp Code** checked. This preview build is unsigned. The first launch checks for Node.js and Codex and installs missing components in your local app data folder. Complete any ChatGPT sign-in yourself.
 
-## Preview a game in Sidecar
+## Build the native Mac app
 
-**Sidecar** opens with chat on the left, the game on the right and agent cards underneath it. Choose a project and send a prompt. Select a card to inspect the agent’s work, token count and latest reported code changes.
+Use macOS 13 or later with Xcode Command Line Tools installed. Run `xcode-select --install` first if you need the tools. Quit any older Larp Code window after saving drafts, then run these commands from the repository root.
 
-Choose **Connect** over the game to replace the Harbor City demo with a local game running at an address like `http://localhost:5173`. Embedded games run in a sandbox. Some games need storage, JavaScript modules or permissions the sandbox blocks. In that case, choose **Share a game window** and select the running game in the system picker. This displays the picture without audio. The preview stays on your computer and is separate from video prompts. Use **Source** to stop sharing. Switching layouts or projects also stops capture.
+```sh
+sh desktop/mac/build.sh
+open "$HOME/Applications/Larp Code.app"
+```
 
-Drag the preview badge to float the game inside the workspace. Move it by that badge and resize it from the lower-right corner. Double-click the badge to dock. The diagonal arrow opens a separate resizable window you can move to another monitor. Windows has an **Always on top** checkbox. Click **Dock here** in Sidecar or close the floating window to return. A game loaded by URL reloads when it changes windows.
+The build creates a locally signed WebKit app for this Mac. To keep an older copy, pass a different output path such as `sh desktop/mac/build.sh "$HOME/Applications/Larp Code Preview.app"`. The app uses this checkout and runs `sh setup.sh --no-open` at launch. Keep the checkout in place and rebuild if you move it. If startup fails, see `~/Library/Logs/Larp Code.log`. For agent screenshots and video clips, install Chrome or Edge in `/Applications`.
 
-Drag the divider below the game to give more room to the agents. Double-click the divider to reset it. The app remembers the split and your last choice of Sidecar or Stack.
+You can check the controls without sending a prompt.
 
-## Use Stack
+- **Dictation** requires microphone permission and the [local speech runtime and model](#dictate-a-prompt). Try the microphone, review the transcript and discard your draft.
+- **Attach files** opens the Mac file picker. Select a text file and an image, verify both appear as attachments and remove them.
+- **Pop out** opens the preview in a floating window. Close it or click **Dock here** to return. The separate window needs WebKit's BroadcastChannel support.
+- **Full screen** for the workspace uses **Control+Command+F**. The expand button over the preview uses WebKit's element full screen. Press **Escape** to leave it.
+- **Share a game window** is hidden when WebKit lacks `getDisplayMedia`. For window sharing on those Macs, open the browser workspace in Chrome or Edge.
 
-Select **Stack** for a full grid of agent terminals next to the chat. The lead gets its own terminal until it delegates work. Each worker then gets a color and a terminal. Select a terminal or the lead to inspect its task, token usage, tool calls, files and time. Arrow keys move between terminals. Escape closes the details. All counts come from the session's reported activity. An ordinary solo task can finish with zero subagents.
+## Preview a game in Main
 
-Choose **Agents only** to fill the window with Stack. Use **Chat** for a wider conversation and **Stack** to return. **Ctrl+K** searches threads, **Ctrl+Shift+N** starts one and **F11** toggles full screen in the desktop app.
+**Main** opens with chat on the left, the game on the right and agent cards underneath it. Choose a project and send a prompt. Select a card to inspect the agent’s work, token count and latest reported code changes.
 
-Drag the handle between chat and Stack. Double-click it to reset the split. With the handle focused, use the left and right arrows for small adjustments, **Shift** plus an arrow for larger ones, or **Enter** to reset. The native app remembers the size and position of each window. Narrow windows let you switch between chat and agents.
+Choose **Connect** over the preview to load a local game running at an address like `http://127.0.0.1:5173`. Embedded games run in a sandbox. Some games need storage, JavaScript modules or permissions the sandbox blocks. If your browser supports window sharing, choose **Share a game window** and select the running game in the system picker. This displays the picture without audio. The preview stays on your computer and is separate from video prompts. Use **Source** to stop sharing. Switching layouts or projects also stops capture.
+
+Drag the preview badge to float the game inside the workspace. Move it by that badge and resize it from the lower-right corner. Double-click the badge to dock. The diagonal arrow opens a separate resizable window you can move to another monitor. Windows has an **Always on top** checkbox. Click **Dock here** in Main or close the floating window to return. A game loaded by URL reloads when it changes windows.
+
+Drag the divider below the game to give more room to the agents. Double-click the divider to reset it. The app remembers the split. Use **Chat** for a wider conversation. **Ctrl+K** searches threads, **Ctrl+Shift+N** starts one and **F11** toggles full screen in the desktop app.
+
+Drag the handle between chat and the game. Double-click it to reset the split. With the handle focused, use the left and right arrows for small adjustments, **Shift** plus an arrow for larger ones, or **Enter** to reset. The native app remembers the size and position of each window. Narrow windows let you switch between chat and agents.
 
 ## Dictate a prompt
 
 Select the microphone or press **Ctrl+Shift+M**. Speak for up to a minute, then click the checkmark or press the shortcut again to turn speech into editable text. **Escape** discards the recording. Dictation inserts at the cursor or replaces a selection. Check the text and press **Enter** to send or queue it.
 
-Windows uses the installed speech recognizer on your PC. The local service processes the recording in memory. Only the text you choose to send reaches Codex. If recognition is unavailable, check microphone access and your installed speech language. Windows voice typing is another option with **Windows+H** in the prompt field. Other platforms ask before using browser speech recognition, which may use an online service.
+For a source checkout, run `npm ci` with optional packages enabled. English dictation uses `transcribe-cpp` 0.4.1. The first download installs Parakeet and Silero VAD (733 MB total) under `speech-models` in the [local data directory](#troubleshooting). Studio checks each file’s size and SHA-256 before use. Close the download sheet to keep working. After a network interruption, try again to restart the unfinished file. Remove the models in account settings. Dictation audio stays local. Review the text before sending it.
+
+The Windows x64 runtime requires the [Visual C++ 2015–2022 x64 Redistributable](https://aka.ms/vs/17/release/vc_redist.x64.exe) 14.40 or newer. If the model is missing you can explicitly choose Windows speech with an installed recognizer. If system policy blocks the native package, leave the policy in place. You can always type your prompt.
+
+## Full talk
+
+Choose **Full talk** in Main. Type in the pill or tap **F8** to toggle dictation. Hold **F8** for push-to-talk. **Escape** cancels a recording. Check the words and send the draft. The stage shows the plan, switches to the live game as the build takes shape and returns to the prompt when the task finishes. The arrow keys revisit earlier stages outside an active text edit. **Transcript** opens the conversation. In Stream safe, the microphone can still add to the private draft. Pause capture and turn protection off to read it or review a pending approval.
 
 ## Choose permissions
 
@@ -43,11 +62,19 @@ Open the shield below the prompt. Each change applies to the next prompt. A queu
 
 ## Stream in OBS
 
-Capture the app window in OBS to include Sidecar and the game. Check for private details in the workspace first. For the separate Stack view, open a thread, select **OBS** and copy the URL into a 1920 × 1080 Browser Source on the same computer. **Show agents and stats only** leaves the conversation out of the display response. This option starts checked when you open OBS from **Agents only**. Stack shows brief red and green excerpts from reported file edits. **Draft** marks a proposed edit. **Diff** marks a reported change. The OBS feed omits code excerpts until you check **Show code diffs in terminals** and use that new URL. Excerpts can reveal private code even with chat hidden. Check the preview before going live. Agent names, task descriptions and filenames can still contain private information. The link is scoped to this thread. Copy a new one to broadcast a different thread.
+Select **Stream safe** or press **Ctrl+Shift+S** (**Command+Shift+S** on Mac) before capturing the window. Check for the highlighted badge. Studio removes the conversation, draft, project list, account information and toasts from the page, masks paths and filters code excerpts. Private decisions show a generic alert. Pause capture before turning protection off to review a request. The game, captured windows and preview recordings may contain their own private information. Always review them yourself.
+
+Choose **Style** to switch between Terminal, Arcade and Broadcast. Terminal uses compact rows. Arcade adds pixel badges and relative token meters. Broadcast emphasizes totals and the latest activity. Your browser remembers these preferences for this address. The replay also includes all three styles.
+
+## Collect viewer ideas
+
+Open **Ideas** in Main and enter a Twitch channel. For a public YouTube live chat, enter its video ID and a YouTube Data API project key. This uses the project's quota. The key stays in the current connection's memory. Disconnect when finished. Set up the connection before capturing your window.
+
+Viewers can type `!idea add a lap timer` or `!vote 1`. The queue accepts 30 suggestions up to 180 characters each. A viewer can suggest once every 15 seconds and vote once every two seconds, with one vote per suggestion. Review the text even after filtering. **Send** on a suggestion adds a quote to your draft. Only submitting the composer sends it to Codex.
 
 ## Try the replay
 
-Open **Sidecar.html** offline or use **Replay** in the app. The example uses simulated activity and sends no model requests. Press **Space** to pause, jump between five build stages or toggle **Rain** and **Boost**. Choose **Stack** to inspect the sample terminals. Use **Open app** to return to your live workspace from the in-app replay.
+Open **Sidecar.html** offline. The example uses simulated activity and sends no model requests. Press **Space** to pause, jump between five build stages or toggle **Rain** and **Boost**.
 
 ## Source checkout
 
@@ -67,7 +94,7 @@ If [Node.js 22 or newer](https://nodejs.org/en/download) is installed you can al
 
 The launcher checks for the [Codex CLI](https://developers.openai.com/codex/cli/) on your PATH, in the Windows Codex app and in Larp Code’s private tools directory. If missing, it uses npm to install `@openai/codex` privately. The live app runs without any development dependencies.
 
-Project files stay in the folders you choose. Chat history and patches are stored locally in the Larp Code folder under your local app data directory. Submit tasks only for folders you trust. Select **Open diff** below a completed edit to review the patch.
+Project files stay in the folders you choose. Chat history and patches are stored locally in the Larp Code folder under your local app data directory. If the server restarts with a draft open, choose **Reconnect** to check the workspace and review your text and attachments. Nothing sends automatically. If the workspace or thread has changed, copy the draft before refreshing. Submit tasks only for folders you trust. Select **Open diff** below a completed edit to review the patch.
 
 The browser launcher prints the loopback address, normally [127.0.0.1:4174](http://127.0.0.1:4174/). If that port belongs to another app it selects an available one. The desktop and browser clients can share a running workspace. Closing the window leaves the local server running. The installer keeps projects and history separate from your program files. Uninstalling keeps your projects, conversations and Codex sign-in on this computer.
 
@@ -75,7 +102,7 @@ The browser launcher prints the loopback address, normally [127.0.0.1:4174](http
 
 Click the video icon beside the paperclip to record your screen or camera, or choose a clip up to 60 seconds long. You can also drag a video into chat. Review the preview and click **Attach clip**. Type a question if you like, then send or queue it. Click the attached thumbnail to review it again.
 
-The original video stays in the browser. Codex receives up to ten sampled frames with timestamps. With a model that supports audio, you can opt in to recording your microphone or including an uploaded clip’s audio. Screen recording captures no system audio. Review the frames and audio for private details before sending. Larp Code saves the clip name, length, frame count and audio indicator in your local chat. Codex manages its own thread history.
+The original video stays in the browser. Codex receives up to ten sampled frames with timestamps. Camera and screen recordings request microphone audio. When offered, shared tab or system sound is mixed with your voice. Audio-capable models receive the recording’s sound. Other models receive a local transcript with the frames. The app offers the speech download if needed. Correct the transcript in the review window, or type the missing words if speech detection fails. Click **Attach clip** after reviewing. If you switch to a text-only model, review the transcript before sending. Review the frames and audio for private details before sending. Larp Code saves the clip name, length, frame count and audio indicator in your local chat. Codex manages its own thread history.
 
 For recording, use a browser that supports the selected source, such as desktop Edge or Chrome. Allow camera, microphone or screen access only for the source you want to use. File selection also works without capture permissions.
 

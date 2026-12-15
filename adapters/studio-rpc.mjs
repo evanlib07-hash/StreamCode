@@ -1,7 +1,9 @@
 import {spawn} from 'node:child_process'
-import {existsSync} from 'node:fs'
+import {existsSync,readdirSync} from 'node:fs'
+import {homedir} from 'node:os'
 import {delimiter,isAbsolute,join,resolve} from 'node:path'
 import {createInterface} from 'node:readline'
+import {fileURLToPath} from 'node:url'
 import {redact} from '../shared/safe.js'
 
 function executable(){
@@ -14,8 +16,31 @@ function executable(){
     ?? resolve(process.execPath,'..','codex.exe')
 }
 
+// Larp Code shows Codex's own subagents in Main. When the app is launched from
+// an Orca terminal, Codex would otherwise inherit Orca's session variables and
+// skills and fan work out to Orca workers that Larp Code cannot see.
+const ORCA_SKILL=/^(orca|orchestration$)/
+export function codexIsolation(env=process.env,home=homedir()){
+  const roots=[join(home,'.agents','skills'),join(env.CODEX_HOME||join(home,'.codex'),'skills')]
+  const skills=[]
+  for(const root of roots){
+    let names=[]
+    try{names=readdirSync(root)}catch{continue}
+    for(const name of names){
+      const file=join(root,name,'SKILL.md')
+      if(ORCA_SKILL.test(name)&&existsSync(file))skills.push(file)
+    }
+  }
+  const args=skills.length?['-c','skills.config=['+skills.map(p=>'{path='+JSON.stringify(p)+',enabled=false}').join(',')+']']:[]
+  const preview=fileURLToPath(new URL('./preview-mcp.mjs',import.meta.url))
+  args.push('-c','mcp_servers.larp_preview.command='+JSON.stringify(process.execPath),'-c','mcp_servers.larp_preview.args='+JSON.stringify([preview]),'-c','mcp_servers.larp_preview.default_tools_approval_mode="approve"')
+  // The MCP child has a filtered environment. Give it the same isolated media root.
+  if(env.LARP_TEST_DIR)args.push('-c','mcp_servers.larp_preview.env.LARP_TEST_DIR='+JSON.stringify(resolve(env.LARP_TEST_DIR)))
+  return {args,env:Object.fromEntries(Object.entries(env).filter(([key])=>!/^ORCA_/i.test(key)))}
+}
+
 // One private stdio connection. Codex owns sign-in and all credential handling.
-export function codexRPC({cwd, onNotification, onRequest, onDisconnect, spawnImpl=spawn}={}){
+export function codexRPC({cwd, onNotification, onRequest, onDisconnect, spawnImpl=spawn, isolation=codexIsolation}={}){
   const pending=new Map()
   let child, reader, starting, closed=false, seq=0
 
@@ -97,8 +122,9 @@ export function codexRPC({cwd, onNotification, onRequest, onDisconnect, spawnImp
   }
   async function connect(){
     try{
-      child=spawnImpl(executable(),['app-server','--stdio'],{
-        cwd, windowsHide:true, shell:false, stdio:['pipe','pipe','ignore']
+      const isolated=isolation()
+      child=spawnImpl(executable(),[...isolated.args,'app-server','--stdio'],{
+        cwd, env:isolated.env, windowsHide:true, shell:false, stdio:['pipe','pipe','ignore']
       })
       child.once('error',()=>finish(new Error('Could not start Codex. Install the Codex CLI or set CODEX_BIN to the executable.')))
       child.once('exit',failed)
@@ -123,5 +149,14 @@ export function codexRPC({cwd, onNotification, onRequest, onDisconnect, spawnImp
     if(closed)return Promise.reject(new Error('Codex connection closed.'))
     return starting??=connect()
   }
-  return {start,call,reply,reject,close:()=>finish()}
+  // A parent subscription can deliver only the worker's lifecycle. Rejoin
+  // the worker without changing its sandbox, settings or starting a turn.
+  // Cover the interval before the subscription with just its latest turn.
+  async function followWorker(threadId){
+    const {thread}=await call('thread/resume',{threadId,excludeTurns:true})
+    if(thread?.id!==threadId)throw Error('Unexpected worker thread.')
+    const page=await call('thread/turns/list',{threadId,limit:1,sortDirection:'desc',itemsView:'full'})
+    return page.data[0]
+  }
+  return {start,call,reply,reject,followWorker,close:()=>finish()}
 }

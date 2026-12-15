@@ -2,13 +2,19 @@ import {randomUUID} from 'node:crypto'
 import {existsSync,mkdirSync,readFileSync,renameSync,writeFileSync,statSync,realpathSync} from 'node:fs'
 import {join,basename,isAbsolute,parse,relative} from 'node:path'
 import {codexRPC} from './studio-rpc.mjs'
-import {studioEvents} from './studio-events.mjs'
+import {studioEvents,eventThread} from './studio-events.mjs'
 import {trackSnippet} from './snippets.mjs'
 import {isClipAudio,maxWavBytes} from './dictation.mjs'
 import {redact} from '../shared/safe.js'
 
 const requireThat=(condition,reason)=>{if(!condition)throw Error(reason)}
 const running=s=>['running','stopping'].includes(s.status)
+function projectInfo(p){
+ // A disconnected drive must not prevent opening other projects.
+ let hasIndex=false
+ try{hasIndex=!!statSync(join(p.path,'index.html'),{throwIfNoEntry:false})?.isFile()}catch{}
+ return {...p,hasIndex}
+}
 const msg=error=>redact(error?.message||'Could not complete the request.').slice(0,800)
 const limited=limits=>limits?{primary:limits.primary,secondary:limits.secondary}:null
 const field=(s,n=200)=>typeof s==='string'?s.trim().slice(0,n):''
@@ -95,7 +101,15 @@ function preparePrompt({text='',attachments=[]}){
     requireThat(isClipAudio(decode('audio/wav',file.audio)),'Use up to 60 seconds of mono 16 kHz PCM16 WAV audio.')
     label.audio=true
    }
-   const context=label.audio?'. The accompanying audio contains the clip’s narration on the same timeline.':', without audio.'
+   if(file.transcript!==undefined){
+    const {transcript}=file
+    requireThat(!label.audio&&typeof transcript==='string'&&transcript.trim()&&!transcript.includes('\0'),'Use one non-empty transcript or a WAV recording.')
+    chars+=transcript.length
+    requireThat(chars<=80000,'Text attachments can total up to 80,000 characters.')
+    label.transcript=true
+   }
+   const context=label.audio?'. The accompanying audio contains the clip’s narration on the same timeline.':
+    label.transcript?'. Local transcript of the recording:\n'+file.transcript.trim():', without audio.'
    input.push(textInput('Video attachment: '+name+' ('+duration+' seconds). The following images are sampled frames in chronological order'+context))
    let previous=-1
    for(const frame of data){
@@ -109,7 +123,7 @@ function preparePrompt({text='',attachments=[]}){
    labels.push(label)
    continue
   }
-  requireThat(typeof data==='string'&&file.audio===undefined,'Invalid attachment.')
+  requireThat(typeof data==='string'&&file.audio===undefined&&file.transcript===undefined,'Invalid attachment.')
   if(type==='text/plain'){
    chars+=data.length
    requireThat(chars<=80000,'Text attachments can total up to 80,000 characters.')
@@ -126,14 +140,14 @@ function endTracking(s,at){
  const open=new Map()
  for(const event of s.events){
   if(event.kind==='spawn')open.set(event.id,event)
-  if(event.kind==='finish'||event.kind==='crash')open.delete(event.id)
+  if(event.kind==='finish'||event.kind==='crash'||event.kind==='retire')open.delete(event.id)
  }
  const t=Math.max(0,s.events.at(-1)?.t||0,((at||s.createdAt)-s.createdAt)/1000)
  for(const spawn of open.values())s.events.push({...spawn,kind:'crash',reason:'Session disconnected',t})
  return open.size
 }
 function finishTurn(s){
- const message=s.messages.findLast(m=>m.role==='user')
+ const message=s.messages.findLast(m=>m.role==='user'&&!m.steered)
  if(message&&message.finishedAt==null){
   message.finishedAt=Date.now()
   message.eventEnd=s.events.length
@@ -158,36 +172,98 @@ export function patchText(cwd,changes){
  }).join('')
 }
 
+const SWARM_HARD='Swarm hard now. Split the current request across 3–4 subagents in parallel by area, reusing suitable owners or spawning new ones. Give each separate files and the preview_start, preview_focus, edit, preview_test and preview_ship loop. Keep the lead on integration.'
+
+// Standing guidance for the larp_preview tools that Larp Code gives its Codex.
+const PREVIEW_GUIDE=[
+ 'For visual work (games, pages, dashboards, UI), let the user watch the build unfold in Main. Skip preview tools for nonvisual work.',
+ 'For a NEW game or app in an existing project, create a fresh subfolder named for it. Never overwrite, move or rename existing files when starting a new project.',
+ 'Call preview_start on the exact absolute folder before writing features. Use its 127.0.0.1 URL. Before every small edit call preview_focus with a verb phrase of 40 characters or fewer (e.g. “Animating coins”) and a specific DOM selector or rect in page CSS pixels. Never target the whole page or canvas. Leave style on auto unless box or outline is clearer.',
+ 'Name key objects (player, enemies, pickups, UI). For canvas sprites call window.larp?.outline("coin",ctx,image,x,y,w,h) immediately before drawImage each frame, focus "2d:coin". For Three.js register window.larp?.three?.outline(mesh,"player") once at creation, focus "3d:player".',
+ 'Build in tiny visible parts of about 1–2 minutes each. For example, show a ship, make it orbit, add boost, introduce drifting asteroids, add collectible stars, then end the run on impact. Each small edit should change what the user can see. Keep the preview working between edits.',
+ 'Keep visible actions at most about 15 seconds apart (focus, edit, tool activity or ship). Ship within the first couple of minutes, even if only a shape is visible.',
+ 'After every part call preview_ship with a short note describing what works. Inspect its screenshot and errors. Fix errors first and ship the fix. Never batch features. Ships are preview versions only. Do not make a Git commit for each part. Use preview_screenshot for checks between versions.',
+ 'Implement window.larpDemo() returning a cleanup function, or support ?demo=1 and set window.larpDemo=true to disable fallback input. Stop automation immediately on user takeover. Extend the demo with each part so the new feature appears in the first few seconds. For games use a bot that moves, shoots and boosts. For UI scroll, hover, click the main controls and open the newest feature using safe sample data.',
+ 'For 3D prefer a local Three.js module if available. Otherwise, when network use is allowed, map three to https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js without a build step. Ship ground and camera, player, lighting, props, then effects separately. Set preserveDrawingBuffer:true, render immediately and check each capture. Never ship a black screen. Use window.larpDemo() for a slow orbit or bot drive with cleanup.',
+ 'For other engines project to backing pixels each frame, call window.larp?.mark("player",{x,y,w,h},canvas,"ellipse") and focus "3d:player". Skip drawing when window.larp?.visible===false. On resize and larp:viewport set pixel ratio from window.larp?.pixelRatio ?? Math.min(devicePixelRatio,2). Lock mouse on click only, divide movementX/Y by window.larp?.scale || 1, use WASD and let Esc release it.',
+ 'When the user says "swarm" (or "crew", "team", "squad"), that is an explicit request to use subagents in parallel: spawn 2–4 subagents, one per area, and never read the word as a feature of the game or app. The user may write it in any form, such as "swarm it", "swarm this" or "crew it".',
+ 'Before delegating, the lead sets the module layout and owns shared files such as index.html and the main entry. Assign separate files to each subagent. Each subagent edits only its files and follows the same start, focus, small edits, demo and ship loop on its part so versions interleave.',
+ 'Before editing on each follow-up, split by area. Resume or follow up with existing owners for continuing areas. Even a small menu plus a scenery effect spans two areas. Once a chat has used subagents, delegate multi-area follow-ups in parallel and keep the lead on integration. For a rebuild (2D to 3D, engine or genre change, rewrite), announce “New crew for the 3D rebuild” or similar, close the old agents and spawn new specialists. For mixed work keep relevant owners and spawn for new areas.',
+ 'Keep scratch files inside .larp/ in the project, add .larp/ to .gitignore and remove your scratch files at turn end. Preserve pre-existing user files.',
+ 'Around every test pass call preview_test with action "start" and a short note like “Testing the double jump”, then action "stop" as soon as you finish, including after errors. The lead checks preview_errors, fixes issues, ships the integration and inspects the result.'
+].join('\n')
+
 export function createStudio({home,projectsDir,transport=codexRPC}){
  mkdirSync(home,{recursive:true})
  const db=join(home,'chats.json')
  let disk=existsSync(db)?JSON.parse(readFileSync(db,'utf8')):{projects:[],sessions:[]}
  const projects=disk.projects,sessions=new Map(disk.sessions.map(s=>[s.id,s]))
- const runtime=new Map(),owners=new Map(),requests=new Map(),queues=new Map()
+ const runtime=new Map(),owners=new Map(),requests=new Map(),queues=new Map(),steering=new Set(),held=new WeakSet()
+ // Preview processes can be shared by several chats. Their stop keys never
+ // leave this map for chat history, UI state or the broadcast feed.
+ const previews=new Map()
+ let unattended=false
+ function rememberPreview(s,{url,stopKey}){
+  if(!/^http:\/\/127\.0\.0\.1:\d{4,5}\/$/.test(url)||!/^[a-f0-9]{32}$/.test(stopKey))return
+  const entry=previews.get(stopKey)??{url,chats:new Set()}
+  entry.chats.add(s.id)
+  previews.set(stopKey,entry)
+ }
+ function releasePreviews(chatId){
+  const stops=[]
+  for(const [key,{url,chats}] of previews){
+   if(chatId&&(!chats.delete(chatId)||chats.size))continue
+   previews.delete(key)
+   stops.push(fetch(url+'__larp/stop',{method:'POST',headers:{'x-larp-stop':key},redirect:'error',signal:AbortSignal.timeout(1500)})
+    .then(res=>res.body?.cancel()).catch(()=>{})) // MCP may already have exited.
+  }
+  for(const s of sessions.values())if((!chatId||chatId===s.id)&&s.preview){delete s.preview;version++}
+  return Promise.all(stops)
+ }
+ function workspaceOpen(open){
+  unattended=!open
+  if(unattended)return releasePreviews()
+ }
  let version=1,account={state:'connecting'},models=[],limits=null,rpc,connecting,saveTimer,storageError=''
- function save(){
+ function save(retry=0){
   clearTimeout(saveTimer);saveTimer=null
   try{
    // Full access is never a saved preference. Its confirmation belongs to the
    // incoming request or the pending in-memory follow-up, never to chats.json.
-   const saved=[...sessions.values()].map(s=>s.mode==='full'?{...s,mode:'edit'}:s)
+   // A loopback port may belong to a different application after a restart.
+   const saved=[...sessions.values()].map(({preview,...s})=>({
+    ...s,mode:s.mode==='full'?'edit':s.mode,unsent:[...(s.unsent||[]),...(queues.get(s.id)||[]).map(draftCard)]
+   }))
    writeFileSync(db+'.next',JSON.stringify({projects,sessions:saved}),{mode:0o600})
    renameSync(db+'.next',db)
+   if(storageError)version++
    storageError=''
-  }catch{storageError='Unable to save history. Check local storage.';version++}
+  }catch{
+   storageError='Unable to save history. Check local storage.';version++
+   // A sync client can briefly hold the history file. Retry the latest
+   // snapshot even when the turn has ended and no more events will arrive.
+   if(retry<3)saveTimer=setTimeout(()=>save(retry+1),200*2**retry)
+  }
  }
  function changed(s){
   version++
   if(s)s.updatedAt=Date.now()
   if(!saveTimer)saveTimer=setTimeout(save,480)
  }
- function project({path,name}){
+ function project({path,name,createOnly}){
   let dir=field(path,2000).replace(/^"|"$/g,'')
+  requireThat(!createOnly||!dir,'Enter a name for the new project.')
   if(!dir){
    const label=field(name,70)
    requireThat(/^[\p{L}\p{N}][\p{L}\p{N} _.-]*$/u.test(label)&&!label.endsWith('.'),'Choose a simple project name.')
    dir=join(projectsDir,label)
-   mkdirSync(dir,{recursive:true})
+   if(createOnly){
+    mkdirSync(projectsDir,{recursive:true})
+    try{mkdirSync(dir)}catch(e){
+     if(e.code==='EEXIST')throw Error('That project already exists. Choose a different name.')
+     throw e
+    }
+   }else mkdirSync(dir,{recursive:true})
   }
   requireThat(isAbsolute(dir)&&!/^[/\\]{2}/.test(dir)&&statSync(dir,{throwIfNoEntry:false})?.isDirectory(),'Choose an existing local project folder using its full path.')
   dir=realpathSync(dir)
@@ -198,14 +274,30 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
  }
  if(!projects.length)project({name:'Playground'})
  for(const s of sessions.values()){
+  delete s.preview
+  if(s.draft){s.unsent=[{key:randomUUID(),text:s.draft,attachments:s.draftAttachments}];delete s.draft;delete s.draftAttachments}
   if(!['read','edit','auto'].includes(s.mode))s.mode=s.mode==='full'||s.mode===undefined?'edit':'read'
   if((running(s)||s.status==='error')&&endTracking(s,s.updatedAt))changed(s)
   if(running(s)){finishTurn(s);s.status='error';s.messages.push({role:'notice',text:'Studio stopped during this task. Check the project before continuing.'});changed(s)}
  }
+ // Expose the wait, never the approval contents. One agent can have
+ // several pending requests, including during a child turn.
+ function waiting(s,agent,active){
+  if([...requests.values()].some(r=>r.s===s&&r.agent===agent))return
+  s.events.push({kind:'approval',id:agent,active,t:Math.max(0,(Date.now()-s.createdAt)/1000)})
+  changed(s)
+ }
+ function clearRequest(key){
+  const r=requests.get(key)
+  if(!r)return
+  requests.delete(key)
+  waiting(r.s,r.agent,false)
+  version++
+ }
  function closeRequests(s){
   for(const [id,r] of requests)if(r.s===s){
    rpc?.reply(r.id,r.request.kind==='questions'?{answers:{}}:{decision:'decline'})
-   requests.delete(id)
+   clearRequest(id)
   }
  }
  function forget(s){
@@ -213,21 +305,36 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
   for(const [thread,owner] of owners)if(owner===s)owners.delete(thread)
   runtime.delete(s.id)
  }
- function holdQueue(s,item=queues.get(s.id)){
-  if(item){
-   s.draft=item.prompt.text||item.prompt.labels[0].name
-   s.draftAttachments=item.prompt.labels
-   queues.delete(s.id)
+ function card({key,model,effort,mode,prompt}){
+  return {key,model,effort,mode,text:prompt.text,attachments:prompt.labels}
+ }
+ function draftCard(item){
+  const {mode,...draft}=card(item)
+  return draft
+ }
+ function holdQueue(s){
+  held.add(s)
+  s.unsent=[...(s.unsent||[]),...(queues.get(s.id)||[]).map(draftCard)]
+  queues.delete(s.id)
+ }
+ function dispatch(s){
+  const list=queues.get(s.id)
+  if(!list?.length||steering.has(s.id)||s.status!=='idle')return
+  const next=list.shift()
+  try{startSession(next)}catch(e){
+   list.unshift(next);holdQueue(s);s.messages.push({role:'notice',text:msg(e)});changed(s)
   }
  }
  function failed(s,reason){
   if(!running(s))return
   endTracking(s,Date.now())
   finishTurn(s);forget(s);s.status='error';holdQueue(s)
+  if(unattended)void releasePreviews(s.id)
   s.messages.push({role:'notice',text:reason})
   changed(s)
  }
  function disconnected(error){
+  void releasePreviews()
   rpc=null;models=[];limits=null;account={state:'offline',error:msg(error)}
   for(const s of sessions.values())failed(s,account.error)
   owners.clear();runtime.clear();requests.clear();version++
@@ -269,12 +376,14 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
   let request={key}
   if(['item/commandExecution/requestApproval','item/fileChange/requestApproval'].includes(method)){
    request={key,kind:method.includes('commandExecution')?'command':'file',reason:p.reason||'',command:p.command||'',path:p.grantRoot||p.cwd||'',host:p.networkApprovalContext?.host}
-   if(request.kind==='file')request.changes=runtime.get(s.id)?.patches?.get(p.itemId)||[]
+   if(request.kind==='file')request.changes=runtime.get(s.id)?.patches?.get(p.threadId+':'+p.itemId)||[]
   }else if(method==='item/tool/requestUserInput'){
    if(p.questions.some(q=>q.isSecret))return rpc.reply(id,{answers:{}})
    request={key,kind:'questions',questions:p.questions}
   }else return rpc.reject(id,'Unsupported tool in Studio')
-  requests.set(key,{id,s,request});version++
+  const agent=runtime.get(s.id).tracker.idFor(p.threadId)
+  waiting(s,agent,true)
+  requests.set(key,{id,s,agent,request});version++
  }
  function resolveRequest({id,key,allow,answers}){
   const r=requests.get(key)
@@ -284,7 +393,27 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
    response.answers=Object.create(null)
    for(const q of r.request.questions)if(field(answers?.[q.id],4000))response.answers[q.id]={answers:[field(answers[q.id],4000)]}
   }else response.decision=allow===true?'accept':'decline'
-  rpc.reply(r.id,response);requests.delete(key);version++
+  rpc.reply(r.id,response);clearRequest(key)
+ }
+ function worker(s,rt,threadId,follow){
+  if(!rt||!threadId||threadId===s.threadId||owners.has(threadId)&&owners.get(threadId)!==s)return
+  owners.set(threadId,s)
+  if(!follow||!rt.applied||!rpc?.followWorker||rt.following.has(threadId))return
+  rt.following.add(threadId)
+  const applied=rt.applied,started=s.messages.findLast(m=>m.role==='user'&&!m.steered)?.startedAt
+  rpc.followWorker(threadId).then(turn=>{
+   if(!turn||runtime.get(s.id)!==rt||rt.applied!==applied||owners.get(threadId)!==s)return
+   if(turn.startedAt!=null&&turn.startedAt<Math.floor(started/1000))return
+   // Never replay the worker's inherited conversation or an aggregate diff.
+   for(const item of turn.items||[]){
+    if(item.type==='fileChange'&&item.status==='completed'&&!applied.has(threadId+':'+item.id))
+     notify('item/completed',{threadId,turnId:turn.id,item})
+   }
+  }).catch(()=>{
+   // Older providers can send child events directly but refuse to rejoin.
+   // Keep routing them, and allow a later lifecycle update to retry.
+   rt.following.delete(threadId)
+  })
  }
  function notify(method,p={}){
   if(method==='account/rateLimits/updated'){limits=limited(p.rateLimits);version++;return}
@@ -292,14 +421,19 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
    if(rpc&&!connecting)void connect()
    return
   }
-  if(method==='serverRequest/resolved'){for(const [k,r] of requests)if(r.id===p.requestId){requests.delete(k);version++}return}
+  if(method==='serverRequest/resolved'){for(const [k,r] of requests)if(r.id===p.requestId)clearRequest(k);return}
   if(method==='thread/started'){
+   if(!p.thread?.id)return
    const source=p.thread.source
    const parent=p.thread.parentThreadId||(source?.subAgent||source?.subagent)?.thread_spawn?.parent_thread_id
-   if(parent&&owners.has(parent))owners.set(p.thread.id,owners.get(parent))
+   const owner=owners.get(parent)
+   if(parent&&(!owner||owners.has(p.thread.id)&&owners.get(p.thread.id)!==owner))return
+   if(parent&&p.threadId&&p.threadId!==p.thread.id&&owners.get(p.threadId)!==owner)return
+   if(owner)worker(owner,runtime.get(owner.id),p.thread.id,true)
   }
-  const thread=p.threadId||p.thread?.id,s=owners.get(thread)
+  const thread=eventThread(method,p),s=owners.get(thread)
   if(!s)return
+  if(method!=='thread/started'&&thread!==p.threadId&&owners.get(p.threadId)!==s)return
   const rt=runtime.get(s.id)
   if(!rt)return
   if(thread===s.threadId){
@@ -321,21 +455,38 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
     return
    }
   }
-  if(p.item?.type==='collabAgentToolCall')for(const id of [...(p.item.receiverThreadIds||[]),...Object.keys(p.item.agentsStates||{})])owners.set(id,s)
-  if(p.item?.agentThreadId)owners.set(p.item.agentThreadId,s)
+  if(method==='thread/closed')rt.following.delete(thread)
+  if(p.item?.type==='collabAgentToolCall'){
+   const item=p.item
+   for(const id of new Set([...(item.receiverThreadIds||[]),...Object.keys(item.agentsStates||{})])){
+    const follow=item.status==='completed'&&['spawnAgent','resumeAgent','followupTask'].includes(item.tool)
+    worker(s,rt,id,follow)
+   }
+  }
+  if(p.item?.type==='subAgentActivity'){
+   const target=p.item.agentThreadId
+   if(owners.has(target)&&owners.get(target)!==s)return
+   worker(s,rt,target,['started','interacted'].includes(p.item.kind))
+  }
+  // Replayed snapshots can race the live completion in either order. Avoid
+  // overwriting newer snippets with a duplicate from the older snapshot.
+  if(p.item?.type==='fileChange'&&rt.applied?.has(thread+':'+p.item.id))return
   if(trackSnippet(s,rt.tracker.idFor(thread),method,p))changed(s)
   if(p.item?.type==='fileChange'){
-   if(method==='item/started')rt.patches.set(p.item.id,p.item.changes)
+   const key=thread+':'+p.item.id
+   if(method==='item/started')rt.patches.set(key,p.item.changes)
    if(method==='item/completed'){
-    rt.patches.delete(p.item.id)
-    if(p.item.status==='completed'&&!rt.hasDiff&&!rt.applied.has(p.item.id)){
-     rt.applied.add(p.item.id)
-     s.diff=(s.diff+patchText(rt.cwd,p.item.changes||[])).slice(0,350000)
-     changed(s)
+    rt.patches.delete(key)
+    if(p.item.status==='completed'&&!rt.applied.has(key)){
+     rt.applied.add(key)
+     if(!rt.hasDiff){
+      s.diff=(s.diff+patchText(rt.cwd,p.item.changes||[])).slice(0,350000)
+      changed(s)
+     }
     }
    }
   }
-  if(method==='item/fileChange/patchUpdated')rt.patches.set(p.itemId,p.changes)
+  if(method==='item/fileChange/patchUpdated')rt.patches.set(thread+':'+p.itemId,p.changes)
   rt.tracker.accept(method,p)
   if(thread!==s.threadId)return
   if(method==='turn/started'){
@@ -363,17 +514,14 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
     holdQueue(s);s.messages.push({role:'notice',text:'Stopped.'})
    }
    s.status='idle';changed(s);save()
-   const next=queues.get(s.id)
-   if(next){
-    queues.delete(s.id)
-    try{startSession(next)}catch(e){holdQueue(s,next);s.messages.push({role:'notice',text:msg(e)});changed(s)}
-   }
+   if(unattended)void releasePreviews(s.id)
+   dispatch(s)
   }
  }
  function chooseModel(model,prompt){
   const choice=models.find(m=>m.id===model)||(!model&&(models.find(m=>m.default)||models[0]))
   requireThat(choice,'Select an available model.')
-  requireThat(choice.audio||!prompt.labels.some(file=>file.audio),'This model does not accept audio. Choose an audio-capable model or send a silent clip.')
+  requireThat(choice.audio||!prompt.labels.some(file=>file.audio),'This model does not accept audio. Reopen the clip to transcribe it locally.')
   return choice
  }
  function startSession(request){
@@ -389,6 +537,7 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
   const {text,labels,input}=prompt
   const s=previous||{id:randomUUID(),project:p.id,title:(text||labels[0].name).replace(/\s+/g,' ').slice(0,64),createdAt:Date.now(),messages:[],events:[],threadId:null}
   s.model=choice.id;s.effort=choice.efforts.includes(effort)?effort:choice.effort;s.mode=mode
+  held.delete(s)
   s.status='running';s.diff='';s.snippets={}
   s.messages.push({role:'user',text,attachments:labels,startedAt:Date.now(),eventStart:s.events.length})
   sessions.set(s.id,s);changed(s);save()
@@ -399,19 +548,22 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
   let rt=runtime.get(s.id)
   const access=permissions(s.mode)
   if(!rt){
-   const common={cwd:p.path,model:s.model,modelProvider:'openai',...access.thread}
+   const common={cwd:p.path,model:s.model,modelProvider:'openai',developerInstructions:PREVIEW_GUIDE,...access.thread}
    const response=s.threadId?await client.call('thread/resume',{...common,threadId:s.threadId}):await client.call('thread/start',common)
    requireThat(acceptsPermissions(s.mode,response)&&response.thread?.id&&(!s.threadId||response.thread.id===s.threadId),permissionError)
    s.threadId=response.thread.id
    owners.set(s.threadId,s)
-   const tracker=studioEvents({rootId:s.threadId,restore:s.events.slice(),clock:()=>Math.max(0,(Date.now()-s.createdAt)/1000),emit:event=>{s.events.push(event);changed(s)}})
-   rt={tracker,completed:new Set(),patches:new Map()};runtime.set(s.id,rt);changed(s)
+   const tracker=studioEvents({rootId:s.threadId,cwd:p.path,restore:s.events.slice(),clock:()=>Math.max(0,(Date.now()-s.createdAt)/1000),emit:event=>{if(event.kind==='usage')event.model=s.model;s.events.push(event);changed(s)},onPreview:({result,folder,primaryURL})=>{
+    rememberPreview(s,result)
+    s.preview={url:primaryURL,folder}
+   }})
+   rt={tracker,completed:new Set(),patches:new Map(),following:new Set()};runtime.set(s.id,rt);changed(s)
   }
   if(s.status==='stopping'){finishTurn(s);holdQueue(s);s.status='idle';s.messages.push({role:'notice',text:'Stopped before sending.'});changed(s);return}
   rt.replies=new Map();rt.cwd=p.path;rt.applied=new Set();rt.hasDiff=false;rt.tracker.resetTurn()
   const params={threadId:s.threadId,input,cwd:p.path,model:s.model,effort:s.effort,...access.turn}
   const result=await client.call('turn/start',params,60000)
-  if(running(s)&&!rt.turnId&&!rt.completed.has(result.turn.id)){rt.turnId=result.turn.id;if(s.status==='stopping')await interrupt(s)}
+  if(running(s)&&!rt.turnId&&!rt.completed.has(result.turn.id)){rt.turnId=result.turn.id;version++;if(s.status==='stopping')await interrupt(s)}
  }
  async function interrupt(s){
   const rt=runtime.get(s.id)
@@ -420,31 +572,92 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
   try{await rpc.call('turn/interrupt',{threadId:s.threadId,turnId:rt.turnId})}
   catch(e){rt.stopping=null;if(running(s)){s.status='running';changed(s);throw e}}
  }
+ function swarmTarget(s){
+  if(s.status!=='running'||!runtime.get(s.id)?.turnId||[...requests.values()].some(r=>r.s===s))return
+  const original=s.messages.findLast(m=>m.role==='user'&&!m.steered)
+  if(original&&!original.swarmHard&&!/\b(swarm|crew|team|squad)\b/i.test(original.text))return original
+ }
  function state({id,since}){
   if(since===version)return {version}
   const s=sessions.get(id)
-  const queued=queues.get(id),pending=queued?.prompt
-  const session=s?{...summary(s),createdAt:s.createdAt,messages:s.messages,events:s.events,diff:s.diff,snippets:s.snippets||{},draft:s.draft,draftAttachments:s.draftAttachments,queued:pending?.text||pending?.labels[0].name,queuedMode:queued?.mode,queuedAttachments:pending?.labels,request:[...requests.values()].find(r=>r.s===s)?.request}:null
+  const queue=(queues.get(id)||[]).map(card),queued=queues.get(id)?.[0],pending=queued?.prompt,draft=s?.unsent?.[0]
+  const session=s?{...summary(s),createdAt:s.createdAt,messages:s.messages,events:s.events,diff:s.diff,preview:s.preview,snippets:s.snippets||{},queue,unsent:s.unsent,draft:draft?.text||draft?.attachments?.[0]?.name,draftAttachments:draft?.attachments,queued:pending?.text||pending?.labels[0].name,queuedMode:queued?.mode,queuedAttachments:pending?.labels,request:[...requests.values()].find(r=>r.s===s)?.request}:null
+  if(session)session.canSwarm=!!swarmTarget(s)
   const waiting=new Set([...requests.values()].map(r=>r.s))
-  return {version,account,models,limits,projects,session,storageError,chats:[...sessions.values()].map(s=>({...summary(s),pendingApproval:waiting.has(s)})).sort((a,b)=>b.updatedAt-a.updatedAt)}
+  const folders=projects.map(projectInfo)
+  return {version,account,models,limits,projects:folders,session,storageError,chats:[...sessions.values()].map(s=>({...summary(s),pendingApproval:waiting.has(s)})).sort((a,b)=>b.updatedAt-a.updatedAt)}
  }
  async function action(method,body={}){
   if(method==='state')return state(body)
   if(method==='project')return project(body)
-  if(method==='send')return startSession({...body,prompt:preparePrompt(body)})
-  if(method==='queue'){
+  if(method==='delete'){
    const s=sessions.get(body.id)
-   requireThat(s&&s.status==='running'&&!queues.has(s.id),'Only one follow-up can be queued during a task.')
-   const {id,model,effort}=body
-   const mode=permissionMode(body,s)
-   const prompt=preparePrompt(body),choice=chooseModel(model,prompt)
-   queues.set(id,{id,model:choice.id,effort,mode,confirmFullAccess:mode==='full',prompt});version++;return {id:s.id}
+   requireThat(s,'Chat not found.')
+   requireThat(!running(s)&&!steering.has(s.id),'Stop the running task before deleting this chat.')
+   forget(s);queues.delete(s.id);sessions.delete(s.id)
+   changed();save()
+   await releasePreviews(s.id)
+   return {}
   }
-  if(method==='unqueue'){
-   const s=sessions.get(body.id)
-   if(body.draft&&s){delete s.draft;delete s.draftAttachments}
-   else queues.delete(body.id)
-   changed(s);return {}
+  if(method==='send'){requireThat(!steering.has(body.id),'Steering in progress.');return startSession({...body,prompt:preparePrompt(body)})}
+  if(['queue','steer','unqueue','move'].includes(method)){
+   const {id,model,effort,key}=body,s=sessions.get(id)
+   requireThat(s&&!steering.has(id),'Chat unavailable or steering in progress.')
+   const list=(body.draft?s.unsent:queues.get(id))||[]
+   const index=list.findIndex(item=>item.key===key)
+   if(method==='unqueue'||method==='move'){
+    requireThat(index>=0,'Message already sent or removed.')
+    const [item]=list.splice(index,1)
+    if(method==='move')list.splice(Math.max(0,index+(body.up?-1:1)),0,item)
+    changed(s);save();return {}
+   }
+   requireThat(!body.draft&&(!key||index>=0),'Message no longer queued.')
+   requireThat(s.status==='running'||(method==='steer'&&s.status==='idle'),'Chat is not running.')
+   // A Swarm hard steer is bound to the original message. A late click
+   // must never consume a queue card or start a new turn on its own.
+   let original,item=list[index]
+   if(method==='steer'&&body.swarmHard===true){
+    original=swarmTarget(s)
+    requireThat(!key&&original&&original.startedAt===body.startedAt,'Swarm hard is unavailable for this turn.')
+    item={mode:s.mode,prompt:preparePrompt({text:SWARM_HARD})}
+   }
+   if(!item){
+    const mode=permissionMode(body,s),prompt=preparePrompt(body),choice=chooseModel(model,prompt)
+    item={key:randomUUID(),id,model:choice.id,effort,mode,confirmFullAccess:mode==='full',prompt}
+   }
+   if(method==='steer'){
+    requireThat(item.mode===s.mode,'Match the running permissions to steer, or queue for later.')
+    chooseModel(s.model,item.prompt)
+    requireThat(![...requests.values()].some(r=>r.s===s),'Resolve the pending request before steering.')
+    const expectedTurnId=runtime.get(id)?.turnId
+    if(expectedTurnId){
+     // Completion can arrive before the RPC reply. Reserve this turn until
+     // the card has either been consumed or returned to the queue.
+     steering.add(id)
+     try{
+      const result=await rpc.call('turn/steer',{threadId:s.threadId,expectedTurnId,input:item.prompt.input})
+      if(result.turnId===expectedTurnId){
+       if(index>=0)list.splice(index,1)
+       if(s.unsent)s.unsent=s.unsent.filter(d=>d.key!==item.key)
+       if(original)original.swarmHard=true
+       else s.messages.push({role:'user',steered:true,text:item.prompt.text,attachments:item.prompt.labels,startedAt:Date.now()})
+       changed(s);save();return {id}
+      }
+     }catch(e){
+      if(!/no (?:active|running) turn|turn.*(mismatch|match|finished|ended|not active|not found|completed|no longer)|expected.*turn/i.test(msg(e)))throw e
+     }finally{steering.delete(id);dispatch(s)}
+    }
+   }
+   requireThat(!original,'This turn finished before Swarm hard could start.')
+   if(index<0){
+    requireThat(list.length<5,'Up to five follow-ups can be queued.')
+    list.push(item)
+    if(!held.has(s)&&(s.status==='running'||s.status==='idle'))queues.set(id,list)
+    else (s.unsent??=[]).push(draftCard(item))
+   }
+   changed(s);save();dispatch(s)
+   if(held.has(s))return {id,key:item.key,notice:'Turn stopped, saved as unsent'}
+   return {id,key:item.key,notice:method==='steer'?'Turn finished, queued instead':undefined}
   }
   if(method==='answer'){resolveRequest(body);return {}}
   if(method==='stop'){
@@ -462,5 +675,5 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
   }
   throw Error('Unknown action.')
  }
- return {connect,action,close(){save();rpc?.close()}}
+ return {connect,action,workspaceOpen,close(){const stopped=releasePreviews();save(3);rpc?.close();return stopped}}
 }

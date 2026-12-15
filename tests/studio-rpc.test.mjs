@@ -11,6 +11,7 @@ async function connected(t,callbacks={}){
   child.stdin.on('data',bytes=>sent.push(JSON.parse(bytes.toString())))
   const rpc=codexRPC({
     ...callbacks,onDisconnect:error=>errors.push(error),
+    isolation:()=>({args:[],env:{}}),
     spawnImpl:(_exe,args,options)=>{
       assert.deepEqual(args,['app-server','--stdio'])
       assert.equal(options.shell,false)
@@ -26,6 +27,23 @@ async function connected(t,callbacks={}){
   assert.deepEqual(sent[1],{method:'initialized'})
   return {rpc,child,send,sent,errors}
 }
+
+test('worker subscription rejoins without changing settings and reads only the latest turn',async t=>{
+  const {rpc,send,sent}=await connected(t)
+  const pending=rpc.followWorker('child')
+  const resume=sent.at(-1)
+  assert.equal(resume.method,'thread/resume')
+  assert.deepEqual(resume.params,{threadId:'child',excludeTurns:true})
+  send({id:resume.id,result:{thread:{id:'child'}}})
+  await new Promise(resolve=>setImmediate(resolve))
+  const list=sent.at(-1)
+  assert.equal(list.method,'thread/turns/list')
+  assert.deepEqual(list.params,{threadId:'child',limit:1,sortDirection:'desc',itemsView:'full'})
+  const turn={id:'latest',items:[{type:'fileChange',id:'patch'}]}
+  send({id:list.id,result:{data:[turn]}})
+  assert.deepEqual(await pending,turn)
+  assert(!sent.some(m=>m.method==='turn/start'))
+})
 
 test('Codex stdio routes interleaved replies, server requests and stream events',async t=>{
   const messages=[]
@@ -62,4 +80,31 @@ test('Codex stdio rejects unknown requests, times out calls, and closes pending 
   await assert.rejects(pending,/Lost connection/)
   await assert.rejects(rpc.call('test'),/not connected/)
   assert.equal(errors.length,1)
+})
+
+test('Codex runs without Orca session variables or Orca skills',async t=>{
+  const {mkdtempSync,mkdirSync,writeFileSync,rmSync}=await import('node:fs')
+  const {tmpdir}=await import('node:os')
+  const {join}=await import('node:path')
+  const {codexIsolation}=await import('../adapters/studio-rpc.mjs')
+  const home=mkdtempSync(join(tmpdir(),'larp-home-'))
+  t.after(()=>rmSync(home,{recursive:true,force:true}))
+  for(const name of ['orca-cli','orchestration','imagegen']){
+    mkdirSync(join(home,'.agents','skills',name),{recursive:true})
+    writeFileSync(join(home,'.agents','skills',name,'SKILL.md'),'---\nname: '+name+'\n---\n')
+  }
+  const {args,env}=codexIsolation({PATH:'/bin',ORCA_AGENT_SESSION_ID:'x',orca_pairing_code:'y'},home)
+  assert.deepEqual(env,{PATH:'/bin'})
+  assert.equal(args[0],'-c')
+  assert.match(args[1],/^skills\.config=\[/)
+  assert.ok(args[1].includes(JSON.stringify(join(home,'.agents','skills','orca-cli','SKILL.md'))))
+  assert.ok(args[1].includes('orchestration'))
+  assert.ok(!args[1].includes('imagegen'))
+  const preview=codexIsolation({},join(home,'missing')).args
+  assert.deepEqual(preview.filter((_,i)=>i%2===0),['-c','-c','-c'])
+  const [command,list,approval]=preview.filter((_,i)=>i%2===1)
+  assert.match(command,/^mcp_servers\.larp_preview\.command=/)
+  assert.match(list,/^mcp_servers\.larp_preview\.args=/)
+  assert.ok(list.includes('preview-mcp.mjs'))
+  assert.equal(approval,'mcp_servers.larp_preview.default_tools_approval_mode="approve"')
 })

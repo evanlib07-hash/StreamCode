@@ -1,0 +1,96 @@
+/* "$ larp log": one row per version, newest first, in a pane below the preview. */
+.sc-log,.sc-diffpane{display:flex;flex-direction:column;min-height:0;overflow:hidden;border:1px solid var(--tm-line);padding:6px 10px;font:400 11px/1.6 var(--tm-font);color:var(--tm-ink);background:var(--tm-bg)}
+.sc-log[hidden],.sc-diffpane[hidden]{display:none}
+.sc-log-head{display:flex;align-items:center;gap:10px;flex:none}
+.sc-log-title{color:var(--tm-dim);white-space:pre;overflow:hidden;text-overflow:ellipsis}
+.sc-log button,.sc-snapshot button{font:inherit;color:inherit;background:transparent;border:0;border-radius:0;padding:0;cursor:pointer}
+.sc-log .sc-play-build{margin-left:auto;flex:none;padding:0 6px;border:1px solid var(--tm-line);color:var(--tm-ink);line-height:18px}
+.sc-log .sc-play-build:hover,.sc-log .sc-play-build.sc-stop-build{border-color:var(--tm-dim);background:var(--tm-sel)}
+.sc-chips{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--tm-line) transparent}
+.sc-log .sc-version{
+ display:grid;grid-template-columns:3.5ch 5ch minmax(4ch,8ch) minmax(0,26ch) minmax(max-content,1fr);column-gap:1.5ch;align-items:baseline;
+ width:100%;text-align:left;white-space:nowrap;padding:0 4px;margin:0 -4px;box-sizing:content-box;max-width:calc(100% - 8px);line-height:18px
+}
+.sc-version b{font-weight:400;color:var(--author)}
+.sc-version code{font:inherit;color:var(--tm-dim)}
+.sc-version em{font-style:normal;text-transform:lowercase;overflow:hidden;text-overflow:ellipsis}
+.sc-version span{overflow:hidden;text-overflow:ellipsis}
+.sc-version small{display:flex;gap:1ch;font-size:inherit}
+.sc-verdict{font-style:normal;color:var(--tm-dim)}
+.sc-log{container:log/inline-size}
+@container log (width < 370px){
+ .sc-version small :is(ins,del){display:none}
+ .sc-log .sc-version{column-gap:1ch}
+}
+@container sc-layout (width < 600px){
+ [data-visualization=broadcast] .sc-log .sc-chips .sc-version{grid-template-columns:auto minmax(0,7ch) minmax(0,1fr) auto}
+ [data-visualization=broadcast] .sc-log .sc-chips .sc-version small{display:flex;gap:2px}
+ [data-visualization=broadcast] .sc-log .sc-version :is(ins,del){display:none}
+}
+.sc-version small::after{content:"\00a0";width:1ch}
+.sc-version ins,.sc-snapshot .sc-add,.sc-diffpane .sc-add,.sc-edit ins{color:var(--tm-add);text-decoration:none}
+.sc-version del,.sc-snapshot .sc-del,.sc-diffpane .sc-del,.sc-edit del{color:var(--tm-del);text-decoration:none}
+.sc-log .sc-version:hover{background:#141814}
+
+.sc-log .sc-version[aria-pressed=true]{background:var(--tm-sel)}
+.sc-log .sc-version[aria-pressed=true] small::after{content:"▶";color:var(--tm-ink)}
+.sc-log .sc-version.sc-linked{background:color-mix(in srgb,var(--author) 12%,var(--tm-bg))}
+.sc-log .sc-version.sc-fresh{animation:sc-row-flash 1.2s steps(1) 1}
+@keyframes sc-row-flash{0%,40%{background:color-mix(in srgb,var(--author) 30%,var(--tm-bg))}}
+.sc-diffpane>div{white-space:pre;overflow:hidden;text-overflow:ellipsis}
+.sc-diffpane .sc-ctx{opacity:.5}
+.sc-reviewing>.sc-crew{display:none}
+
+/* Reviewing: the clip plays in the preview with a top bar and a dashed outline. */
+.sc-snapshot{position:absolute;inset:var(--sc-head,0px) 0 0;z-index:1;margin:0;background:var(--tm-bg)}
+.sc-snapshot :is(img,video){position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.sc-changes{position:absolute;pointer-events:none;z-index:1}
+.sc-clipbar{
+ position:absolute;left:0;right:0;top:0;z-index:2;display:flex;align-items:center;gap:12px;
+ padding:3px 10px;background:#0b0c0bd9;border-bottom:1px solid var(--tm-line);white-space:nowrap;
+ font:400 11px/18px var(--tm-font);color:var(--tm-ink)
+}
+.sc-clipbar>b{font-weight:400;color:var(--author);flex:none}
+.sc-clip-title{overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;min-width:0}
+.sc-progress{flex:1 1 60px;min-width:40px;position:relative;height:2px;background:var(--tm-line)}
+.sc-progress i{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--author)}
+.sc-clipbar time{color:var(--tm-dim);flex:none;font-variant-numeric:tabular-nums}
+.sc-steps{display:flex;gap:4px;flex:none}
+.sc-clipbar button,.sc-clipbar kbd{border:1px solid var(--tm-line);padding:0 5px;line-height:16px;font:inherit;color:var(--tm-ink)}
+.sc-clipbar button:disabled{color:var(--tm-line);cursor:default}
+.sc-clipbar button:not(:disabled):hover{border-color:var(--tm-dim);background:var(--tm-sel)}
+.sc-clipbar .sc-live{flex:none;border:0;padding:0;display:flex;gap:5px;align-items:center}
+.sc-clipbar .sc-live:hover kbd{border-color:var(--tm-dim);background:var(--tm-sel)}
+.sc-viewing :is(.sc-feed,.sc-effects,.sc-status){display:none}
+
+/* Edits, idle activity and change outlines. */
+.sc-feed,.sc-effects{position:absolute;z-index:2;pointer-events:none}
+.sc-feed{left:10px;bottom:10px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;max-width:min(380px,100% - 20px)}
+.sc-manual:not(.sc-overlay-shown) :is(.sc-feed,.sc-effects){display:none}
+.sc-manual .sc-feed{bottom:calc(var(--sc-head) + 10px)}
+.sc-edit{display:flex;align-items:baseline;gap:1ch;padding:1px 8px;max-width:100%;border-left:2px solid var(--author);background:#0b0c0bd9;color:var(--tm-ink);font:400 11px/18px var(--tm-font)}
+.sc-edit b{font-weight:400;color:var(--author);text-transform:lowercase}
+.sc-edit :is(b,span){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc-edit small{display:flex;flex:none;gap:1ch;margin-left:1ch;font-size:inherit}
+.sc-edit.sc-gone{opacity:0}
+.sc-game .sc-edit.sc-linked{background:color-mix(in srgb,var(--author) 14%,#0b0c0b)}
+.sc-effects{inset:0}
+.sc-activity{position:absolute;right:10px;bottom:10px;max-width:calc(100% - 20px);padding:1px 8px;background:#0b0c0bd9;color:var(--tm-dim);border:1px solid var(--tm-line);font:400 11px/18px var(--tm-font);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sc-change{position:absolute;border:1px dashed var(--author);pointer-events:none}
+.sc-change span{position:absolute;bottom:-9px;right:6px;padding:0 4px;background:var(--tm-bg);color:var(--author);font:400 10px/16px var(--tm-font);white-space:nowrap}
+@media(prefers-reduced-motion:no-preference){
+ .sc-edit{transition:opacity .35s}
+ .sc-activity{animation:sc-fade .3s linear 4.4s forwards}
+ .sc-effects>.sc-change{animation:sc-fade .4s linear 1.6s both}
+}
+@media(prefers-reduced-motion:reduce){
+ .sc-effects>.sc-change{display:none}
+ .sc-log .sc-version.sc-fresh{animation:none}
+}
+@keyframes sc-fade{to{opacity:0}}
+@container game (max-width:530px){
+ .sc-feed{left:6px}
+ .sc-feed .sc-edit:nth-child(n+3){display:none}
+ .sc-clipbar{gap:8px;padding-inline:6px}
+ .sc-clipbar time,.sc-steps{display:none}
+}

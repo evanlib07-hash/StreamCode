@@ -6,6 +6,7 @@ import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {setImmediate as settle} from 'node:timers/promises'
 import {createStudio} from '../adapters/studio.mjs'
+import {streamStats} from '../shared/stream-stats.js'
 
 const modes={
  read:['read-only','readOnly','on-request','user'],
@@ -31,7 +32,7 @@ function verify(thread,turn,mode){
  assert.deepEqual(turn.sandboxPolicy,expected)
 }
 
-async function fixture(t){
+async function fixture(t,followWorker){
  const home=mkdtempSync(join(tmpdir(),'larp-permissions-')),projectsDir=join(home,'projects'),db=join(home,'chats.json')
  const calls=[],replies=[]
  let api,studio,project,turn=0,threadId
@@ -59,7 +60,7 @@ async function fixture(t){
  }
  function transport(events){
   api=events
-  return {start(){},close(){},reply(id,result){replies.push([id,result])},reject(){throw Error('Unexpected rejection')},
+  return {start(){},close(){},followWorker,reply(id,result){replies.push([id,result])},reject(){throw Error('Unexpected rejection')},
    async call(method,p){
     calls.push([method,p])
     switch(method){
@@ -211,6 +212,65 @@ test('automatic review never auto-accepts fallback requests, and mismatched sett
  assert.equal(f.methods('turn/start').length,1)
  assert.equal(f.methods('turn/interrupt').length,1)
  assert.deepEqual(f.replies.at(-1),['two',{decision:'decline'}])
+})
+
+test('parallel worker edits reach Main and chats.json once, even across the subscription boundary',async t=>{
+ const followed=[]
+ const edit=path=>({type:'fileChange',id:'same',status:'completed',changes:[{path,kind:{type:'add'},diff:'one\n'}]})
+ const f=await fixture(t,async thread=>{
+  followed.push(thread)
+  return {id:'early',items:[{type:'agentMessage',text:'Worker private reply'},edit(thread+'.js')]}
+ })
+ const id=await f.send(),parentThreadId=f.methods('turn/start')[0].threadId
+ f.notify('thread/started',{thread:{id:'sky',parentThreadId,agentNickname:'Nova'}})
+ f.notify('item/completed',{item:{type:'collabAgentToolCall',tool:'spawnAgent',id:'s1',status:'completed',receiverThreadIds:['sky']}})
+ f.notify('item/completed',{item:{type:'subAgentActivity',id:'s2',kind:'started',agentThreadId:'road',agentPath:'root/Scout'}})
+ f.notify('item/completed',{threadId:'sky',item:edit('sky.js')})
+ f.notify('item/completed',{item:edit('lead.js')})
+ await settle()
+ assert.deepEqual(followed,['sky','road'])
+ f.notify('item/completed',{item:{...edit('road.js'),agentThreadId:'road'}})
+ f.notify('item/completed',{threadId:'road',item:edit('road.js')})
+ f.notify('item/completed',{item:{...edit('wheel.js'),id:'wheel',agentThreadId:'road'}})
+ f.notify('turn/diff/updated',{diff:'diff --git a/road.js b/road.js\n+++ b/road.js\n+aggregate'})
+ f.done()
+ const s=await f.state(id)
+ const {agents}=streamStats(s.events)
+ assert.deepEqual(agents.map(a=>[a.name,a.files]),[['Codex',1],['Nova',1],['Scout',2]])
+ const saved=JSON.parse(f.history()).sessions.find(chat=>chat.id===id)
+ const edits=saved.events.filter(e=>e.kind==='file')
+ assert.equal(edits.length,4)
+ for(const [i,path] of ['lead.js','sky.js','wheel.js'].entries()){
+  assert.equal(edits.find(e=>e.path===path).id,agents[i].id)
+  assert.equal(saved.snippets[agents[i].id].name,path)
+ }
+ assert.equal(edits.find(e=>e.path==='road.js').id,agents[2].id)
+ assert(!f.history().includes('Worker private reply'))
+})
+
+test('late worker snapshots and foreign envelopes cannot move edits between turns or chats',async t=>{
+ let finishSnapshot
+ const f=await fixture(t,()=>new Promise(resolve=>{finishSnapshot=resolve}))
+ const id=await f.send()
+ const first=f.methods('turn/start')[0].threadId
+ f.notify('thread/started',{thread:{id:'child',parentThreadId:first}})
+ f.done()
+ await f.send({id})
+ const item={type:'fileChange',id:'late',status:'completed',changes:[{kind:{type:'add'},path:'old.js',diff:'old'}]}
+ finishSnapshot({id:'old',items:[item]})
+ await settle()
+ const other=await f.send()
+ const second=f.methods('turn/start').at(-1).threadId
+ f.notify('thread/started',{thread:{id:'child',parentThreadId:second}})
+ f.notify('item/completed',{item:{...item,agentThreadId:'child'}})
+ for(const chat of [id,other]){
+  const s=await f.state(chat)
+  assert.equal(s.events.filter(e=>e.kind==='file').length,0)
+  assert.deepEqual(s.snippets,{})
+ }
+ f.notify('item/completed',{threadId:'child',item})
+ assert.equal((await f.state(id)).events.filter(e=>e.kind==='file').length,1)
+ assert.equal((await f.state(other)).events.filter(e=>e.kind==='file').length,0)
 })
 
 test('reviewing a file change exposes its proposal only for the corresponding agent and turn',async t=>{
