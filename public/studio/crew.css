@@ -51,6 +51,15 @@
  [data-visualization=terminal] .sc-crew .crew-card[data-testing=true]{grid-template-columns:minmax(7ch,19ch) minmax(0,1fr) 6ch}
 }
 .sc-crew .crew-phase{color:var(--tm-dim)}
+.sc-crew .crew-card.crew-back .crew-phase{color:var(--crew-ink);font-size:.88em}
+@media(prefers-reduced-motion:no-preference){
+ .sc-crew .crew-cards .crew-card[data-phase=active]{animation:crew-arrive .35s ease-out}
+ .sc-crew .crew-cards .crew-card.crew-back{animation:crew-return .85s ease-out}
+ .sc-crew .crew-cards .crew-card[data-phase=retired]{animation:crew-retire .55s ease-in forwards;pointer-events:none}
+ @keyframes crew-arrive{from{opacity:0;transform:translateY(5px)}}
+ @keyframes crew-return{from{background:color-mix(in srgb,var(--crew-ink) 38%,transparent);filter:brightness(1.65);transform:translateY(5px)}}
+ @keyframes crew-retire{to{opacity:0;transform:translateX(-12px);visibility:hidden}}
+}
 .sc-crew [data-phase=active] .crew-phase{color:var(--tm-ink)}
 .sc-crew [data-phase=crashed] .crew-phase{color:var(--tm-del)}
 .sc-crew .crew-tok{font-variant-numeric:tabular-nums}

@@ -45,6 +45,7 @@ export function timeline(events,images,duration=1200,live=false){
   if(kind==='handoff')beat(kind,u.name+' → '+(units.get(e.to)?.name||e.to))
   if(kind==='crash'){u.status='crashed';u.task=e.reason||'Crashed';u.errors++;beat(kind,u.name+' offline')}
   if(kind==='finish'){u.status='done';u.task='Complete';beat(kind,u.name+' done')}
+  if(kind==='retire'){u.status='retired';beat(kind,u.name+' left')}
  }
  return function frame(t,speed=10,now=t/speed){
   if(t<previousTime)reset()

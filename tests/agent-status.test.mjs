@@ -50,3 +50,53 @@ test('delegation uses known topics without exposing a private prompt or command'
  assert.doesNotMatch(JSON.stringify(events),/PrivateFile/)
  assert.equal(streamStats(events).agents[1].task,'Planning camera')
 })
+
+function fixture(){
+ const events=[]
+ let next=1
+ const tracker=studioEvents({emit:e=>events.push(e),rootId:'root',clock:()=>events.length})
+ const tell=(method,p={},threadId='root')=>tracker.accept(method,{threadId,...p})
+ const item=(fields,threadId='root',done=true)=>tell(done?'item/completed':'item/started',
+  {item:{id:String(next++),status:done?'completed':'inProgress',...fields}},threadId)
+ const join=(id,name)=>tell('thread/started',{thread:{id,parentThreadId:'root',agentNickname:name}})
+ const stats=()=>streamStats(events)
+ tell('turn/started')
+ join('old','Nova')
+ return {events,tracker,tell,item,join,stats}
+}
+
+test('continuing handoffs keep identity and color, and a closed crew stays in history',()=>{
+ const {events,tracker,tell,item,stats}=fixture()
+ const original=stats().agents[1]
+ tell('turn/completed',{},'old')
+ tracker.resetTurn()
+ const call={type:'collabAgentToolCall',receiverThreadIds:['old']}
+ item({...call,tool:'followupTask',prompt:'Polish the camera'})
+ tell('turn/started',{},'old')
+ const reused=stats().agents[1]
+ for(const key of ['name','color','id'])assert.equal(reused[key],original[key])
+ assert.equal(reused.task,'Planning camera')
+ assert.equal(reused.status,'active')
+ assert.equal(events.filter(e=>e.resumed).length,1)
+ assert.equal(events.filter(e=>e.kind==='handoff'&&e.task==='Back on it').length,1)
+ tell('turn/completed',{},'old')
+ item({...call,tool:'closeAgent'})
+ tell('thread/closed',{},'old')
+ assert.equal(events.filter(e=>e.kind==='retire').length,1)
+ assert.equal(stats().agents[1].status,'retired')
+ assert.equal(stats().spawned,1)
+ assert.equal(stats().crewCount,0)
+})
+
+test('a rebuild announcement retires only the untouched prior crew, without copying private text',()=>{
+ const {events,tracker,tell,item,join,stats}=fixture()
+ join('audio','Echo')
+ for(const id of ['old','audio'])tell('turn/completed',{},id)
+ tracker.resetTurn()
+ join('mesh','Geo')
+ item({type:'subAgentActivity',agentThreadId:'audio',kind:'interacted'})
+ item({type:'agentMessage',text:'**New crew for the 3D rebuild** in PrivateProject'})
+ assert.deepEqual(stats().agents.map(a=>[a.name,a.status]),[['Codex','active'],['Nova','retired'],['Echo','active'],['Geo','active']])
+ assert.equal(stats().crewCount,2)
+ assert.doesNotMatch(JSON.stringify(events),/PrivateProject/)
+})

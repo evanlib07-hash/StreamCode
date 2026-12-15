@@ -38,12 +38,12 @@ export function updateTask(agent,e,time,target){
  }else if(e.kind==='testing'){
   agent.testing=!!e.active&&agent.status==='active'
   agent.testNote=words(e.note)||'Testing the game'
- }else if(e.kind==='finish'||e.kind==='crash'){
+ }else if(e.kind==='finish'||e.kind==='crash'||e.kind==='retire'){
   agent.testing=false
  }else if(e.kind==='assignment')agent.assignment=words(e.task)||agent.assignment
  else if(e.kind==='approval')agent.approval=e.active
  else if(e.kind==='handoff'){
-  if(target)target.assignment=words(e.area)||words(e.task)||target.assignment
+  if(target&&e.task!=='Back on it')target.assignment=words(e.area)||words(e.task)||target.assignment
   agent.action='Coordinating the crew'
  }else if(e.kind==='focus')agent.step=words(e.note)||'Updating the preview'
  else if(e.kind==='ship'){
@@ -103,7 +103,7 @@ function updateTokens(agent,stats,e){
 }
 
 export function streamStats(events=[],now,running=true){
- const stats={cost:0,estimated:false,agents:[],input:0,output:0,total:0,active:0,finished:0,failed:0,spawned:0,
+ const stats={cost:0,estimated:false,agents:[],input:0,output:0,total:0,active:0,finished:0,failed:0,spawned:0,crewCount:0,
   tools:0,edits:0,files:0,added:0,removed:0,elapsed:0,build:null,history:[0]}
  const limit=Number.isFinite(now)?seconds(now):Infinity
  const rows=new Map(),files=new Set(),colors=new Set()
@@ -159,12 +159,14 @@ export function streamStats(events=[],now,running=true){
     a[field]+=n;stats[field]+=n
    }
   }
-  if((kind==='finish'||kind==='crash')&&a.status==='active'){
+  if(kind==='spawn'&&e.resumed)a.wokeAt=time
+  if((kind==='finish'||kind==='crash'||kind==='retire')&&a.status==='active'){
    a.elapsed+=Math.max(0,time-row.opened)
    a.ended=time
    a.status=kind==='finish'?'done':'crashed'
    if(e.reason)a.task=e.reason
   }
+  if(kind==='retire'){a.status='retired';a.retiredAt=time}
  }
  stats.elapsed=running&&limit!==Infinity?limit:last
  stats.files=files.size
@@ -178,8 +180,9 @@ export function streamStats(events=[],now,running=true){
   }else{
    stats.agents.push(a)
    stats.spawned++
+   if(a.status!=='retired')stats.crewCount++
    if(a.status==='active')stats.active++
-   else if(a.status==='done')stats.finished++
+   else if(a.status==='done'||a.status==='retired')stats.finished++
    else stats.failed++
   }
  }

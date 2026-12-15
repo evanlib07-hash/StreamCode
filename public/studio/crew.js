@@ -78,6 +78,7 @@ function activity(agent,events,elapsed,patch){
    case 'testing':text=e.active?e.note:'Testing ended';break
    case 'build':text=(e.ok?'Passed · ':'Failed · ')+e.label;break
    case 'spawn':text='Started';break
+   case 'retire':text='Left the crew';break
    case 'finish':text='Done';break
    case 'crash':text=e.reason||'Stopped';break
   }
@@ -120,6 +121,8 @@ function navigate(list,event){
 
 // One line per agent in a top-style table: AGENT  TASK  STATE  TOK.
 function phase(a,last,elapsed){
+ if(a.status==='retired')return 'leaving'
+ if(!a.testing&&a.status==='active'&&elapsed-a.wokeAt<4)return 'back on it'
  if(a.status==='done')return 'done'
  if(a.status==='crashed')return 'stopped'
  if(a.testing)return 'testing'
@@ -139,6 +142,7 @@ function line(el){
   el.dataset.agent=a.id
   el.dataset.phase=a.status
   el.dataset.testing=String(!!a.testing)
+  el.classList.toggle('crew-back',a.status==='active'&&elapsed-a.wokeAt<4)
   put(who,a.testing?'▶ '+a.name+' · testing':a.name||primary)
   put(file,a.task)
   file.title=a.task
@@ -206,10 +210,11 @@ export function crew(root,choose,replay=false){
  }
  return (stats,picked,events=[],snippets={})=>{
   // Only the scripted race replay has a separate narrator outside the crew.
-  const agents=replay&&stats.agents.length>1?stats.agents.slice(1):stats.agents
+  const agents=(replay&&stats.agents.length>1?stats.agents.slice(1):stats.agents)
+    .filter(a=>a.status!=='retired'||motion.matches&&stats.elapsed-a.retiredAt<.7)
   const shotFor=id=>events.findLast(e=>e.id===id&&(e.kind==='shot'||e.kind==='ship')&&e.file)
-  const focus=stats.agents.find(a=>a.id===picked)
-  metric(subagents,String(stats.spawned))
+  const focus=stats.agents.find(a=>a.id===picked&&a.status!=='retired')
+  metric(subagents,String(stats.crewCount))
   metric(tokens,stats.total.toLocaleString('en-US'))
   metric(cost,(stats.estimated?'≈':'')+'$'+stats.cost.toFixed(2))
   cost.title=stats.estimated?'Estimated token cost in USD, excluding discounts. Actual billing may differ.':'Reported cost in USD'

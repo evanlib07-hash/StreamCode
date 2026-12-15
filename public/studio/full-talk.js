@@ -130,7 +130,10 @@ export function fullTalk({header,stage,voice,lab,showMain,privacy,talk,replay=fa
    for(const el of previous.values())el.remove()
   }
   if(sample)put(q('.ft-sample p'),sample.prompt)
-  if(usage)put(stats,usage.spawned+' subagent'+(usage.spawned===1?'':'s')+'   ·   '+usage.total.toLocaleString('en-US')+' tokens   ·   '+(usage.estimated?'≈':'')+'$'+usage.cost.toFixed(2))
+  if(usage){
+   const count=usage.crewCount
+   put(stats,count+' subagent'+(count===1?'':'s')+'   ·   '+usage.total.toLocaleString('en-US')+' tokens   ·   '+(usage.estimated?'≈':'')+'$'+usage.cost.toFixed(2))
+  }
   const shipped=session?.events.findLast(e=>e.kind==='ship')
   const key=shipped&&session.id+'-'+shipped.t
   if(key!==lastShip){

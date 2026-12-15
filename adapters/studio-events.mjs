@@ -101,25 +101,38 @@ export function studioEvents({emit,leadId='lead',clock,rootId,restore=[],onPrevi
  const meter=makeMeter(),people=new Map(),active=new Set(),totals=new Map(),fills=new Map()
  const started=new Set(),completed=new Set(),delegated=new Set()
  const tests=new Map()
+ const retired=new Set(),priorCrew=new Set()
  const post=(id,kind,fields={})=>emit(meter({t:clock(),id,kind,...fields}))
  const idFor=thread=>!thread||thread===rootId?leadId:workerId(thread)
  for(const e of restore){
   const m=meter(e)
-  if(e.kind==='spawn')people.set(e.id,{name:e.name,role:e.role,color:e.color,parent:e.parent})
+  if(e.kind==='spawn'){
+   people.set(e.id,{name:e.name,role:e.role,color:e.color,parent:e.parent})
+   retired.delete(e.id)
+  }
+  if(e.kind==='retire')retired.add(e.id)
   if(e.kind==='usage')totals.set(e.id,m.agent)
   if(e.kind==='context')fills.set(e.id,e.fill)
   if(e.kind==='handoff')delegated.add(e.to)
  }
  function join(id,parent=leadId,name,role){
+  priorCrew.delete(id)
   if(active.has(id))return
+  const resumed=people.has(id)&&id!==leadId
   if(!people.has(id)){
    const n=people.size
    people.set(id,id===leadId?{name:'Codex',role:'Lead',parent:null,color:colors[0]}:{
     name:label(name,'Agent '+Math.max(1,n)),role:label(role,'Worker'),parent,color:colors[1+Math.max(0,n-1)%(colors.length-1)]
    })
   }
-  active.add(id)
-  post(id,'spawn',people.get(id))
+  active.add(id);retired.delete(id)
+  post(id,'spawn',{...people.get(id),...(resumed&&{resumed:true})})
+  if(resumed)post(people.get(id).parent||leadId,'handoff',{to:id,task:'Back on it'})
+ }
+ function retire(id){
+  if(id===leadId||retired.has(id)||!people.has(id))return
+  active.delete(id);tests.delete(id);retired.add(id)
+  post(id,'retire')
  }
  function stop(id,reason){
   if(!active.delete(id))return
@@ -174,11 +187,12 @@ export function studioEvents({emit,leadId='lead',clock,rootId,restore=[],onPrevi
    const target=idFor(thread),status=states[thread]?.status
    const spawn=item.tool==='spawnAgent',send=['sendMessage','sendInput','resumeAgent','followupTask'].includes(item.tool)
    if(status==='notFound'||target===id)continue
-   if(!people.has(target)||status==='running'||status==='pendingInit'||(send&&item.tool!=='sendMessage'&&!status))join(target,id)
+   if(['closeAgent','interruptAgent'].includes(item.tool)||status==='shutdown'){retire(target);continue}
+   if(!people.has(target)||status==='running'||status==='pendingInit'||(send&&!active.has(target)&&!status))join(target,id)
    if(spawn||send)handoff(id,target,spawn?'Delegate task':'Follow up',assignment(item.prompt))
    if(status==='errored')stop(target,'Task failed')
-   else if(status==='interrupted'||item.tool==='interruptAgent')stop(target,'Interrupted')
-   else if(status==='completed'||status==='shutdown'||item.tool==='closeAgent')stop(target)
+   else if(status==='interrupted')stop(target,'Interrupted')
+   else if(status==='completed')stop(target)
   }
  }
  function preview(id,item){
@@ -224,6 +238,13 @@ export function studioEvents({emit,leadId='lead',clock,rootId,restore=[],onPrevi
   else started.add(key)
   const tool=(tool,task)=>{if(first)post(id,'tool',{tool,task})}
   switch(item.type){
+   case 'agentMessage':
+    // Some providers expose the lead's rebuild announcement, but no close
+    // event. Never retire a new or already resumed worker in this turn.
+    if(done&&id===leadId&&/^\s*(?:\*{1,2})?(?:new|fresh) (?:crew|team) (?:for|on|to)\b/im.test(item.text||'')){
+     for(const worker of priorCrew)retire(worker)
+    }
+    break
    case 'commandExecution':{
     const cmd=command(item)
     tool(cmd.tool,cmd.task)
@@ -257,7 +278,8 @@ export function studioEvents({emit,leadId='lead',clock,rootId,restore=[],onPrevi
     if(item.kind==='started'||item.kind==='interacted'){
      join(target,id,file(item.agentPath))
      handoff(id,target,item.kind==='started'?'Delegate task':'Follow up')
-    }else stop(target,item.kind==='interrupted'?'Interrupted':null)
+    }else if(['closed','retired','shutdown','interrupted'].includes(item.kind))retire(target)
+    else stop(target)
     break
    }
   }
@@ -293,7 +315,11 @@ export function studioEvents({emit,leadId='lead',clock,rootId,restore=[],onPrevi
    itemUpdate(id,p.item,method==='item/completed')
   }else if(method==='error'&&!p.willRetry)stop(id,'Task failed')
   else if(method==='thread/status/changed'&&p.status?.type==='systemError')stop(id,'Session error')
-  else if(method==='thread/closed')stop(id)
+  else if(method==='thread/closed')id===leadId?stop(id):retire(id)
  }
- return {accept,idFor,resetTurn(){started.clear();completed.clear();tests.clear();primaryURL=undefined;previewURLs.clear()}}
+ return {accept,idFor,resetTurn(){
+  started.clear();completed.clear();tests.clear();primaryURL=undefined;previewURLs.clear()
+  priorCrew.clear()
+  for(const id of people.keys())if(id!==leadId&&!retired.has(id))priorCrew.add(id)
+ }}
 }
