@@ -69,8 +69,16 @@ try{
     const ink=r>g+75&&b>g+45?'pink':g>r+75&&b>r+30?'green':null
     if(!ink)continue
     total++
-    targets.forEach(({x,diamond},j)=>{
-     const dx=Math.abs((i%w+.5)/scale-x),dy=Math.abs((Math.floor(i/w)+.5)/scale-120)
+    targets.forEach(({x,diamond,clip},j)=>{
+     const dx=Math.abs((i%w+.5)/scale-x),y=(Math.floor(i/w)+.5)/scale
+     if(clip){
+      // The lower sides of the Lives trapezoid slope away from both corners.
+      const edge=70-.4*(y-300)
+      if(y>349&&y<366&&dx>=edge&&dx<edge+7)rings[j][ink]++
+      if(y>355&&y<370&&dx>=62&&dx<=73)rings[j].corners++
+      return
+     }
+     const dy=Math.abs(y-120)
      const distance=diamond?dx+dy:Math.hypot(dx,dy)
      if(distance>=54&&distance<=68)rings[j][ink]++
      if(dx>50&&dx<=63&&dy>50&&dy<=63)rings[j].corners++
@@ -93,7 +101,9 @@ try{
  await focus('a','#round','outline')
  await focus('a','#tilt','outline')
  await focus('a','#clipped','outline')
+ await capture('clipped',[{x:850,clip:true}])
  await focus('a','#speed','box')
+ assert.equal(await frame.locator('[data-larp-clip]').count(),0)
  await frame.locator('#speed').evaluate(el=>{el.style.left='820px'})
  await page.waitForFunction(()=>boxes.a.style==='outline'&&boxes.a.rect.x===820)
  await focus('a','#large','outline')
@@ -126,6 +136,14 @@ try{
  await capture('offscreen')
  await focus('a','#missing','edge')
  await clear('a')
+
+ await page.emulateMedia({reducedMotion:'no-preference'})
+ await page.evaluate(()=>send({larp:'focus',id:'a',selector:'#tilt',reduced:false,color:'#ff00bf'}))
+ const tilt=frame.locator('#tilt')
+ await frame.waitForFunction(()=>document.querySelector('#tilt').getAnimations().some(a=>a.effect.getTiming().iterations===Infinity))
+ assert.equal(await tilt.evaluate(el=>getComputedStyle(el).outlineStyle),'solid')
+ await clear('a')
+ await frame.waitForFunction(()=>document.getAnimations().length===0&&!document.querySelector('[data-larp-outline]'))
  assert.deepEqual(errors,[])
  console.log('Passed auto/forced highlights, fitted SVG and PNG silhouettes, shared colors, moving canvas, reduced motion, cleanup and offscreen direction.')
 }finally{

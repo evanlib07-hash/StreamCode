@@ -160,8 +160,8 @@
   }
   function irregular(el,css){
     if(el instanceof SVGElement||css.clipPath!=='none'||el instanceof HTMLImageElement&&transparent(el))return true
-    const radius=css.borderTopLeftRadius
-    if(radius.endsWith('%')?parseFloat(radius)>=50:parseFloat(radius)>=Math.min(el.offsetWidth,el.offsetHeight)/2)return true
+    const corners=[css.borderTopLeftRadius,css.borderTopRightRadius,css.borderBottomLeftRadius,css.borderBottomRightRadius]
+    if(corners.some(r=>r.endsWith('%')?parseFloat(r)>=50:parseFloat(r)>0&&parseFloat(r)>=Math.min(el.offsetWidth,el.offsetHeight)/2))return true
     for(let node=el;node;node=node.parentElement){
       const style=node===el?css:getComputedStyle(node)
       if(style.rotate&&style.rotate!=='none'&&style.rotate!=='0deg')return true
@@ -260,29 +260,74 @@
   // a private property so the game's transform/animation and inline CSS survive.
   const painted=new Map()
   let serial=0
+  // A CSS clip also clips an element's own outline and drop shadows. Stamp
+  // just the clip on a transparent layer and subtract its interior. The page
+  // keeps the real element, its event handlers and its stacking order.
+  function clipped(agents){
+    const layer=document.createElement('span')
+    layer.setAttribute('aria-hidden','true')
+    layer.setAttribute('data-larp-clip','')
+    const root=layer.attachShadow({mode:'closed'})
+    let width=0,filter='',merge=''
+    agents.forEach((agent,i)=>{
+      width+=stroke(agent)
+      filter+='<feMorphology in="SourceAlpha" operator="dilate" radius="'+Math.round(width)+'" result="mask"/>'+
+       '<feFlood flood-color="'+agent.color+'"/><feComposite in2="mask" operator="in" result="ring'+i+'"/>'
+      merge='<feMergeNode in="ring'+i+'"/>'+merge
+    })
+    root.innerHTML='<style>:host{all:initial!important;pointer-events:none!important;position:fixed!important;z-index:2147483647!important}'+
+      'i{display:block;position:fixed;filter:url(#rim)}b{display:block;background:white;width:100%;height:100%}</style>'+
+      '<svg width="0" height="0"><filter id="rim" color-interpolation-filters="sRGB" x="-50%" y="-50%" width="200%" height="200%">'+
+      filter+'<feMerge>'+merge+'</feMerge><feComposite in2="SourceAlpha" operator="out"/></filter></svg><i><b></b></i>'
+    document.documentElement.append(layer)
+    const rules=root.querySelector('style').sheet.cssRules
+    let last
+    return {layer,ink:root.querySelector('i'),sync({rect:r,clipPath}){
+      const next=[r.x,r.y,r.w,r.h,clipPath].join()
+      if(last===next)return
+      last=next
+      Object.assign(rules[1].style,{left:r.x+'px',top:r.y+'px',width:r.w+'px',height:r.h+'px'})
+      rules[2].style.clipPath=clipPath
+    }}
+  }
   function decorate(groups){
     for(const [el,d] of painted){
       if(groups.get(el)?.key===d.key)continue
       for(const animation of d.animations)animation.cancel()
-      d.sheet.remove()
+      d.clip?.layer.remove()
+      d.sheet?.remove()
       if(d.original===null)el.removeAttribute('data-larp-outline')
       else el.setAttribute('data-larp-outline',d.original)
       painted.delete(el)
     }
     for(const [el,{key,agents}] of groups){
-      if(painted.has(el))continue
+      if(painted.has(el)){
+        painted.get(el).clip?.sync(groups.get(el))
+        continue
+      }
+      const id=String(++serial),original=el.getAttribute('data-larp-outline')
+      if(groups.get(el).clipPath!=='none'){
+        const clip=clipped(agents)
+        clip.sync(groups.get(el))
+        el.setAttribute('data-larp-outline',id)
+        const animations=agents[0].reduced?[]:[
+          clip.ink.animate({opacity:[0,1]},{duration:150}),
+          clip.ink.animate({opacity:[1,.8]},{delay:150,duration:1250,direction:'alternate',iterations:Infinity})
+        ]
+        painted.set(el,{key,original,clip,animations})
+        continue
+      }
       const sheet=document.createElement('style')
       sheet.setAttribute('data-larp-outline-sheet','')
-      const id=String(++serial),original=el.getAttribute('data-larp-outline')
       const rule='[data-larp-outline="'+id+'"]'
       const prop='--larp-stroke'
       sheet.textContent='@property '+prop+'{syntax:"<number>";inherits:true;initial-value:1}'+rule+'{}'
       const css=getComputedStyle(el)
-      const shape=el instanceof SVGElement||el instanceof HTMLImageElement||css.clipPath!=='none'
+      const shape=el instanceof SVGElement||el instanceof HTMLImageElement
       const base=shape?css.filter:css.boxShadow
       el.setAttribute('data-larp-outline',id)
       document.head.append(sheet)
-      const style=sheet.sheet.cssRules[1].style
+      const style=sheet.sheet.cssRules[sheet.sheet.cssRules.length-1].style
       const px=n=>'calc('+n+'px * var('+prop+',1))'
       const layers=[]
       let width=0
@@ -360,7 +405,7 @@
       }
       const style=highlight(target,rect,el,css,shape)
       if(el&&style==='outline'&&!target.collapsed){
-        if(!groups.has(el))groups.set(el,{agents:[],key:scale+'|'+css.clipPath})
+        if(!groups.has(el))groups.set(el,{agents:[],rect,clipPath:css.clipPath,key:scale+'|'+(css.clipPath!=='none')})
         const group=groups.get(el)
         group.agents.push(target)
         group.key+='|'+target.color+target.visualization+target.reduced
@@ -483,7 +528,7 @@
       else{
         const {selector,rect,collapsed}=data
         const mark=typeof selector==='string'&&/^[23]d:/.test(selector)?selector.slice(3):undefined
-        const color=/^#[0-9a-f]{6}$/i.test(data.color)?data.color:'#68c9ff'
+        const color=typeof data.color==='string'&&/^#[0-9a-f]{6}$/i.test(data.color)?data.color:'#68c9ff'
         const style=['box','outline'].includes(data.style)?data.style:'auto'
         const visualization=['arcade','broadcast'].includes(data.visualization)?data.visualization:'terminal'
         const reduced=data.reduced===true||matchMedia('(prefers-reduced-motion:reduce)').matches
