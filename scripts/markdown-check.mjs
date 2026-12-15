@@ -15,7 +15,7 @@ try{
   'body{--fg:#e5e7eb;--dim:#949ba7;--accent:#6193de;--code:#15171a;--line:#31363d;color:var(--fg);background:#202224;--mono:Consolas,monospace;font:15px/1.6 system-ui;margin:20px}*{box-sizing:border-box}'+
   readFileSync('public/studio/markdown.css','utf8')})
  await page.addScriptTag({type:'module',content:readFileSync('public/studio/markdown.js','utf8')+
-  '\nwindow.renderMessage=renderMessage'})
+  '\nwindow.renderMessage=renderMessage;window.protectLinks=protectLinks'})
  await page.waitForFunction(()=>window.renderMessage!=null)
  const input=[
   '### Preview is ready',
@@ -53,6 +53,15 @@ try{
  assert.equal(await page.locator('ol ul li').count(),2)
  assert.equal(await page.locator('li input:checked').count(),1)
  assert.equal(await page.locator('a').getAttribute('href'),'https://example.org/pages_(web)')
+ await page.evaluate(()=>{
+  const root=document.querySelector('#other')
+  protectLinks(root,v=>v.includes('sam@example.org'))
+  renderMessage(root,{role:'assistant',text:'[profile](https://example.org/sam%40example.org)'})
+ })
+ const link=page.locator('#other a')
+ assert.equal(await link.getAttribute('href'),null,'hover cannot expose the destination')
+ await page.evaluate(()=>protectLinks(document.querySelector('#other'),null))
+ assert.equal(await link.getAttribute('href'),'https://example.org/sam%40example.org')
  assert(await page.locator('.md-keyword').count()>=3)
  await page.getByRole('button',{name:'Copy code'}).click()
  assert.equal(await page.evaluate(()=>window.copied),code)
