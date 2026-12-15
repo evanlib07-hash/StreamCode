@@ -72,7 +72,11 @@ try{
  await q('.sc-version').waitFor()
  await q('.crew-card').first().click()
  await q('.crew-close').click()
+ // Check the unfiltered value explicitly, then enable value masking again.
+ await page.keyboard.press('Control+Shift+h')
  assert((await page.content()).includes(project))
+ await page.keyboard.press('Control+Shift+h')
+ assert.equal(await q('.pv-toggle').getAttribute('aria-pressed'),'true')
  await q('#menu').click()
  await q('#account').click()
  await q('#sheet').waitFor()
@@ -108,7 +112,11 @@ try{
  await toggle.click()
  await q('#decision').waitFor()
  assert.equal(await q('#prompt').inputValue(),'PrivateDraft')
+ // Check the unfiltered value explicitly, then enable value masking again.
+ await page.keyboard.press('Control+Shift+h')
  assert((await page.content()).includes(project))
+ await page.keyboard.press('Control+Shift+h')
+ assert.equal(await q('.pv-toggle').getAttribute('aria-pressed'),'true')
  await page.getByText('Decline',{exact:true}).click()
  await q('#decision').waitFor({state:'hidden'})
  assert.equal(reply.decision,'decline')

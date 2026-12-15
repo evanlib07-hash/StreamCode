@@ -1,3 +1,4 @@
+import {originalText} from './private-text.js'
 // Full talk reuses the original composer. Switching modes never copies, sends
 // or loses a draft. In Stream safe that entire subtree lives off-document.
 export function talk({header,voice,privacy,showTalk,step,resume}){
@@ -52,8 +53,8 @@ export function talk({header,voice,privacy,showTalk,step,resume}){
   const pill=privacy.enabled?safe:compose
   const level=voice.listening?Math.min(1,voice.level*2):0
   pill.style.setProperty('--ft-level',level.toFixed(2))
-  const words=voice.partial||status.textContent
-  if(voice.active&&partial.textContent!==words){
+  const words=voice.partial||originalText(status)
+  if(voice.active&&originalText(partial)!==words){
    partial.textContent=words
    partial.scrollTop=partial.scrollHeight
   }

@@ -1,9 +1,10 @@
+import {originalText} from './private-text.js'
 import {storage} from './preferences.js'
 
 // The stage owns presentation only. The original composer, approval controls
 // and preview iframe stay mounted through every mode and segment change.
 const modeKey='full-talk'
-const put=(el,text)=>{if(el.textContent!==text)el.textContent=text}
+const put=(el,text)=>{if(originalText(el)!==text)el.textContent=text}
 const stages=['talk','plan','build']
 // Activity stays visible even in Stream safe. Use only fixed labels and the
 // current turn's counters. Tool arguments and paths never reach this line.

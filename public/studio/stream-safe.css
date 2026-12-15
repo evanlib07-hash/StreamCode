@@ -11,3 +11,39 @@ body.stream-safe :is(#rail,#room,#scrim,#board,#splitter,#back,.lc-close,.sc-sou
 @media(max-width:400px){
  .lc-safe[aria-pressed=true] svg{display:none}
 }
+
+/* Value masking is independent of hiding the entire chat. */
+.lc-right .pv-toggle svg{width:16px;height:16px}
+.lc-right .pv-toggle[aria-pressed=true]{
+ color:var(--acid);background:color-mix(in srgb,var(--acid) 8%,transparent);
+ box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acid) 28%,transparent)
+}
+body .pv-mask{
+ display:inline-flex;align-items:center;vertical-align:baseline;gap:.38em;padding:.05em .46em;
+ border:1px solid #ffffff2b;border-radius:5px;
+ background:repeating-linear-gradient(-55deg,#ffffff08 0 1px,transparent 1px 5px),#252a30;
+ color:#d4dbe2;font:550 clamp(11px,.86em,16px)/1.32 var(--sans);
+ letter-spacing:normal;white-space:nowrap;text-transform:none;text-shadow:none
+}
+body .pv-mask::before{
+ content:"";flex:none;width:.86em;height:.96em;background:currentColor;
+ clip-path:polygon(12% 39%,21% 39%,21% 25%,24% 15%,33% 5%,43% 1%,57% 1%,67% 5%,76% 15%,79% 25%,79% 39%,88% 39%,88% 97%,12% 97%,12% 39%,35% 39%,65% 39%,65% 25%,61% 16%,50% 13%,39% 16%,35% 25%,35% 39%)
+}
+body .pv-tail{display:none!important}
+body [data-private-link]{cursor:pointer}
+@media(max-width:1180px){
+ .lc-header .lc-right .pv-toggle{width:30px;flex:none;padding-inline:0}
+ .lc-right .pv-toggle span{display:none}
+}
+@media(max-width:900px){
+ .lc-header .lc-right .lc-safe span{display:none}
+ .lc-header .lc-right .lc-safe svg{display:block}
+}
+@media(max-width:610px){
+ #lc-bar:has(.pv-toggle) .lc-right :is(.pv-toggle,.lc-safe,.lc-style,.lc-ideas,.ft-history){width:26px;padding:0}
+ body.lc-on:has(#decision:not([hidden])) .lc-right .lc-review{position:absolute;top:var(--lc-head);right:8px;z-index:20}
+}
+@media(max-width:370px){
+ #lc-bar:has(.pv-toggle) .ft-switch button{padding-inline:5px}
+ #lc-bar:has(.pv-toggle) .lc-right .lc-close{font-size:11px}
+}

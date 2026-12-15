@@ -3,13 +3,16 @@ import {storage} from './preferences.js'
 import {splitter} from './resize.js'
 import {studioBoard} from './board.js'
 import {cast} from './stream-ui.js'
-import {renderMessage} from './markdown.js'
+import {hasPrivate} from '../../shared/private.js'
+import {renderMessage,protectLinks} from './markdown.js'
 import {clipType,clipTitle,videoDialog} from './video.js'
 import {mountIcons,badge,designs,icon,since,filesChanged,workLog} from './ui.js'
 import {modelPicker} from './model-picker.js'
 import {ideas} from './ideas.js'
 import {fullTalk} from './full-talk.js'
 import {talk} from './talk.js'
+import {privateInfo} from './private-info.js'
+import {originalText} from './private-text.js'
 import {streamSafety,studioNode as $} from './stream-safe.js'
 const attr=(el,key,value)=>el.setAttribute(key,String(value))
 const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n}
@@ -42,6 +45,10 @@ ideas({header:streamHeader,box,lab})
 const queueCount=node('small','','queue-count')
 queueCount.hidden=true;document.body.append(queueCount)
 const privacy=streamSafety({header:streamHeader,lab,showMain:()=>setStreaming(true),onChange:()=>{updateStream();renderQueue();resize()}})
+const protection=privateInfo({header:streamHeader,lab})
+const protectTargets=()=>protectLinks($('#conversation'),protection.enabled?hasPrivate:null)
+protectTargets()
+window.addEventListener('streamcode:hide-private',protectTargets)
 const full=fullTalk({header:streamHeader,stage:streamStage,voice,lab,showMain:()=>setStreaming(true),privacy,talk})
 const progress=$('#progress'),progressText=node('span')
 progress.append(progressText)
@@ -177,7 +184,26 @@ async function reconnect(){
  finally{reconnecting=false;warning()}
 }
 function toast(message){clearTimeout(toastTimer);$('#toast').hidden=false;$('#toast').textContent=message;toastTimer=setTimeout(()=>$('#toast').hidden=true,3000)}
-async function copy(value){try{await navigator.clipboard.writeText(value);toast('Copied')}catch{window.prompt('Copy this text',value)}}
+async function copy(value){
+ try{await navigator.clipboard.writeText(value)}
+ catch{
+  // A native prompt bypasses every Studio mask. Supply the original to the
+  // clipboard event directly, without selecting text or displaying a dialog.
+  let written=false
+  const send=e=>{
+   if(!e.clipboardData)return
+   e.preventDefault();e.clipboardData.setData('text/plain',value);written=true
+  }
+  document.addEventListener('copy',send)
+  try{document.execCommand('copy')}catch{}finally{document.removeEventListener('copy',send)}
+  if(!written){
+   if(protection.enabled){toast('Copy failed. Allow clipboard access and try again.');return false}
+   window.prompt('Copy this text',value)
+   return
+  }
+ }
+ toast('Copied')
+}
 function openSheet(title){
  voice.cancel()
  $('#sheet strong').textContent=title;content.replaceChildren()
@@ -285,7 +311,7 @@ function suggestProject(){
  nudge.hidden=!p?.hasIndex||keptDraft||loading||busy||reading||voice.active
  if(nudge.hidden)return
  const question=' already has a game. Start this in a new project?'
- if(suggestion.textContent!==p.name+question)suggestion.replaceChildren(node('strong',p.name),question)
+ if(originalText(suggestion)!==p.name+question)suggestion.replaceChildren(node('strong',p.name),question)
 }
 function showBoard(show,page){
  if(streamEnabled&&!show)return

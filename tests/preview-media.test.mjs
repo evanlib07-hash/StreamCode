@@ -54,7 +54,9 @@ test('the desktop package includes the preview process and all operator assets',
   assert(manifest.includes("'adapters/"+file+"'"),file+' missing in package')
   assert.equal((await fetch(url+'/adapters/'+file)).status,404)
  }
- for(const file of ['sidecar.js','player.js','presence.js','presence.css','timeline.js','timeline.css']){
+ assert(manifest.includes("'shared/private.js'"))
+ assert.equal((await fetch(url+'/shared/private.js')).status,200)
+ for(const file of ['private-info.js','private-fields.js','private-fields.css','private-text.js','sidecar.js','player.js','presence.js','presence.css','timeline.js','timeline.css']){
   assert(manifest.includes("'"+file+"'"),file+' missing in package')
   assert.equal((await fetch(url+'/studio/'+file)).status,200)
  }
