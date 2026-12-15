@@ -112,7 +112,10 @@ export function gamePlayer(holder,onLive=()=>{}){
     return
    case 'ready':
     if(typeof data.demo!=='boolean'||typeof data.connected!=='boolean'||!Array.isArray(data.files))return
-    live=data.waiting!==true;connected=data.connected;demo=data.demo
+    live=data.waiting!==true;connected=data.connected
+    // A waiting frame has no running game. Preserve the requested mode
+    // for the first real page, including a demo requested by Studio.
+    if(live)demo=data.demo
     files.clear()
     for(const path of data.files.slice(0,4096))if(typeof path==='string'&&path.length<=2048)files.add(path)
     break

@@ -14,12 +14,12 @@ const out=record<0?null:resolve(process.argv[record+1]||'.tmp/testing-qa')
 if(out)mkdirSync(out,{recursive:true})
 const dir=join(root,'Projects','Playground')
 mkdirSync(dir,{recursive:true})
-writeFileSync(join(dir,'index.html'),`<!doctype html><meta charset="utf-8">
+const firstScreen=`<!doctype html><meta charset="utf-8">
 <style>
  body{margin:0;height:100vh;display:grid;place-items:center;background:linear-gradient(#15244a,#27204a 70%,#34566e 70%,#172739 72%)}
  #runner{width:9vh;height:10vh;background:#ffbc68;box-shadow:inset 0 -2vh #f4735e;border:0;border-radius:8px}
 </style><button id="runner" aria-label="Jump"></button>
-<script>window.larpDemo=()=>()=>{}</script>`)
+<script>window.larpDemo=()=>()=>{}</script>`
 
 let notify,server,game,browserInstance
 function transport({onNotification}){
@@ -69,6 +69,19 @@ try{
  const notice=q('.sc-test-notice')
  finish(call('preview_start'),{url,dir,stopKey})
  await q('.sc-game[data-source=starting]').waitFor()
+ // A worker writes a module before the lead creates the entry page.
+ writeFileSync(join(dir,'jump.js'),'// Jump controls')
+ event('completed',{id:'worker-file',type:'fileChange',changes:[{path:join(dir,'jump.js'),kind:{type:'add'},diff:'+// Jump controls'}]})
+ const waiting=page.frameLocator('.sc-media iframe').getByRole('status')
+ await waiting.filter({hasText:'Waiting for the first game screen'}).waitFor()
+ assert(await q('.sc-mode').isHidden())
+ step('start','Checking jump controls')
+ await testing()
+ await waiting.click()
+ await notice.waitFor()
+ step('stop')
+ await q('.sc-mode').waitFor({state:'hidden'})
+ writeFileSync(join(dir,'index.html'),firstScreen)
  event('completed',{id:'edit',type:'fileChange',changes:[{path:join(dir,'index.html'),kind:{type:'update'},diff:'@@\n+jump()'}]})
  await demo()
  await runner.waitFor()
