@@ -3,10 +3,16 @@
 set -eu
 umask 077
 HERE=$(cd "$(dirname "$0")" && pwd)
-REPO=$(cat "$HERE/checkout")
-NODE=$(cat "$HERE/node-path")
 export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
-if [ -n "$NODE" ] && [ -x "$NODE" ]; then export PATH="$(dirname "$NODE"):$PATH"; fi
+if [ -d "$HERE/runtime" ]; then
+  REPO="$HERE/runtime"
+  export LARP_PROJECTS_DIR="$HOME/.local/share/Larp Code/Projects"
+  mkdir -p "$LARP_PROJECTS_DIR"
+else
+  REPO=$(cat "$HERE/checkout")
+  NODE=$(cat "$HERE/node-path")
+  if [ -n "$NODE" ] && [ -x "$NODE" ]; then export PATH="$(dirname "$NODE"):$PATH"; fi
+fi
 LOG="$HOME/Library/Logs/Larp Code.log"
 mkdir -p "$(dirname "$LOG")"
 cd "$REPO" 2>> "$LOG"

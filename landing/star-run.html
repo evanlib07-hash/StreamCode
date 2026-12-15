@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Star Run</title>
+  <link rel="stylesheet" href="../tests/fixtures/preview-video/orbit/scene.css">
+  <style>
+    :root { --build: 0; }
+    body { margin: 0; }
+    #game:focus-visible { outline: 2px solid #c7f8a0; outline-offset: -3px; }
+    #hud { top: 21px; left: 15px; transform: none; font-size: clamp(11px, 2vw, 15px); }
+    :root[data-phase="0"] #hud > :not(b),
+    :root:is([data-phase="1"], [data-phase="2"]) #hud > span { display: none; }
+    #game-work {
+      position: fixed;
+      inset: 8px;
+      border: 1px solid var(--agent);
+      box-shadow: inset 0 0 14px color-mix(in srgb, var(--agent) 22%, transparent);
+      pointer-events: none;
+    }
+    #game-work b {
+      position: absolute;
+      top: -1px;
+      right: -1px;
+      padding: 2px 5px;
+      background: var(--agent);
+      color: #101414;
+      font: 10px/1.45 monospace;
+    }
+    :root[data-phase="0"] #game-work { --agent: #ffc779; }
+    :root[data-phase="1"] #game-work { --agent: #c8fa75; inset: 19% 19% 20%; }
+    :root[data-phase="2"] #game-work { --agent: #75cfff; inset: 14% 3% 47% 75%; }
+    :root[data-phase="3"] #game-work { --agent: #dfb4ff; inset: 18% 15% 16%; }
+    :root[data-phase="2"] #game-work b { white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <canvas id="game" tabindex="0" aria-label="Star Run. Press Space or tap to boost."></canvas>
+  <div id="hud">
+    <b>STAR RUN</b>
+    <span>✦ <output>000</output></span>
+    <small>Space or tap to boost</small>
+  </div>
+  <div id="game-work" aria-hidden="true" hidden><b></b></div>
+  <script src="../tests/fixtures/preview-video/orbit/main.js"></script>
+  <script src="./star-run.js"></script>
+</body>
+</html>

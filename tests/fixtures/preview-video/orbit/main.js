@@ -78,6 +78,13 @@ function frame(now){
   if(i%37===0)star(x,y,3.5)
   else disk(x,y,.5+i%6*.16,i%3?'#b9ecff80':'#ffffffc0')
  }
+ if(build<3&&stars.length){
+  stars=[];points=0;score.value='000'
+ }
+ if(build<1){
+  requestAnimationFrame(frame)
+  return
+ }
  if(build>=2){
   planet(w*.82,h*.27,s*.077,['#fff7b8','#f49067','#933876','#32215e'])
   planet(w*.91,h*.4,s*.04,['#ffb7de','#9f72f4','#3a2369'])

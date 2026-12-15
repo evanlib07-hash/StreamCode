@@ -4,9 +4,11 @@
 
 Open **Larp Code Setup.exe** on a Windows x64 computer with Microsoft Edge WebView2 Runtime. The wizard installs the app for your Windows account and adds a Start menu shortcut. Leave **Open Larp Code** checked. This preview build is unsigned. The first launch checks for Node.js and Codex and installs missing components in your local app data folder. Complete any ChatGPT sign-in yourself.
 
-## Build the native Mac app
+## macOS desktop
 
-Use macOS 13 or later with Xcode Command Line Tools installed. Run `xcode-select --install` first if you need the tools. Quit any older Larp Code window after saving drafts, then run these commands from the repository root.
+For a direct download, open [Stream Code for macOS](<install/Stream Code for macOS.dmg>) and drag **Stream Code** to **Applications**. The preview disk image includes the runtime for Apple silicon and Intel Macs and requires macOS 13 or later. The app is locally signed and isn’t notarized. To rebuild the disk image on a Mac with Xcode Command Line Tools, run `sh packaging/build-mac.sh`.
+
+To build an app tied to your source checkout, use macOS 13 or later with Xcode Command Line Tools installed. Run `xcode-select --install` first if you need the tools. Quit any older Larp Code window after saving drafts, then run these commands from the repository root.
 
 ```sh
 sh desktop/mac/build.sh

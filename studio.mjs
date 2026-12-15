@@ -67,7 +67,7 @@ export async function serveStudio({port=0,home,projectsDir,transport}={}){
   projectsDir??=join(testDir,'Projects')
  }
  const local=process.env.LOCALAPPDATA||join(homedir(),'.local','share')
- projectsDir??=existsSync(join(root,'Larp Code.exe'))?join(local,'Larp Code','Projects'):join(root,'Projects')
+ projectsDir??=process.env.LARP_PROJECTS_DIR||(existsSync(join(root,'Larp Code.exe'))?join(local,'Larp Code','Projects'):join(root,'Projects'))
  home??=join(local,'Larp Code','Studio')
  const studio=createStudio({home,projectsDir,transport})
  const speech=createSpeech(join(home,'..','speech-models'))
