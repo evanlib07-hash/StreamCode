@@ -13,7 +13,7 @@ const base = key => missing.includes(key) ? standins : input
 const manifest = key => JSON.parse(readFileSync(`${base(key)}/${files[key]}`, 'utf8'))
 const preview = missing.length > 0
 if (preview) console.warn(`Stand-ins for ${missing.join(', ')}. All results are local previews.`)
-const dir = preview ? standins : input
+const dir = preview ? standins : `${tmp}/legacy`
 const out = `${dir}/out/larp-code-intro`
 for (const target of [tmp, `${dir}/out`, `${dir}/qa`]) mkdirSync(target, { recursive: true })
 

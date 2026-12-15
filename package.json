@@ -9,7 +9,8 @@
   },
   "scripts": {
     "start": "node setup.mjs",
-    "intro": "node scripts/intro/build.mjs",
+    "intro": "npm --prefix marketing/intro/remotion run render",
+    "intro:legacy": "node scripts/intro/build.mjs",
     "test": "node --test tests/*.test.mjs",
     "replay": "node scripts/stream-lab.mjs",
     "test:ui": "node scripts/stream-lab.mjs && node scripts/stream-lab-check.mjs && node scripts/sidecar-check.mjs && node scripts/studio-check.mjs && node scripts/markdown-check.mjs && node scripts/video-check.mjs && node scripts/composer-check.mjs && node scripts/effort-check.mjs && node scripts/styles-check.mjs && node scripts/stream-safe-check.mjs && node scripts/private-check.mjs && node scripts/three-check.mjs && node scripts/ideas-check.mjs && node scripts/talk-check.mjs && node scripts/full-talk-check.mjs && node scripts/outline-check.mjs && node scripts/three-outline-check.mjs && node scripts/overlay-check.mjs && node scripts/testing-check.mjs && node scripts/agent-status-check.mjs",
