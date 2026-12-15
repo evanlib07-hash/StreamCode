@@ -50,6 +50,15 @@ window.destination=0
 function draw(){
   ctx.resetTransform()
   ctx.clearRect(0,0,800,320)
+  if(window.pixelMode){
+    ctx.imageSmoothingEnabled=false
+    if(!window.collected){
+      window.larp?.outline?.('coin',ctx,moon,18,5,22,22)
+      ctx.drawImage(moon,18,5,22,22)
+    }
+    requestAnimationFrame(draw)
+    return
+  }
   offset=Math.min(window.destination,offset+8)
   ctx.setTransform(2,0,0,2,2*offset,0)
   window.larp?.outline?.('moon',ctx,moon,24,24,112,112)

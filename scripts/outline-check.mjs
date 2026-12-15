@@ -38,11 +38,11 @@ try{
   send({larp:'hello',scale,demo:false})
  },{origin:new URL(game.url).origin,scale})
  await frame.waitForFunction(s=>larp.scale===s,scale)
- async function focus(id,selector,expected,style='auto',color=pink){
+ async function focus(id,selector,expected,style='auto',color=pink,visualization='arcade'){
   await page.evaluate(target=>{
    delete boxes[target.id]
-   send({larp:'focus',visualization:'arcade',reduced:true,...target})
-  },{id,selector,color,style})
+   send({larp:'focus',reduced:true,...target})
+  },{id,selector,color,style,visualization})
   await page.waitForFunction(({id,expected})=>boxes[id]?.style===expected,{id,expected})
   return page.evaluate(id=>boxes[id],id)
  }
@@ -129,6 +129,31 @@ try{
  await focus('b','2d:moon','outline','auto',green)
  await capture('moved',[{x:800,shared:true}])
  await clear('a','b')
+ // Terminal strokes are narrower than one backing pixel on a magnified
+ // pixel-art canvas. Check both rings in both axes after the fit transform.
+ await frame.locator('canvas').evaluate(canvas=>{
+  canvas.width=80
+  canvas.height=32
+  canvas.style.imageRendering='pixelated'
+  window.pixelMode=true
+ })
+ await focus('a','2d:coin','outline','auto',pink,'terminal')
+ await focus('b','2d:coin','outline','auto',green,'terminal')
+ await capture('pixel-coin',[{x:685,shared:true}])
+ const ink=await frame.locator('canvas').evaluate(canvas=>{
+  const ctx=canvas.getContext('2d')
+  return [[17,16],[16,16],[29,4],[29,3]].map(([x,y])=>Array.from(ctx.getImageData(x,y,1,1).data))
+ })
+ // PNG sampling can differ by a few channel values across Chromium builds.
+ for(const [i,[r,g,b,a]] of ink.entries()){
+  assert(a>220&&(i%2?g>220&&r<35&&b>90:r>220&&g<35&&b>150),'Missing pixel ring '+i+' at '+[r,g,b,a])
+ }
+ await frame.evaluate(()=>{window.collected=true})
+ await page.waitForFunction(()=>boxes.a?.style==='edge'&&boxes.b?.style==='edge')
+ await capture('collected')
+ await frame.evaluate(()=>{window.collected=false})
+ await page.waitForFunction(()=>boxes.a?.style==='outline'&&boxes.b?.style==='outline')
+ await clear('a','b')
  const edge=await focus('a','#gone','edge')
  assert.equal(edge.hidden,true)
  assert.equal(edge.edge.x,0)
@@ -145,7 +170,7 @@ try{
  await clear('a')
  await frame.waitForFunction(()=>document.getAnimations().length===0&&!document.querySelector('[data-larp-outline]'))
  assert.deepEqual(errors,[])
- console.log('Passed auto/forced highlights, fitted SVG and PNG silhouettes, shared colors, moving canvas, reduced motion, cleanup and offscreen direction.')
+ console.log('Passed auto/forced highlights, fitted SVG and PNG silhouettes, shared colors, pixel-art pickup removal and return, motion, cleanup and offscreen direction.')
 }finally{
  await chrome?.close()
  host.close()

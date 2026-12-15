@@ -215,7 +215,8 @@
     const left=m.a*x+m.c*y+m.e+Math.min(m.a*w,0)+Math.min(m.c*height,0)
     const top=m.b*x+m.d*y+m.f+Math.min(m.b*w,0)+Math.min(m.d*height,0)
     const width=Math.abs(m.a*w)+Math.abs(m.c*height),tall=Math.abs(m.b*w)+Math.abs(m.d*height)
-    marks.set('2d:'+name,{x:left,y:top,w:width,h:tall,canvas,shape:'outline'})
+    const now=performance.now()
+    marks.set('2d:'+name,{x:left,y:top,w:width,h:tall,canvas,shape:'outline',drawn:now})
     later()
     if(!width||!tall||!agents.some(t=>t.style!=='box'))return false
 
@@ -234,28 +235,34 @@
     if(crop)brush.drawImage(image,a,b,c,d,0,0,mw,mh)
     else brush.drawImage(image,0,0,mw,mh)
     const {sx,sy}=canvasFit.get(canvas)||{sx:1,sy:1}
-    const now=performance.now(),rings=[]
-    let radius=0
+    const rings=[]
+    let rx=0,ry=0,dx=0,dy=0
     for(const t of agents)if(t.style!=='box'){
       const elapsed=now-t.since
-      radius+=stroke(t)*(t.reduced?1:Math.min(1,elapsed/150)*(.95+.08*Math.sin(elapsed/450)))
-      rings.push({radius,t})
+      const size=stroke(t)*(t.reduced?1:Math.min(1,elapsed/150)*(.95+.08*Math.sin(elapsed/450)))
+      // A magnified pixel-art game rounds fractional offsets away. Give
+      // each owner at least one backing pixel, even along the diagonals.
+      rx+=Math.max(1,size/sx)
+      ry+=Math.max(1,size/sy)
+      dx+=Math.max(1,Math.SQRT1_2*size/sx)
+      dy+=Math.max(1,Math.SQRT1_2*size/sy)
+      rings.push({rx,ry,dx,dy,t})
     }
     ctx.save()
     try{
       ctx.globalCompositeOperation='source-over'
       ctx.globalAlpha=1
       ctx.filter='none'
-      for(const {radius,t} of rings.reverse()){
+      for(const {rx,ry,dx,dy,t} of rings.reverse()){
         brush.globalCompositeOperation='source-in'
         brush.fillStyle=t.color
         brush.fillRect(0,0,mw,mh)
         ctx.shadowBlur=t.visualization==='terminal'?0:stroke(t)/2
         ctx.shadowColor=t.color
         ctx.shadowOffsetX=ctx.shadowOffsetY=0
-        for(let i=0;i<8;i++){
-          const angle=i*Math.PI/4
-          ctx.setTransform(m.a,m.b,m.c,m.d,m.e+Math.cos(angle)*radius/sx,m.f+Math.sin(angle)*radius/sy)
+        for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+          if(!i&&!j)continue
+          ctx.setTransform(m.a,m.b,m.c,m.d,m.e+i*(j?dx:rx),m.f+j*(i?dy:ry))
           ctx.drawImage(mask,x,y,w,height)
         }
       }
@@ -394,7 +401,15 @@
     for(const [id,target] of targets){
       let rect,el,css,shape
       if(target.mark){
-        const area=marks.get(target.selector)
+        let area=marks.get(target.selector)
+        // A collected pickup stops calling outline(). Keep tracking long
+        // enough for slow frames, then pin its chip until the sprite returns.
+        if(area?.drawn!==undefined&&visible){
+          if(performance.now()-area.drawn>600){
+            marks.delete(target.selector)
+            area=null
+          }else follow=true
+        }
         rect=markRect(area,elements)
         shape=area?.shape
       }else if(target.selector){
