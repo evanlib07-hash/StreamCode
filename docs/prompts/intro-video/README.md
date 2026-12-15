@@ -1,4 +1,8 @@
-# Intro video prompts (2 separate chats)
+# Intro video prompts
+
+**Easiest:** paste `INTRO VIDEO ONE CHAT PROMPT FOR CODEX.md` into a single Codex chat (`--model gpt-6.3-astra --effort xhigh`). Run `git pull` first. It does capture and the Remotion edit in order and pushes each stage. Add your music track first if you have one (step 1 below).
+
+The rest of this page is the two-chat version.
 
 Run each prompt in its own Codex chat. Both share `BRIEF.md`, which sets the timeline (in bars), the `clips.json` contract, the tools (Remotion with its agent skills, GSAP and Playwright) and who owns which files.
 
