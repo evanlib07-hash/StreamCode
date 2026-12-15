@@ -75,17 +75,19 @@ Do `docs/prompts/intro-video/REMOTION REDO PROMPT FOR CODEX.md`, together with t
   - a README loop under 8 MB
 
   Delete the old `larp-code-intro*` files once the new ones pass QA, and update the README.
-- **It must hit every major feature, fast.** The timeline replaces the brief's 31-bar one:
+- **It sells three things only**, and every second should serve one of them:
+  1. **Seeing the agents work live:** colored cursors, outlines on game objects, task lines, the crew spawning, and the game changing under them.
+  2. **Private info stays hidden:** keys and emails covered automatically.
+  3. **Streamer numbers:** Subagents, Tokens used and Cost rolling up.
+
+  Leave out other features: Steer, Swarm hard, the model picker, Full talk, the styles and the Playable handoff. They're fine in the background of a shot but never the subject. This timeline replaces the brief's 31-bar one:
 
 | bars | beat |
 |---|---|
 | 1 | **Cold open:** a game mid-build with 3+ agent cursors outlining different objects in their colors. The "Stream Code" wordmark slams in on the downbeat of bar 2. |
-| 2 | **Prompt to crew:** the prompt is typed and sent, the crew spawns, the `$ top` rows fill in, and the cursors fly to their objects with their task lines. The music drop lands here. |
-| 1 | **Steer:** Swarm hard during a turn, plus a quick flash of the model picker and effort slider. |
-| 1 | **Streamer numbers:** the stats strip rolls (Subagents, Tokens used, Cost). |
-| 1 | **Full talk:** a voice prompt, then one focus at a time. |
-| 1 | **Stream-ready:** a quick flip through the styles, Stream safe on, then a pasted API key covered by Private info. Caption: "Your keys stay off stream." |
-| 2 | **Play it:** the badge changes from "Agent testing" to "Playable", and the player takes over and wins. |
+| 4 | **Agents live (the main event):** the prompt is sent, the crew spawns, the `$ top` rows fill in, and each cursor flies to its object with its task line ("Geo · adding enemy waves"). Use punch-ins on the outlines while the game visibly changes under them. The music drop lands here. Caption ideas: "Watch the agents build." / "Every agent, live." |
+| 2 | **Private info:** a key and an email pasted into the prompt are covered instantly, and a reply that contains one shows the "API key hidden" chip. Caption: "Your keys stay off stream." |
+| 2 | **Streamer numbers:** a tight zoom on the stats strip with the numbers rolling (Subagents, Tokens used, Cost) and a tick on each change. Caption: "Numbers chat loves." |
 | 1 | **End card:** "Stream Code", the tagline, and `{{URL}}` from a prop. |
 
 - **Feel:** stimulating and professional. There's a cut or move on almost every beat, and nothing sits still for more than about 1 second.
@@ -94,11 +96,11 @@ Do `docs/prompts/intro-video/REMOTION REDO PROMPT FOR CODEX.md`, together with t
   - Polish looks like strong launch videos (Linear, Raycast, Arc) crossed with a game trailer. Not a screen recording.
 - **Footage:**
   - Reuse the clips in `marketing/intro/clips/` where they still show the current UI.
-  - Reshoot anything showing the old Larp Code name or logo, the Private info shot, and the typed-prompt and model-picker shots, from the saved pilot replays in an isolated test copy.
+  - Reshoot anything showing the old Larp Code name or logo, and the Private info shots, from the saved pilot replays in an isolated test copy.
   - Don't run new real builds unless a beat can't be shown any other way.
 - **QA:** do everything the redo prompt asks, with the quality bar and at least three taste passes, and also check:
   - no frame shows "Larp"
-  - every feature in the table is clearly readable at phone size in the vertical cut
+  - each of the three selling points is clearly readable at phone size in the vertical cut
   - the duration is ≤ 20.0 s
 
 Commit, push and log.
