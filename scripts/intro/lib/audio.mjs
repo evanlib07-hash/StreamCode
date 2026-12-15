@@ -30,7 +30,7 @@ function pcm(path) {
 }
 
 async function measure(source) {
-  const report = await ffmpeg([...source, '-af', 'loudnorm=I=-14:TP=-2:print_format=json', '-f', 'null', '-'])
+  const report = await ffmpeg([...source, '-af', 'loudnorm=I=-14:TP=-2.8:print_format=json', '-f', 'null', '-'])
   return JSON.parse(report.slice(report.lastIndexOf('{'), report.lastIndexOf('}') + 1))
 }
 
@@ -46,17 +46,17 @@ export async function soundtrack(directory, cues, teaser) {
     const start = Math.round(cue.time * rate), end = start + sound.length / 2
     const gain = 10 ** (cue.gain / 20)
     if (!(start >= 0 && start < frames && Number.isFinite(gain))) throw new Error(JSON.stringify(cue))
-    // Lower the bed by up to 2.5 dB. Anticipate attacks by 25ms and release over 150ms.
-    const attack = rate * .025, release = rate * .15
+    // Leave quiet ticks alone and duck up to 1.5 dB for accents. Anticipate attacks by 25ms and release over 150ms.
+    const attack = rate * .025, release = rate * .15, depth = cue.file.endsWith('tick.wav') ? 0 : .16
     for (let i = Math.max(0, start - attack); i < Math.min(end + release, frames); i++) {
-      duck[i] = Math.max(duck[i], Math.min(1, 1 + (i - start) / attack, 1 + (end - i) / release))
+      duck[i] = Math.max(duck[i], depth * Math.min(1, 1 + (i - start) / attack, 1 + (end - i) / release))
     }
     for (let i = 0; i < sound.length && 2 * start + i < mix.length; i++) {
       mix[2 * start + i] += gain * sound[i]
     }
   }
   for (let i = 0; i < frames; i++) {
-    const bed = 1 - .25 * duck[i]
+    const bed = 1 - duck[i]
     const fade = Math.min(1, i / 96, (frames - 1 - i) / 480)
     for (const n of [2 * i, 2 * i + 1]) mix[n] = (mix[n] + bed * music[n]) * fade
   }
@@ -65,7 +65,7 @@ export async function soundtrack(directory, cues, teaser) {
   writeFileSync(stem, mix)
   const source = ['-f', 'f32le', '-ar', rate, '-ac', 2, '-i', stem]
   const m = await measure(source)
-  const norm = `loudnorm=I=-14:TP=-2:measured_I=${m.input_i}:measured_TP=${m.input_tp}:measured_LRA=${m.input_lra}:measured_thresh=${m.input_thresh}:offset=${m.target_offset}`
+  const norm = `loudnorm=I=-14:TP=-2.8:measured_I=${m.input_i}:measured_TP=${m.input_tp}:measured_LRA=${m.input_lra}:measured_thresh=${m.input_thresh}:offset=${m.target_offset}`
   await ffmpeg([...source, '-af', `${norm},aformat=sample_rates=48000:channel_layouts=stereo,apad,atrim=end_sample=${frames}`,
     '-c:a', 'aac', '-b:a', '192k', output])
   const final = await measure(['-i', output])

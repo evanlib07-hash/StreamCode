@@ -3,11 +3,11 @@ import { ffmpeg } from './common.mjs'
 
 export async function extras(dir) {
   const name = `${dir}/out/larp-code-intro`
-  await ffmpeg(['-ss', '2', '-i', `${name}.mp4`, '-frames:v', 1, `${dir}/out/poster.png`])
+  await ffmpeg(['-ss', '1.5', '-i', `${name}.mp4`, '-frames:v', 1, `${dir}/out/poster.png`])
   const gif = `${name}.gif`
   // Reuse the complete URL-free eight-bar edit. Ordered dithering keeps the
   // palette stable across static UI elements without making the GIF too large.
-  for (const width of [768, 640, 512, 448]) {
+  for (const width of [640, 576, 512, 448]) {
     const graph = `fps=12,scale=${width}:-2:flags=lanczos,split[a][b];[a]palettegen=reserve_transparent=0[p];[b][p]paletteuse=dither=bayer:bayer_scale=4`
     await ffmpeg(['-i', `${name}-15s.mp4`, '-filter_complex', graph, '-an', '-loop', 0, gif])
     const bytes = statSync(gif).size

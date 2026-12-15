@@ -61,12 +61,13 @@ export function videoRenderer({ clipsDir, scenesDir, scenes, preview }) {
     for (let i = 0; i < layers.length; i++) {
       const scene = layers[i]
       const { file, x, y } = scene[layout]
+      const stats = id === 'stats' && layout === 'main'
       if (scene.alpha && file.endsWith('.webm')) args.push('-c:v', 'libvpx-vp9')
       args.push('-threads', 3, '-i', `${scenesDir}/${file}`)
       if (clip) {
         const offset = Math.round(scene.offset * fps)
         filters.push(`[${i + 1}:v]settb=1/${fps},setpts=N+${offset}[art${i}]`,
-          `[${output}][art${i}]overlay=x=${x}:y=${y}:eof_action=pass:repeatlast=0[next${i}]`)
+          `[${output}][art${i}]overlay=x=${stats ? x - 180 : x}:y=${stats ? y - 190 : y}:eof_action=pass:repeatlast=0[next${i}]`)
         output = `next${i}`
       } else {
         filters.push(`[0:v]settb=1/${fps},setpts=N[base]`)
