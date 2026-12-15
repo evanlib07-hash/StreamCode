@@ -2,6 +2,29 @@
 
 The edited film uses the exports in `marketing/intro/clips/`. Rendering from those clips requires neither a pilot recording nor an active Codex session.
 
+## Current high-resolution sources
+
+The nine-bar cut uses five silent clips with the `-hd.mp4` suffix. Use the same sanitized recording and offline fixtures as the shots below.
+
+```sh
+npm run replay
+node scripts/intro/capture/harbor.mjs --hd
+node scripts/intro/capture/opening.mjs --hd
+node scripts/intro/capture/kart.mjs
+node scripts/intro/capture/composer.mjs --hd
+```
+
+Review the sheets and frame measurements under `.tmp/intro-capture/`. The opening and kart commands write directly to `marketing/intro/clips/`. Copy the reviewed `harbor-hd.mp4`, `send-hd.mp4` and `private-hd.mp4` there. The existing manifests use the original 1920×1080 coordinates. To locate an object in the new capture, use these conversions.
+
+| Clip | Frame | Source fps | Conversion |
+| --- | --- | ---: | --- |
+| opening | 3840×1472 | 60 | Subtract 112 from y and double both axes |
+| kart | 3840×1472 | 20 | Same as opening, sampling every third frame of the pilot |
+| send, private | 1974×3240 | 60 | Keep the left 658 pixels and triple both axes |
+| harbor | 3840×2160 | 60 | Double both axes |
+
+Harbor uses a temporary copy of the bundled HTML. Raising the game's internal drawing size in that copy preserves the original layout. The capture checks the canvas width, all six active cards and all readings against the existing manifest.
+
 ## Harbor City
 
 Run `npm run replay` from the repository root, then `node scripts/intro/capture/harbor.mjs --proof` to check the crop. Run again without `--proof` to stage the clip and contact sheet in `.tmp/intro-capture/`. The capture uses the offline HTML demo in Arcade style. The car runs at 1× with Boost at frame 60, and the six cards are sampled separately at 10×. Verify all six cards and the [counter readings](../../../marketing/intro/clips/harbor.json) before replacing `marketing/intro/clips/harbor.mp4`.

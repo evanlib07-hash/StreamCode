@@ -1,7 +1,7 @@
 // Offline Harbor City reshoot. Keep the drive at 1x and condense the
 // replay's actual card changes at 10x, using identical crops on both passes.
-// After npm run replay, run node scripts/intro/capture/harbor.mjs [--proof].
-// Review .tmp/intro-capture/harbor-sheet.jpg before promoting harbor.mp4.
+// After npm run replay, run node scripts/intro/capture/harbor.mjs [--hd] [--proof].
+// Review the corresponding contact sheet in .tmp/intro-capture/ before promotion.
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
 import {closeSync,mkdirSync,openSync,readFileSync,statSync,writeFileSync,writeSync} from 'node:fs'
@@ -10,7 +10,29 @@ import {join} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {browser} from '../../browser.mjs'
 
-const qa='.tmp/intro-capture',film=join(qa,'harbor.mp4')
+const hd=process.argv.includes('--hd'),factor=hd?2:1
+const qa='.tmp/intro-capture',stem=hd?'harbor-hd':'harbor',film=join(qa,stem+'.mp4')
+// Modify only the capture copy of the bundled replay. Preserve the full
+// drawing surface when the offline player would otherwise cap its pixel ratio.
+function capturePage(){
+ const file='Stream Code Replay.html'
+ if(!hd)return file
+ let changed=false
+ function fullSize(text){
+  return text.replace(/data:text\/javascript;base64,([\w+/=]+)/g,(_,data)=>{
+   const source=fullSize(Buffer.from(data,'base64').toString())
+   return 'data:text/javascript;base64,'+Buffer.from(source).toString('base64')
+  }).replace('Math.min(2,Math.max(devicePixelRatio,1.2),2250/width,1400/height)',()=>{
+   changed=true
+   return '3840/width'
+  })
+ }
+ const page=fullSize(readFileSync(file,'utf8'))
+ assert(changed,'Check the replay resolution limit')
+ const path=join(qa,stem+'.html')
+ writeFileSync(path,page)
+ return path
+}
 const metrics=[]
 const proof=process.argv.includes('--proof')
 const {fps,beats:{harbor}}=JSON.parse(readFileSync('marketing/intro/clips/harbor.json'))
@@ -23,7 +45,7 @@ mkdirSync(qa,{recursive:true})
 const b=await browser(['--disable-background-networking','--mute-audio','--hide-scrollbars'])
 let rects
 try{
- const p=await b.newPage({viewport:{width:1644,height:942},deviceScaleFactor:2,reducedMotion:'reduce',serviceWorkers:'block'})
+ const p=await b.newPage({viewport:{width:1644,height:942},deviceScaleFactor:hd?3:2,reducedMotion:'reduce',serviceWorkers:'block'})
  await p.context().setOffline(true)
  const errors=[]
  p.on('pageerror',e=>errors.push(e.message))
@@ -34,15 +56,16 @@ try{
   localStorage.setItem('streamcode-replaySplit','.1')
   localStorage.setItem('streamcode-sidecarDemoHeight','.74')
  })
- await p.goto(pathToFileURL('Stream Code Replay.html').href)
+ await p.goto(pathToFileURL(capturePage()).href)
  assert.equal(await p.title(),'Harbor City replay · Stream Code')
  await p.locator('body[data-visualization=arcade].lc-paused .sc-media canvas').waitFor()
  await p.waitForFunction(()=>document.querySelector('.sc-media canvas').width>=1920)
  await p.evaluate(()=>document.fonts.ready)
+ if(hd)assert.equal(await p.locator('.sc-media canvas').first().evaluate(c=>c.width),3840)
  const cdp=await p.context().newCDPSession(p)
  const changes=Array.from({length:6},()=>new Set())
  async function take(name,rate,source){
-  const fd=proof?null:openSync(join(qa,'harbor-'+name+'.mjpeg'),'w')
+  const fd=proof?null:openSync(join(qa,stem+'-'+name+'.mjpeg'),'w')
   try{
    for(let i=0;i<duration*rate;i++){
     if(i===source.boostFrame)await p.locator('[data-a=boost]').click()
@@ -81,17 +104,17 @@ try{
     }
     const still=i===0||name==='drive'&&[59,60,90,150,239].includes(i)||name==='deck'&&[19,39].includes(i)
     if(proof&&!still)continue
-    const {data}=await cdp.send('Page.captureScreenshot',{format:'jpeg',quality:98,fromSurface:true,optimizeForSpeed:true,clip})
+    const {data}=await cdp.send('Page.captureScreenshot',{format:'jpeg',quality:98,fromSurface:true,optimizeForSpeed:true,clip:{...clip,scale:clip.scale*factor}})
     const bytes=Buffer.from(data,'base64')
     if(!proof)assert.equal(writeSync(fd,bytes),bytes.length)
-    if(still)writeFileSync(join(qa,'harbor-'+name+'-'+i+'.jpg'),bytes)
+    if(still)writeFileSync(join(qa,stem+'-'+name+'-'+i+'.jpg'),bytes)
     if(i%60===0)console.log(name,i)
    }
   }finally{if(fd!==null)closeSync(fd)}
  }
  // This part of the demo changes the cards on whole simulated seconds.
  await take('deck',crew.rate,crew)
- writeFileSync(join(qa,'harbor-metrics.json'),JSON.stringify(metrics,null,2))
+ writeFileSync(join(qa,stem+'-metrics.json'),JSON.stringify(metrics,null,2))
  assert.deepEqual(rects.cards,harbor.cards)
  assert.deepEqual(rects.stats,harbor.stats)
  assert.equal(rects.game[1]+rects.game[3],harbor.game[3])
@@ -105,12 +128,12 @@ try{
 }finally{await b.close()}
 
 if(!proof){
- const input=(name,rate)=>['-f','mjpeg','-framerate',String(rate),'-i',join(qa,'harbor-'+name+'.mjpeg')]
- const cut=harbor.game[3]
+ const input=(name,rate)=>['-f','mjpeg','-framerate',String(rate),'-i',join(qa,stem+'-'+name+'.mjpeg')]
+ const cut=harbor.game[3]*factor,width=1920*factor
  run(...input('drive',fps),...input('deck',crew.rate),
-  '-filter_complex',`[0:v]crop=1920:${cut}:0:0[g];[1:v]fps=${fps},crop=1920:${1080-cut}:0:${cut}[c];[g][c]vstack,scale=in_range=pc:out_range=tv:out_color_matrix=bt709,format=yuv420p`,
-  '-an','-c:v','libx264','-threads','4','-preset','fast','-crf','15','-movflags','+faststart',
+  '-filter_complex',`[0:v]crop=${width}:${cut}:0:0[g];[1:v]fps=${fps},crop=${width}:${1080*factor-cut}:0:${cut}[c];[g][c]vstack,scale=in_range=pc:out_range=tv:out_color_matrix=bt709,format=yuv420p`,
+  '-an','-c:v','libx264','-threads','8','-preset','fast','-crf',hd?'17':'15','-movflags','+faststart',
   '-color_primaries','bt709','-colorspace','bt709','-color_trc','bt709',film)
- assert(statSync(film).size<40000000)
- run('-i',film,'-vf','select=not(mod(n\\,15)),scale=448:252,tile=4x4:padding=3:margin=3','-frames:v','1','-q:v','2',join(qa,'harbor-sheet.jpg'))
+ assert(statSync(film).size<(hd?25000000:40000000))
+ run('-i',film,'-vf','select=not(mod(n\\,15)),scale=448:252,tile=4x4:padding=3:margin=3','-frames:v','1','-q:v','2',join(qa,stem+'-sheet.jpg'))
 }
