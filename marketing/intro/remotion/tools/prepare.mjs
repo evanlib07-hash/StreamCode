@@ -16,6 +16,14 @@ export function ff(args){
  return r.stderr
 }
 const read=path=>JSON.parse(readFileSync(path,'utf8'))
+export function editLength(bpm){
+ // Account for an AAC packet and rounding to a 60 Hz video frame.
+ // At e.g. 120 BPM a nominal twenty-second timeline would export too long.
+ const bars=Math.floor(bpm*(20-1024/48000-1/120)/240)
+ const frames=Math.round(60*bars*240/bpm)
+ if(bars<8||frames<1020||frames>1200)throw Error('No usable 17–20 second edit at this tempo')
+ return {bars,frames}
+}
 export async function prepare(standins=false){
  const intro=join(root,'marketing/intro'),audioDir=join(intro,'audio')
  mkdirSync(publicDir,{recursive:true})
@@ -25,8 +33,7 @@ export async function prepare(standins=false){
  const hasSong=['track.mp3','track.wav'].some(f=>existsSync(join(audioDir,f)))
  const song=hasSong?read(join(audioDir,'track.json')):{bpm:124,offset:0,drop:240/124}
  if(!Number.isFinite(song.bpm)||song.bpm<=0||!Number.isFinite(song.offset)||!Number.isFinite(song.drop))throw Error('Invalid track.json')
- const bars=Math.floor(song.bpm*20/240),frames=Math.round(60*bars*240/song.bpm)
- if(bars<8||frames<1020||frames>1200)throw Error('No usable 17–20 second edit at this tempo')
+ const {bars,frames}=editLength(song.bpm)
  const levels=await sound({ffmpeg,audioDir,out:join(publicDir,'mix.wav'),...song,bars,frames})
  const {beats}=read(join(intro,'clips.json'))
  for(const id of ['crew','stats'])if(beats[id].cut)throw Error(id+' is missing from the edit')
