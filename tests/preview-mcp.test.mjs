@@ -89,7 +89,14 @@ test('MCP advertises the preview loop, validates targets and switches folders',a
  assert.equal((await rpc('initialize')).serverInfo.name,'larp_preview')
  const {tools}=await rpc('tools/list')
  const schemas=Object.fromEntries(tools.map(tool=>[tool.name,tool.inputSchema]))
- for(const tool of ['start','focus','ship','screenshot','reload','errors'])assert(schemas['preview_'+tool])
+ for(const tool of ['start','focus','ship','test','screenshot','reload','errors'])assert(schemas['preview_'+tool])
+ assert.deepEqual(schemas.preview_test.properties.action.enum,['start','stop'])
+ for(const args of [{action:'start'},{action:'begin',note:'Checking'},{action:'start',note:'x'.repeat(41)}]){
+  assert((await call('preview_test',args)).isError)
+ }
+ const start={action:'start',note:'Testing the jump'}
+ assert.deepEqual((await call('preview_test',start)).structuredContent,start)
+ assert.equal((await call('preview_test',{action:'stop'})).structuredContent.action,'stop')
  assert.deepEqual(schemas.preview_ship.required,['note'])
  assert(schemas.preview_ship.properties.focus.properties.selector)
  assert.deepEqual(schemas.preview_focus.properties.rect.required,['x','y','w','h'])

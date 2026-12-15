@@ -190,7 +190,7 @@ const PREVIEW_GUIDE=[
  'Before delegating, the lead sets the module layout and owns shared files such as index.html and the main entry. Assign separate files to each subagent. Each subagent edits only its files and follows the same start, focus, small edits, demo and ship loop on its part so versions interleave.',
  'Pick the crew per follow-up. Resume or follow up with existing owners for continuing areas. For a rebuild (2D to 3D, engine or genre change, rewrite), announce “New crew for the 3D rebuild” or similar, retire the old agents and spawn specialists for the new structure. For mixed work keep relevant owners and spawn for new areas. Once a chat has used subagents, always delegate multi-area follow-ups in parallel.',
  'Keep scratch files inside .larp/ in the project, add .larp/ to .gitignore and remove your scratch files at turn end. Preserve pre-existing user files.',
- 'The lead runs preview_errors, fixes any issues, makes a final integration ship and looks at the result before declaring the work done.'
+ 'Around every test pass call preview_test with action "start" and a short note like “Testing the double jump”, then action "stop" as soon as you finish, including after errors. The lead checks preview_errors, fixes issues, ships the integration and inspects the result.'
 ].join('\n')
 
 export function createStudio({home,projectsDir,transport=codexRPC}){

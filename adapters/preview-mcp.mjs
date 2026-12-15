@@ -20,6 +20,8 @@ const tools=[
    inputSchema:{...object({note:step,...target},['note']),oneOf:focus.oneOf}},
   {name:'preview_ship',description:'Publish one small visible change to the Main timeline with a note, screenshot, 3–5 second demo clip and errors. Extend the demo for each change. Each worker ships its own parts every 1–2 minutes. Fix reported errors before continuing.',
    inputSchema:object({note,focus},['note'])},
+  {name:'preview_test',description:'Mark your own test pass. Start with a short step like “Testing the double jump”, then stop as soon as the player can take over.',
+   inputSchema:object({action:{type:'string',enum:['start','stop']},note:step},['action'])},
   {name:'preview_screenshot',description:'Inspect the page between ships. This check updates your thumbnail without adding a version.',
    inputSchema:object({note,url,width:size,height:size,waitMs:{type:'number',minimum:0}})},
   {name:'preview_errors',description:'Inspect errors and console output. Run before the lead’s final integration ship.',
@@ -46,6 +48,12 @@ async function call(name,args={}){
     return result({url,dir,stopKey},{url,dir})
   }
   const note=previewText(args.note)
+  if(name==='preview_test'){
+    if(!['start','stop'].includes(args.action))throw Error('Choose start or stop.')
+    if((args.action==='start'&&!note)||(args.note!==undefined&&(!note||Array.from(args.note).length>40)))
+      throw Error('Start with a short testing note of up to 40 characters.')
+    return result({action:args.action,note})
+  }
   if(name==='preview_focus'&&(!note||Array.from(args.note).length>40||!/\p{L}/u.test(note)||/^(?:working|joining)[\s.…]*$/i.test(note)))
     throw Error('Name the step in a verb phrase of up to 40 characters, e.g. “Tuning the jump”.')
   if(name==='preview_focus'||name==='preview_ship'){
