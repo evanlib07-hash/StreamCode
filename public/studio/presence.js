@@ -62,21 +62,31 @@ export function presence(layout){
  let roster=[],patches={},session,seen=null,raf=0,shown=false
  const card=id=>layout.querySelector('.crew-card[data-agent="'+CSS.escape(id)+'"]')
 
- function send(id,target){
+ function send(a,clear=false){
   if(!frame.contentWindow||!frame.hasAttribute('src'))return
   const url=new URL(frame.src)
   if(url.protocol!=='http:'||url.hostname!=='127.0.0.1'||url.origin===location.origin)return
-  frame.contentWindow.postMessage({larp:'focus',id,...target},url.origin)
+  const target=clear?{clear:true}:{...a.target,color:a.color,visualization:document.body.dataset.visualization||'terminal',
+   reduced:reduced.matches,collapsed:layer.classList.contains('sc-collapsed')}
+  frame.contentWindow.postMessage({larp:'focus',id:a.id,...target},url.origin)
+ }
+ function refresh(){
+  for(const a of team.values())if(a.target)send(a)
+  schedule()
  }
  function message(data){
   if(data.larp==='ready'){
-   for(const a of team.values())if(a.target)send(a.id,a.target)
+   refresh()
   }else if(data.larp==='rect'){
    const a=team.get(data.id),{rect:r,width:w,height:h}=data
    if(!a?.target||a.mark!==data.mark)return
-   if(a.mark&&data.hidden===true){
-    a.spot={}
-    a.focus.hidden=true
+   if(data.hidden===true){
+    // A missing target has no direction. Use the last known position, or
+    // the right edge when the game has never supplied a visible rectangle.
+    const {x=1,y=.5}=data.edge||a.spot
+    if(![x,y].every(Number.isFinite))return
+    Object.assign(a.spot,{x:clamp(x,0,1),y:clamp(y,0,1),w:0,h:0})
+    a.focus.dataset.style='edge'
     schedule()
     return
    }
@@ -86,6 +96,8 @@ export function presence(layout){
    const spot={x:r.x/w,y:r.y/h,w:r.w/w,h:r.h/h}
    if(!Object.values(spot).every(Number.isFinite))return
    Object.assign(a.spot,spot)
+   const style=['outline','ellipse'].includes(data.style)?data.style:'box'
+   if(a.focus.dataset.style!==style)a.focus.dataset.style=style
    schedule()
   }
  }
@@ -157,7 +169,7 @@ export function presence(layout){
  }
  function clearTarget(a){
   clearTimeout(a.fade)
-  if(a.target)send(a.id,{clear:true})
+  if(a.target)send(a,true)
   a.target=null
   a.mark=undefined
   a.focus?.remove()
@@ -170,7 +182,8 @@ export function presence(layout){
   a.file=null
   a.spot={}
   a.target=event.selector?{selector:event.selector}:{rect:event.rect}
-  if(event.selector?.startsWith('3d:'))a.mark=event.selector.slice(3)
+  a.target.style=event.style||'auto'
+  if(/^[23]d:/.test(event.selector))a.mark=event.selector.slice(3)
   const focus=document.createElement('div'),tag=document.createElement('span')
   focus.className='sc-focus'
   focus.dataset.agent=id
@@ -182,7 +195,7 @@ export function presence(layout){
   layer.prepend(focus)
   a.focus=focus
   // The box stays until this agent focuses elsewhere, ships, finishes or goes idle.
-  send(id,a.target)
+  send(a)
  }
  function place(id,event){
   const a=spawn(id)
@@ -253,7 +266,7 @@ export function presence(layout){
  function position(){
   raf=0
   const origin=layer.getBoundingClientRect(),box=(frame.hidden?media:frame).getBoundingClientRect()
-  const w=box.width,h=box.height,ox=box.left-origin.left,oy=box.top-origin.top,occupied=[],labels=[]
+  const w=box.width,h=box.height,ox=box.left-origin.left,oy=box.top-origin.top,occupied=[],rings=new Map()
   if(!w||!h)return
   const header=game.querySelector('.sc-overlay')
   const controls=header?Math.max(0,header.getBoundingClientRect().bottom-box.top):0
@@ -263,30 +276,36 @@ export function presence(layout){
   for(const a of team.values()){
    if(a.returning||!a.avatar)continue
    const r=a.spot
-   a.avatar.hidden=!!a.mark&&!r.w
+   a.avatar.hidden=!!a.mark&&r.w===undefined
    if(a.avatar.hidden)continue
    let x=w-12,y=h*.5
-   if(r?.w){
+   const edge=a.focus?.dataset.style==='edge'
+   if(edge){
+    a.focus.hidden=true
+    const side=Math.min(r.x,1-r.x,r.y,1-r.y)
+    const left=side===r.x,right=side===1-r.x
+    a.avatar.firstChild.dataset.edge=left?'←':right?'→':side===r.y?'↑':'↓'
+    x=left?0:right?w:r.x*w
+    y=left||right?r.y*h:side===r.y?0:h
+   }else if(a.avatar.firstChild.hasAttribute('data-edge'))delete a.avatar.firstChild.dataset.edge
+   if(r.w){
     const left=clamp(r.x*w,0,w),top=clamp(r.y*h,0,h)
     x=clamp((r.x+r.w)*w,0,w);y=clamp((r.y+r.h)*h,0,h)
     if(a.focus){
      a.focus.hidden=x<=left||y<=top
      Object.assign(a.focus.style,{left:ox+left+'px',top:oy+top+'px',width:(x-left)+'px',height:(y-top)+'px'})
-     const tag=a.focus.firstChild
-     // The title sits on the top edge, or just inside when the header covers it.
-     const inside=top<controls+10
-     tag.classList.toggle('sc-inside',inside)
-     const tw=tag.offsetWidth,tx=left+6+tw>w-2?Math.max(-left,w-2-left-tw):6
+     // Keep projected geometry exact. Nest only the paint, never the anchor.
+     const key=[left,top,x,y].map(round).join(),rank=rings.get(key)||0
+     rings.set(key,rank+1)
+     a.focus.style.setProperty('--sc-gap',-4*rank+'px')
+     const tag=a.focus.firstChild,tw=tag.offsetWidth
+     const tx=left+6+tw>w-2?Math.max(-left,w-2-left-tw):6
      tag.style.left=tx+'px'
-     const ty=inside?top+3:top-9
-     // A stack of agents on one target shares one visible title.
-     // Hovering any of their rows reveals its own.
-     const shared=labels.some(p=>Math.abs(left+tx-p.x)<40&&Math.abs(ty-p.y)<12)
-     tag.classList.toggle('sc-shared',shared)
-     if(!a.focus.hidden&&!shared){
-      labels.push({x:left+tx,y:ty})
-      occupied.push({left:left+tx,right:left+tx+tw,top:ty,bottom:ty+16})
-     }
+     // Place both agents' names, even when the two objects coincide.
+     const above=a.focus.dataset.style==='box'?9:20
+     const ty=top-above-rank*18>=controls?top-above-rank*18:Math.min(h-16,top+3+rank*18)
+     tag.style.top=ty-top+'px'
+     occupied.push({left:left+tx,right:left+tx+tw,top:ty,bottom:ty+16})
     }
    }
    const point=separate(x,y,w,h,occupied,size(a),controls+2)
@@ -303,7 +322,10 @@ export function presence(layout){
  function paintStatus(){
   const manual=game.classList.contains('sc-manual')
   status.hidden=!manual
-  layer.classList.toggle('sc-collapsed',manual&&!shown)
+  if(layer.classList.contains('sc-collapsed')!==(manual&&!shown)){
+   layer.classList.toggle('sc-collapsed',manual&&!shown)
+   refresh()
+  }
   game.classList.toggle('sc-overlay-shown',manual&&shown)
   if(!manual)return
   const workers=roster.length>1?roster.filter(a=>a.role!=='Lead'&&a!==roster[0]||team.has(a.id)):roster
@@ -348,12 +370,13 @@ export function presence(layout){
  }
  const resize=new ResizeObserver(schedule)
  resize.observe(media)
- new MutationObserver(schedule).observe(document.body,{attributes:true,attributeFilter:['data-visualization']})
+ new MutationObserver(refresh).observe(document.body,{attributes:true,attributeFilter:['data-visualization']})
  new MutationObserver(schedule).observe(frame,{attributes:true,attributeFilter:['style']})
  if(feed)resize.observe(feed)
  new MutationObserver(mount).observe(game,{attributes:true,attributeFilter:['class']})
  reduced.addEventListener('change',()=>{
   if(reduced.matches)for(const a of team.values())if(a.flight?.playState==='running')a.flight.finish()
+  refresh()
  })
  document.addEventListener('fullscreenchange',mount)
  layout.addEventListener('scroll',schedule,true)

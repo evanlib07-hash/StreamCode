@@ -12,19 +12,34 @@
 .sc-presence [hidden]{display:none!important}
 .sc-presence.sc-collapsed :is(.sc-focus,.sc-avatar){display:none}
 
-/* A 1px box in the agent color with a faint tint and an inset title. */
-.sc-presence .sc-focus{
- position:absolute;border:1px solid var(--sc-ink);
- background:color-mix(in srgb,var(--sc-ink) 7%,transparent);
- animation:sc-focus-out .35s 11.65s both
+/* The host anchors every name, but only paints boxes and projected ellipses.
+   For outlines the game paints the actual shape within the iframe. */
+.sc-presence .sc-focus[data-agent][data-style]{
+ position:absolute;border:none;box-shadow:none;background:none;
+ --ring-width:1px;--ring-glow:none;--ring-radius:0
 }
+[data-visualization=arcade] .sc-presence .sc-focus[data-agent][data-style]{
+ --ring-width:3px;--ring-glow:0 0 7px var(--sc-ink);--ring-radius:8px
+}
+[data-visualization=broadcast] .sc-presence .sc-focus[data-agent][data-style]{
+ --ring-width:2px;--ring-glow:0 0 6px color-mix(in srgb,var(--sc-ink) 55%,transparent);--ring-radius:10px
+}
+.sc-focus:is([data-style=box],[data-style=ellipse])::before{
+ content:"";position:absolute;inset:var(--sc-gap,0px);border:var(--ring-width) solid var(--sc-ink);
+ border-radius:var(--ring-radius);box-shadow:var(--ring-glow);
+ animation:sc-draw .22s ease-out,sc-pulse 2.4s ease-in-out .22s infinite
+}
+.sc-focus[data-style=box]::before{background:color-mix(in srgb,var(--sc-ink) 6%,transparent)}
+.sc-focus[data-style=ellipse]::before{
+ border-radius:50%;box-shadow:0 0 8px var(--sc-ink),inset 0 0 6px color-mix(in srgb,var(--sc-ink) 60%,transparent)
+}
+@keyframes sc-draw{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(-10px)}}
+@keyframes sc-pulse{50%{opacity:.77}}
 .sc-focus span{
  position:absolute;top:-9px;left:6px;pointer-events:auto;cursor:default;
  width:max-content;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
  padding:0 4px;line-height:16px;background:var(--tm-bg);color:var(--sc-ink)
 }
-.sc-focus:not(.sc-linked) .sc-shared{visibility:hidden}
-@keyframes sc-focus-out{from{opacity:1}to{opacity:0}}
 
 /* A named block cursor. The avatar is a 1px anchor at the box corner. */
 .sc-avatar{position:absolute;left:0;top:0;width:1px;height:1px;z-index:1;will-change:transform;transition:opacity .15s linear}
@@ -35,6 +50,7 @@
  background:var(--sc-ink);color:#0b0c0b;font-weight:700;line-height:16px
 }
 .sc-cursor b{font-weight:inherit;text-transform:lowercase}
+.sc-cursor[data-edge]::before{content:attr(data-edge);font-size:15px;line-height:0;margin-right:4px;vertical-align:-1px}
 .sc-cursor::after{content:"▌";margin-left:2px;animation:sc-blink 1s steps(1) infinite}
 @keyframes sc-blink{50%{opacity:0}}
 
@@ -52,7 +68,8 @@
 @keyframes sc-edit-flash{from{background:color-mix(in srgb,var(--sc-ink) 22%,#0b0c0b)}}
 
 .sc-presence .sc-linked{z-index:3}
-.sc-focus.sc-linked{outline:1px solid var(--sc-ink);outline-offset:2px}
+.sc-focus.sc-linked::before{outline:1px solid var(--sc-ink);outline-offset:2px}
+.sc-focus.sc-linked span{outline:1px solid var(--sc-ink)}
 .sc-avatar.sc-linked .sc-bubble{background:color-mix(in srgb,var(--sc-ink) 12%,#0b0c0b)}
 
 /* Play mode: one status line, and o brings the boxes back. */
@@ -71,7 +88,7 @@
 .sc-game .sc-status button:hover,.sc-game .sc-status button[aria-pressed=true]{color:var(--tm-ink);border-color:var(--tm-dim)}
 
 @media(prefers-reduced-motion:reduce){
- .sc-presence *,.sc-presence *::after{animation:none!important;transition:none!important}
+ .sc-presence *,.sc-presence *::before,.sc-presence *::after{animation:none!important;transition:none!important}
 }
 
 /* Terminal focus ring, quieter than the app-wide accent ring. */
