@@ -5,6 +5,7 @@ const clamp=(n,lo,hi)=>Math.max(lo,Math.min(n,hi))
 const offset=(x,y)=>'translate('+x+'px,'+y+'px)'
 const hits=(a,b)=>a.left<b.right+3&&a.right>b.left-3&&a.top<b.bottom+3&&a.bottom>b.top-3
 const round=n=>Math.round(n)
+const agentLabel=(agent,name)=>agent.testing?'▶ '+name+' · testing':name
 
 // A cursor hangs below a focus corner, extending left. Its diff sits to the
 // right of the corner or, when mirrored, below the cursor and extending left.
@@ -127,19 +128,20 @@ export function presence(layout){
   if(!agent)return
   const name=agent.name||agent.role||'Agent',task=agent.task||'Planning the next step'
   const safe=document.body.classList.contains('stream-safe')
-  const key=[name,task,safe,a.waking].join('\n')
+  const label=agentLabel(agent,name)
+  const key=[label,task,safe,a.waking].join('\n')
   if(key===a.label)return
   a.label=key
   a.name=name
   if(a.avatar){
    const cursor=a.avatar.firstChild
-   cursor.querySelector('b').textContent=a.waking?name+' · back on it':name
+   cursor.querySelector('b').textContent=a.waking&&!agent.testing?name+' · back on it':label
    cursor.querySelector('small').textContent=task
   }
   if(a.focus){
    const tag=a.focus.firstChild
-   tag.textContent=safe?name:title(name,a.target)
-   tag.title=name+' · '+task
+   tag.textContent=safe||agent.testing?label:title(name,a.target)
+   tag.title=label+' · '+task
   }
   schedule()
  }
@@ -169,7 +171,10 @@ export function presence(layout){
  }
  function active(a){
   clearTimeout(a.idle)
-  a.idle=setTimeout(()=>home(a.id),IDLE_MS)
+  a.idle=setTimeout(()=>{
+   if(roster.some(agent=>agent.id===a.id&&agent.testing))active(a)
+   else home(a.id)
+  },IDLE_MS)
  }
  function spawn(id){
   let a=team.get(id)
@@ -212,6 +217,7 @@ export function presence(layout){
   const a=spawn(id)
   if(!a)return
   clearTarget(a)
+  a.testOnly=false
   a.file=null
   a.spot={}
   a.target=event.selector?{selector:event.selector}:{rect:event.rect}
@@ -233,6 +239,7 @@ export function presence(layout){
  function place(id,event){
   const a=spawn(id)
   if(!a)return
+  a.testOnly=false
   const key=event.previewPath||event.fileId||event.path
   if(a.target)touches.set(key,a.spot)
   else a.spot=touches.get(key)||{}
@@ -373,7 +380,7 @@ export function presence(layout){
   for(const agent of workers){
    if(agent.status==='retired')continue
    const name=document.createElement('b')
-   name.textContent=agent.name||agent.role||'Agent'
+   name.textContent=agentLabel(agent,agent.name||agent.role||'Agent')
    name.dataset.agent=agent.id
    if(/^#[a-f0-9]{6}$/i.test(agent.color))name.style.color=agent.color
    const what=document.createElement('span')
@@ -475,6 +482,14 @@ export function presence(layout){
    else if(e.kind==='ship')celebrate(e.id)
    else if(e.kind==='finish'||e.kind==='crash'||e.kind==='retire')home(e.id)
    else if(e.kind==='tool'&&team.has(e.id))active(team.get(e.id))
+  }
+  // A screenshot or a shell test can start without a focus event. Reuse
+  // its author's cursor and remove a temporary one when the pass ends.
+  for(const agent of roster){
+   const current=team.get(agent.id)
+   if(agent.testing&&agent.status==='active'&&(!current||current.returning)){
+    spawn(agent.id).testOnly=true
+   }else if(!agent.testing&&current?.testOnly)home(agent.id)
   }
   for(const a of team.values()){
    paintCursor(a)
