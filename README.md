@@ -24,7 +24,12 @@ See [SETUP.md](SETUP.md) for the browser version on other systems, project setup
 
 ## Try Main
 
-- Watch the [Star Run build](docs/refinement/video-preview/star-run.mp4) to see three agents place live edits and ship preview clips. This branch's new features run from the source checkout. The bundled Windows installer is from the previous release.
+[![Agent cursors follow a kart as its spoiler and track markings change.](marketing/intro/out/larp-code-intro.gif)](marketing/intro/out/larp-code-intro-nourl.mp4?raw=1)
+
+[Watch the one-minute introduction](marketing/intro/out/larp-code-intro-nourl.mp4?raw=1) to see agents rebuild Skyberry in 3D, add a spoiler to the Neon Loop kart and hand over the controls after testing. The video replays two recorded builds.
+
+Run from the source checkout to try these features. The bundled Windows installer is from the previous release.
+
 - In an agent preview, click the game to play and use **Watch demo** to return to automatic playback. Hover a version to watch its clip, click it for a larger view, or select **Play build** to watch the whole sequence.
 - Download [Sidecar.html](Sidecar.html?raw=1) and open it locally. This sample is simulated and uses no account or model tokens.
 - Click **Connect** for a local game URL or choose a game window in the system picker. Window sharing is video only. The preview stays separate from prompts.
