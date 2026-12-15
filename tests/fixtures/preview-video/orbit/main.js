@@ -4,7 +4,7 @@ const tau=Math.PI*2
 let demo=false,ticks=0,burst=0,angle=0,last=0,points=0,stars=[]
 canvas.dataset.demo='off'
 canvas.dataset.ticks='0'
-window.larpDemo=()=>{
+window.streamcodeDemo=()=>{
  demo=true
  canvas.dataset.demo='on'
  return ()=>{demo=false;burst=0;canvas.dataset.demo='off'}

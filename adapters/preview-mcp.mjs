@@ -16,7 +16,7 @@ const focus={...object(target),oneOf:[{required:['selector']},{required:['rect']
 const tools=[
   {name:'preview_start',description:'Call before writing features. Serve the exact absolute project folder on 127.0.0.1 and show it in Main. Use a fresh named subfolder for a new project. Ship the first visible part within two minutes.',
    inputSchema:object({dir:{type:'string'},port:{type:'integer',minimum:1024,maximum:65535}},['dir'])},
-  {name:'preview_focus',description:'Before each small edit, name the step and point your avatar at that specific object. Never target the whole canvas, body or html. Use 2d:coin for larp.outline, 3d:player for larp.three.outline or larp.mark.',
+  {name:'preview_focus',description:'Before each small edit, name the step and point your avatar at that specific object. Never target the whole canvas, body or html. Use 2d:coin for window.streamcode.outline, 3d:player for window.streamcode.three.outline or window.streamcode.mark.',
    inputSchema:{...object({note:step,...target},['note']),oneOf:focus.oneOf}},
   {name:'preview_ship',description:'Publish one small visible change to the Main timeline with a note, screenshot, 3–5 second demo clip and errors. Extend the demo for each change. Each worker ships its own parts every 1–2 minutes. Fix reported errors before continuing.',
    inputSchema:object({note,focus},['note'])},

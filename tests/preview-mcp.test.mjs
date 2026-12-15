@@ -47,10 +47,10 @@ test('MCP teardown bounds a stalled capture and still reports the timeout',async
 
 // Use the actual newline-delimited MCP boundary, including shutdown on EOF.
 function fixture(t){
- const root=mkdtempSync(join(tmpdir(),'larp-mcp-')),dir=join(root,'game','orbit')
+ const root=mkdtempSync(join(tmpdir(),'streamcode-mcp-')),dir=join(root,'game','orbit')
  mkdirSync(dir,{recursive:true})
  const child=spawn(process.execPath,[entry],{windowsHide:true,
-  env:{...process.env,LOCALAPPDATA:root,LARP_PREVIEW_BROWSER:executablePath||''}})
+  env:{...process.env,LOCALAPPDATA:root,STREAMCODE_PREVIEW_BROWSER:executablePath||''}})
  const closed=once(child,'close')
  let stopping
  const stop=()=>stopping??=closeMcp(child,closed)
@@ -88,6 +88,8 @@ test('MCP advertises the preview loop, validates targets and switches folders',a
  const {dir,rpc,call,events,end}=fixture(t)
  assert.equal((await rpc('initialize')).serverInfo.name,'larp_preview')
  const {tools}=await rpc('tools/list')
+ const guide=tools.find(tool=>tool.name==='preview_focus').description
+ for(const method of ['outline','three.outline','mark'])assert(guide.includes('window.streamcode.'+method))
  const schemas=Object.fromEntries(tools.map(tool=>[tool.name,tool.inputSchema]))
  for(const tool of ['start','focus','ship','test','screenshot','reload','errors'])assert(schemas['preview_'+tool])
  assert.deepEqual(schemas.preview_test.properties.action.enum,['start','stop'])
@@ -152,7 +154,7 @@ test('MCP ship delivers one version with an image, a decodable demo clip and err
  const result=await call('preview_ship',{note:' Star\tmoves ',focus})
  assert(!result.isError,result.content[0].text)
  const {file,clip,errors}=result.structuredContent
- assert.equal(dirname(file),join(root,'Larp Code','previews'))
+ assert.equal(dirname(file),join(root,'Stream Code','previews'))
  assert.equal(clip,file.replace(/\.png$/,'.webm'))
  const image=result.content.find(c=>c.type==='image')
  assert.equal(image.mimeType,'image/png')

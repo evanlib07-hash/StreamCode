@@ -11,7 +11,7 @@ import {browserLifetime,browserPath,previewStart,previewErrors,previewScreenshot
 // A Windows profile can remain locked during browser shutdown. A throwing
 // after hook skips later hooks, so release every listener before removal.
 function previewFixture(t){
-  const root=mkdtempSync(join(tmpdir(),'larp-preview-')),sessions=[]
+  const root=mkdtempSync(join(tmpdir(),'streamcode-preview-')),sessions=[]
   t.after(()=>{
     for(const session of sessions)session.close()
     rmSync(root,{recursive:true,force:true,maxRetries:3})
@@ -41,7 +41,7 @@ test('a timed out browser is terminated and its stderr is released',async()=>{
 })
 
 test('pruning a version removes its clip and leaves other files untouched',t=>{
-  const dir=mkdtempSync(join(tmpdir(),'larp-prune-'))
+  const dir=mkdtempSync(join(tmpdir(),'streamcode-prune-'))
   t.after(()=>rmSync(dir,{recursive:true,force:true}))
   const file=(i,ext)=>join(dir,(1700000000000+i)+'-abc123.'+ext)
   for(let i=0;i<=200;i++)writeFileSync(file(i,'png'),'image')
@@ -71,6 +71,11 @@ test('preview serves static files and refuses traversal',async t=>{
   assert.equal(await js.text(),'console.log(1)')
   assert.equal((await fetch(session.url+'%2e%2e%2fpackage.json')).status,403)
   assert.equal((await fetch(session.url+'%2e%2e%2findex.html')).status,403)
+  for(const scratch of ['.streamcode','.larp']){
+    mkdirSync(join(dir,scratch))
+    writeFileSync(join(dir,scratch,'hidden.txt'),'scratch')
+    assert.equal((await fetch(session.url+scratch+'/hidden.txt')).status,403)
+  }
   assert.strictEqual(await previewStart(dir,0),session)
   assert.equal(localUrl('http://localhost:5173/path').href,'http://127.0.0.1:5173/path')
   await assert.rejects(previewErrors('https://example.com/'),/Only local/)
@@ -142,7 +147,7 @@ test('preview screenshots and reads errors through a real browser',{skip:!browse
 
 test('the live frame drives canvas and DOM demos, reloads HTML, and hands query demos to the user',{skip:!browser&&'no Chrome or Edge found'},async t=>{
   const {chromium}=await import('playwright-core')
-  const root=mkdtempSync(join(tmpdir(),'larp-demo-')),dir=join(root,'game')
+  const root=mkdtempSync(join(tmpdir(),'streamcode-demo-')),dir=join(root,'game')
   let game,host,chrome
   t.after(async()=>{
     game?.close();host?.close()

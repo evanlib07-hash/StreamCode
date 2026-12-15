@@ -71,7 +71,7 @@ function changes({path,kind,diff=''},cwd,previewRoot){
  if(previewRoot&&typeof target==='string'&&target){
   const local=relative(previewRoot,resolve(cwd,target))
   const parts=local.split(sep)
-  if(local&&!isAbsolute(local)&&!parts.some(p=>/^(?:\.\.|\.larp|\.git|\.gitignore|\.env(?:\..*)?|node_modules)$/i.test(p)))previewPath=parts.join('/')
+  if(local&&!isAbsolute(local)&&!parts.some(p=>/^(?:\.\.|\.streamcode|\.larp|\.git|\.gitignore|\.env(?:\..*)?|node_modules)$/i.test(p)))previewPath=parts.join('/')
  }
  return {path:file(target)||'file',fileId,added,removed,previewPath}
 }

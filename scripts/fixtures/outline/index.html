@@ -61,7 +61,7 @@ function draw(){
   }
   offset=Math.min(window.destination,offset+8)
   ctx.setTransform(2,0,0,2,2*offset,0)
-  window.larp?.outline?.('moon',ctx,moon,24,24,112,112)
+  window.streamcode?.outline?.('moon',ctx,moon,24,24,112,112)
   ctx.drawImage(moon,24,24,112,112)
   requestAnimationFrame(draw)
 }

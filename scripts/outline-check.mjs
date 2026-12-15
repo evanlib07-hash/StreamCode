@@ -37,7 +37,7 @@ try{
   }
   send({larp:'hello',scale,demo:false})
  },{origin:new URL(game.url).origin,scale})
- await frame.waitForFunction(s=>larp.scale===s,scale)
+ await frame.waitForFunction(s=>window.streamcode.scale===s,scale)
  async function focus(id,selector,expected,style='auto',color=pink,visualization='arcade'){
   await page.evaluate(target=>{
    delete boxes[target.id]

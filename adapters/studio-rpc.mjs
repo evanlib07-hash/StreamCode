@@ -16,9 +16,9 @@ function executable(){
     ?? resolve(process.execPath,'..','codex.exe')
 }
 
-// Larp Code shows Codex's own subagents in Main. When the app is launched from
+// Stream Code shows Codex's own subagents in Main. When the app is launched from
 // an Orca terminal, Codex would otherwise inherit Orca's session variables and
-// skills and fan work out to Orca workers that Larp Code cannot see.
+// skills and fan work out to Orca workers that Stream Code cannot see.
 const ORCA_SKILL=/^(orca|orchestration$)/
 export function codexIsolation(env=process.env,home=homedir()){
   const roots=[join(home,'.agents','skills'),join(env.CODEX_HOME||join(home,'.codex'),'skills')]
@@ -35,7 +35,8 @@ export function codexIsolation(env=process.env,home=homedir()){
   const preview=fileURLToPath(new URL('./preview-mcp.mjs',import.meta.url))
   args.push('-c','mcp_servers.larp_preview.command='+JSON.stringify(process.execPath),'-c','mcp_servers.larp_preview.args='+JSON.stringify([preview]),'-c','mcp_servers.larp_preview.default_tools_approval_mode="approve"')
   // The MCP child has a filtered environment. Give it the same isolated media root.
-  if(env.LARP_TEST_DIR)args.push('-c','mcp_servers.larp_preview.env.LARP_TEST_DIR='+JSON.stringify(resolve(env.LARP_TEST_DIR)))
+  const testDir=env.STREAMCODE_TEST_DIR?'STREAMCODE_TEST_DIR':'LARP_TEST_DIR'
+  if(env[testDir])args.push('-c','mcp_servers.larp_preview.env.'+testDir+'='+JSON.stringify(resolve(env[testDir])))
   return {args,env:Object.fromEntries(Object.entries(env).filter(([key])=>!/^ORCA_/i.test(key)))}
 }
 
