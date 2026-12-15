@@ -116,7 +116,7 @@ function verify(file, rate, width, height) {
   }
   const lufs = Number(log.match(/"input_i"\s*:\s*"([^"]+)"/)?.[1])
   const truePeak = Number(log.match(/"input_tp"\s*:\s*"([^"]+)"/)?.[1])
-  if (![lufs, truePeak].every(Number.isFinite) || truePeak >= 0) throw Error('Invalid or clipped mix in ' + file)
+  if (![lufs, truePeak].every(Number.isFinite) || Math.abs(lufs+14) > 1 || truePeak > -1) throw Error('AAC mix outside loudness or peak targets in ' + file)
   return {...result, video: 'H.264 High', faststart: true, audio: 'AAC', targetKbps: 192, lufs, truePeak}
 }
 
@@ -198,9 +198,12 @@ async function render() {
   if (!draft) finish()
 }
 
+let complete=false
 try {
   await render()
+  complete=true
 } finally {
+  if(!complete) console.warn('Incomplete render preserved for diagnosis:',scratch)
   // Only remove this invocation's private, freshly allocated staging area.
-  if (dirname(realpathSync(scratch)) === realpathSync(cache)) rmSync(scratch, {recursive: true, force: true})
+  if (complete && dirname(realpathSync(scratch)) === realpathSync(cache)) rmSync(scratch, {recursive: true, force: true})
 }

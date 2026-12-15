@@ -25,8 +25,8 @@ export async function prepare(standins=false){
  const hasSong=['track.mp3','track.wav'].some(f=>existsSync(join(audioDir,f)))
  const song=hasSong?read(join(audioDir,'track.json')):{bpm:124,offset:0,drop:240/124}
  if(!Number.isFinite(song.bpm)||song.bpm<=0||!Number.isFinite(song.offset)||!Number.isFinite(song.drop))throw Error('Invalid track.json')
- const bars=Math.floor(song.bpm*19.999/240),frames=Math.round(60*bars*240/song.bpm)
- if(bars<7||frames<1020||frames>1200)throw Error('No usable 17–20 second edit at this tempo')
+ const bars=Math.floor(song.bpm*20/240),frames=Math.round(60*bars*240/song.bpm)
+ if(bars<8||frames<1020||frames>1200)throw Error('No usable 17–20 second edit at this tempo')
  const levels=await sound({ffmpeg,audioDir,out:join(publicDir,'mix.wav'),...song,bars,frames})
  const {beats}=read(join(intro,'clips.json'))
  for(const id of ['crew','stats'])if(beats[id].cut)throw Error(id+' is missing from the edit')
@@ -50,7 +50,7 @@ export async function prepare(standins=false){
   }else{
    const fingerprint=JSON.stringify([file,statSync(src).size,statSync(src).mtimeMs,x,y,w,h,duration])
    const marker=join(folder,'source.json')
-   if(!existsSync(marker)||readFileSync(marker,'utf8')!==fingerprint||!existsSync(join(folder,'0000.jpg'))){
+   if(!existsSync(marker)||readFileSync(marker,'utf8')!==fingerprint||!existsSync(join(folder,'0000.jpg'))||!existsSync(join(folder,String(Math.round(duration*60)-1).padStart(4,'0')+'.jpg'))){
     ff(['-i',src,'-t',String(duration),'-an','-vf','crop='+[w,h,x,y].join(':'),'-q:v','1','-pix_fmt','yuvj444p','-start_number','0',join(folder,'%04d.jpg')])
     writeFileSync(marker,fingerprint)
    }

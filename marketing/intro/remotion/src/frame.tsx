@@ -63,7 +63,7 @@ export function Words({line,delay=0,accent=c.lime}:{line:string;delay?:number;ac
   const words:Caption[]=line.split(' ').map((text,i)=>({
     text,startMs:(delay+i*3)*1000/fps,endMs:4000,timestampMs:null,confidence:null,
   }))
-  return <div style={{position:'absolute',top:v?1350:865,left:0,width:w,textAlign:'center',fontWeight:780,
+  return <div style={{position:'absolute',top:v?1364:869,left:0,width:w,textAlign:'center',fontWeight:780,
     fontFamily:type.face,fontSize:v?type.vertical:type.title,lineHeight:1.12,letterSpacing:'-.054em',color:c.white}}>
     {words.map(({text,startMs},i)=>{
       const d=f-startMs*fps/1000
@@ -77,7 +77,7 @@ export function Words({line,delay=0,accent=c.lime}:{line:string;delay?:number;ac
 export function Brand({width,slam=false}:{width:number;slam?:boolean}) {
   const {f}=useShot()
   const j=slam?1-pop(f,19):0
-  return <div style={{width,position:'relative',transform:'scale('+(1+j*.53)+') rotate('+j*-5+'deg)'}}>
+  return <div style={{width,position:'relative',transform:'scale('+(1+j*.13)+') rotate('+j*-2+'deg)'}}>
     <Img src={staticFile('mark.svg')} style={{display:'block',width}}/>
     {slam&&f<12&&[0,1,2].map(i=><Img key={i} src={staticFile('mark.svg')}
       style={{position:'absolute',width,left:Math.cos(i*3+f*2)*j*135,top:0,
@@ -87,7 +87,7 @@ export function Brand({width,slam=false}:{width:number;slam?:boolean}) {
 export function Blur({children,times}:{children:React.ReactNode;times:number[]}) {
   const {f}=useShot()
   return times.some(b=>f>=at(b)&&f<at(b)+13)
-    ? <CameraMotionBlur shutterAngle={182} samples={3}>{children}</CameraMotionBlur>
+    ? <CameraMotionBlur shutterAngle={104} samples={3}>{children}</CameraMotionBlur>
     : <>{children}</>
 }
 export const pulse = (b:number) => ramp(b%1,0,.7,1,0)

@@ -12,3 +12,5 @@ media/
 .DS_Store
 Thumbs.db
 marketing/intro/raw/
+marketing/intro/audio/track.mp3
+marketing/intro/audio/track.wav

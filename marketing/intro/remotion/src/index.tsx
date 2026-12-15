@@ -1,19 +1,20 @@
 import React from 'react'
 import {AbsoluteFill, Composition, registerRoot, staticFile, Still} from 'remotion'
 import {Audio} from '@remotion/media'
+import {getAudioData} from '@remotion/media-utils'
 import {linearTiming, TransitionSeries} from '@remotion/transitions'
 import {slide} from '@remotion/transitions/slide'
 import {wipe} from '@remotion/transitions/wipe'
-import {at, cuts, defaults, frames, fps, Props} from './timeline'
+import {at, cuts, defaults, frames, fps, Props, speed} from './timeline'
 import {Blur} from './frame'
 import {Action, Logo, Opening, Prompt, Spawn} from './shots'
 import {Meters} from './meters'
 
 function Edit(props:Props) {
   const scenes=[
-    <Blur times={[.65,1.8]}><Opening/></Blur>, <Logo {...props}/>,
-    <Blur times={[2]}><Prompt/></Blur>, <Spawn/>,
-    <Blur times={[.4,2,5,6]}><Action/></Blur>, <Prompt privateInfo/>,
+    <Blur times={[1,2.6]}><Opening/></Blur>, <Logo {...props}/>,
+    <Blur times={[2/speed.send]}><Prompt/></Blur>, <Spawn/>,
+    <Blur times={[.4,2,5,6].map(b=>b/speed.race)}><Action/></Blur>, <Prompt privateInfo/>,
     <Blur times={[1]}><Prompt privateInfo reply/></Blur>, <Meters/>, <Logo {...props} last/>,
   ]
   return <AbsoluteFill style={{backgroundColor:'#08090e'}}>
@@ -33,10 +34,15 @@ function Edit(props:Props) {
     </TransitionSeries>
   </AbsoluteFill>
 }
+async function checkMix(){
+  const mix=await getAudioData(staticFile('mix.wav'))
+  if(Math.abs(mix.durationInSeconds-frames/fps)>1/fps)throw Error('Run npm run prepare-media to resync the beat grid')
+  return {durationInFrames:frames}
+}
 const Poster = (_props:Props)=><Opening poster/>
 const Root = ()=><>
-  <Composition id="Main" component={Edit} width={1920} height={1080} durationInFrames={frames} fps={fps} defaultProps={defaults}/>
-  <Composition id="Vertical" component={Edit} width={1080} height={1920} durationInFrames={frames} fps={fps} defaultProps={defaults}/>
+  <Composition id="Main" component={Edit} calculateMetadata={checkMix} width={1920} height={1080} durationInFrames={frames} fps={fps} defaultProps={defaults}/>
+  <Composition id="Vertical" component={Edit} calculateMetadata={checkMix} width={1080} height={1920} durationInFrames={frames} fps={fps} defaultProps={defaults}/>
   <Still id="Poster" component={Poster} width={1920} height={1080} defaultProps={defaults}/>
 </>
 registerRoot(Root)

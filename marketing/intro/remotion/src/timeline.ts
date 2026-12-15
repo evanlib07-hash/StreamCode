@@ -8,7 +8,14 @@ export const beats = (frame:number) => frame * bpm / (60 * fps)
 export const end = bars * 4 - 4
 export const meters = end - 8
 export const protect = meters - 8
-export const cuts = [0, 4, 6, 9, 12, protect, protect+4, meters, end, end+4]
+// Change only the length of the agents section when the bar count changes.
+// A slower track gets shorter intros, leaving room for the actual build.
+const work = protect - 4
+const prompt = 4 + Math.max(1,Math.round(work / 8))
+const spawn = 4 + Math.max(2,Math.round(work * 5 / 16))
+const race = 4 + work / 2
+export const cuts = [0, 4, prompt, spawn, race, protect, protect+4, meters, end, end+4]
+export const speed = {send:3/(spawn-prompt), spawn:3/(race-spawn), race:8/(protect-race)}
 export const caption = {
   opening:'Build games live.',
   prompt:'Send one prompt.',
