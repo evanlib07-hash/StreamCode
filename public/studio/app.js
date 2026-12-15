@@ -43,6 +43,35 @@ const queueCount=node('small','','queue-count')
 queueCount.hidden=true;document.body.append(queueCount)
 const privacy=streamSafety({header:streamHeader,lab,showMain:()=>setStreaming(true),onChange:()=>{updateStream();renderQueue();resize()}})
 const full=fullTalk({header:streamHeader,stage:streamStage,voice,lab,showMain:()=>setStreaming(true),privacy,talk})
+const progress=$('#progress'),progressText=node('span')
+progress.append(progressText)
+const swarm=appendButton(progress,'Swarm hard',swarmHard,'swarm-hard')
+swarm.id='swarmHard';swarm.hidden=true
+swarm.title='Steer this turn to split the work among 3–4 agents'
+const compactMain=matchMedia('(max-width:734px)')
+function placeSwarm(){
+ // Keep one control even when Stream safe parks the composer off-document.
+ const parent=full.enabled||privacy.enabled||streamEnabled&&compactMain.matches?streamHeader.querySelector('.lc-right'):progress
+ if(swarm.parentNode!==parent)parent.append(swarm)
+}
+new MutationObserver(placeSwarm).observe(document.body,{attributeFilter:['class']})
+compactMain.addEventListener('change',placeSwarm)
+let swarming=false
+function swarmTarget(){
+ if(stale||loading||swarming||s?.status!=='running'||s.request)return
+ const user=s.messages.findLast(m=>m.role==='user'&&!m.steered)
+ if(user&&!user.swarmHard&&(s.canSwarm??!(/\b(swarm|crew|team|squad)\b/i.test(user.text))))return user
+}
+async function swarmHard(){
+ const user=swarmTarget()
+ if(!user||busy)return
+ busy=swarming=true;renderInputs()
+ try{
+  await api('steer',{id,swarmHard:true,startedAt:user.startedAt})
+  await refresh(true)
+ }catch(e){toast(alertText(e))}
+ finally{busy=swarming=false;renderInputs()}
+}
 if(!lab){
  const review=appendButton(streamHeader.querySelector('.lc-right'),'Review request',()=>{
   if(innerWidth<735)setStreaming(false)
@@ -395,6 +424,8 @@ sheet.addEventListener('close',renderInputs)
 function renderInputs(){
  suggestProject()
  const active=isActive()
+ swarm.hidden=!swarmTarget()
+ swarm.disabled=busy
  $('#send').disabled=stale||loading||voice.active||busy||reading||!ready()||(!box.value.trim()&&!paper.length)||s?.status==='stopping'
  $('#videoPrompt').disabled=$('#attach').disabled=$('#dictate').disabled=busy||loading||reading||voice.active
  $('#mode').disabled=stale||loading||busy||voice.active
@@ -610,6 +641,11 @@ function messages(){
    }
   }
   if(user){
+   if(m.swarmHard&&!row.querySelector('.swarm-chip')){
+    const chip=node('small','Swarm hard','swarm-chip')
+    chip.title='Steered the running turn to use parallel agents'
+    row.body.after(chip)
+   }
    const start=m.eventStart??(i===latest?0:null)
    const finish=m.eventEnd??s.events.length
    const working=i===latest&&isActive()
@@ -738,8 +774,8 @@ function render(){
  $('#connection').hidden=false;$('#connection').title=ready()?'ChatGPT connected':'Connect ChatGPT'
  $('#connection').textContent=lab?'Preview':ready()?'ChatGPT':a.state==='connecting'?'Connecting…':'Sign in'
  $('#connection').classList.toggle('ready',ready())
- $('#progress').hidden=!isActive()
- $('#progress').textContent=s?.request?'Waiting for you':s?.status==='stopping'?'Stopping…':s?.events?.at(-1)?.task||'Codex is working…'
+ progress.hidden=!isActive()
+ progressText.textContent=s?.request?'Waiting for you':s?.status==='stopping'?'Stopping…':s?.events?.at(-1)?.task||'Codex is working…'
  renderQueue()
  warning();decision(s?.request);messages()
 }

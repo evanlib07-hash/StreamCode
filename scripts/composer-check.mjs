@@ -13,11 +13,11 @@ const root=mkdtempSync(resolve('.tmp/composer-check-'))
 const original=join(root,'projects','Playground','index.html')
 mkdirSync(join(root,'projects','Playground'),{recursive:true})
 writeFileSync(original,'<title>Original game</title>')
-const turns=[],threads=[],sent=[],audio=[],errors=[]
-let notify
-function transport({onNotification}){
- notify=onNotification
- return {async start(){},close(){},async call(method,p){
+const turns=[],threads=[],sent=[],steers=[],audio=[],errors=[]
+let notify,request
+function transport({onNotification,onRequest}){
+ notify=onNotification;request=onRequest
+ return {async start(){},close(){},reply(){},async call(method,p){
   switch(method){
    case 'account/read':return {account:{type:'chatgpt',planType:'plus'}}
    case 'account/rateLimits/read':return {}
@@ -28,7 +28,7 @@ function transport({onNotification}){
     return {thread:{id:'t'+threads.length},modelProvider:'openai',sandbox:{type},
      approvalPolicy:p.approvalPolicy,approvalsReviewer:p.approvalsReviewer}
    }
-   case 'turn/steer':return {turnId:p.expectedTurnId}
+   case 'turn/steer':steers.push(p);return {turnId:p.expectedTurnId}
    case 'turn/start':{
     const turn={id:String(turns.push(p))}
     notify('turn/started',{threadId:p.threadId,turn})
@@ -315,18 +315,62 @@ try{
  await p.keyboard.press('Control+Shift+n')
  await isMode('auto')
  assert(!new URL(p.url()).hash)
- await submit('Second thread')
+ // A Swarm hard steer applies only to the currently running user message.
+ // The draft, original prompt and number of turns must survive it unchanged.
+ const originalPrompt='Add a double jump and a checkpoint.'
+ await hidden('#swarmHard')
+ await submit(originalPrompt)
+ const threadId=turns.at(-1).threadId,turnCount=turns.length,steerCount=steers.length
+ await visible('#progress #swarmHard')
+ if(process.argv.includes('--record'))await p.screenshot({path:'.tmp/swarm-main.png'})
+ request('review','item/commandExecution/requestApproval',{threadId,command:'example'})
+ await visible('#decision')
+ await hidden('#swarmHard')
+ await el('#decision').getByText('Decline').click()
+ await visible('#swarmHard')
+ await prompt.fill('Keep this draft')
+ await el('.ft-full').click()
+ await visible('[data-segment=plan] #swarmHard')
+ if(process.argv.includes('--record'))await p.screenshot({path:'.tmp/swarm-plan.png'})
+ await el('.lc-safe').click()
+ await visible('.stream-safe #swarmHard')
+ assert(!(await el('body').innerText()).includes('Keep this draft'))
+ await el('.lc-safe').click()
+ await el('#swarmHard').click()
+ await hidden('#swarmHard')
+ await el('.ft-main').click()
+ await visible('[data-role=user]>.swarm-chip')
+ assert.equal(await el('.swarm-chip').textContent(),'Swarm hard')
+ assert.equal(await el('#conversation .user').count(),1)
+ assert.equal(await el('#conversation .user').textContent(),originalPrompt)
+ assert.equal(await prompt.inputValue(),'Keep this draft')
+ assert.equal(turns.length,turnCount)
+ assert.equal(steers.length,steerCount+1)
+ assert.equal(steers.at(-1).expectedTurnId,String(turnCount))
+ assert.equal(steers.at(-1).threadId,threadId)
+ assert.match(steers.at(-1).input[0].text,/subagents/i)
+ await hidden('#swarmHard')
+ if(process.argv.includes('--record'))await p.screenshot({path:'.tmp/swarm-result.png'})
  await complete()
  assert.equal(threads[1].sandbox,'workspace-write')
  assert.equal(threads[1].approvalsReviewer,'auto_review')
  assert.equal(sent.at(-1)[1],undefined)
+ for(const word of ['SWARM','crew','team','squad']){
+  await submit('Ask the '+word+' to help.')
+  await hidden('#swarmHard')
+  await complete()
+ }
+ await submit('Adjust the steamship.')
+ await visible('#swarmHard')
+ await complete()
+ await hidden('#swarmHard')
  // Changing only the fragment would leave the previous chat in memory.
  await p.goto(server.url+'/?stream=1&check=reload'+first)
  await el('#account.ready').waitFor({state:'attached'})
  await el('article').filter({hasText:'Full follow-up'}).first().waitFor({state:'attached'})
  await isMode('auto')
  assert.deepEqual(errors,[])
- console.log('Composer passed. Checked new project suggestions and draft transfer, splitter, speech download, voice input, discard, denied media, manual and automatic permissions, opt-in, queue scope and reset.')
+ console.log('Composer passed. Checked new projects, draft transfer, splitter, speech, voice input, media denial, permissions, queue scope, Swarm hard, approvals and reset.')
 }catch(error){
  if(errors.length)console.error('Local fixture errors',errors)
  throw error
