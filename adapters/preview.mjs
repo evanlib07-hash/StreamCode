@@ -109,7 +109,8 @@ export async function previewStart(dir,port=5173){
       if(!['GET','HEAD'].includes(request.method))return fail(405,'Method not allowed')
       if(pathname==='/__larp/events'&&request.method==='GET')return live.connect(response)
       if(pathname==='/__larp/live.js'){
-        const script=readFileSync(new URL('./live.js',import.meta.url))
+        // Both helpers must register before the game's first inline script.
+        const script=['live.js','live-three.js'].map(name=>readFileSync(new URL(name,import.meta.url),'utf8')).join('\n')
         response.writeHead(200,{'Content-Type':'text/javascript'})
         return response.end(script)
       }

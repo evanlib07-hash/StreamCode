@@ -58,7 +58,7 @@ function Copy-LarpRuntimeFile([string]$SourcePath,[string]$RelativeName) {
 $required = @('Start Larp Code.cmd','setup.mjs','studio.mjs','SETUP.md','Sidecar.html',
     'adapters\studio.mjs','adapters\studio-rpc.mjs','adapters\studio-events.mjs',
     'adapters\preview.mjs','adapters\preview-mcp.mjs','adapters\preview-capture.mjs',
-    'adapters\preview-shapes.mjs','adapters\live.js',
+    'adapters\preview-shapes.mjs','adapters\live.js','adapters\live-three.js',
     'adapters\dictation.mjs','adapters\speech-models.mjs','adapters\snippets.mjs',
     'shared\state.js','shared\chat.js','shared\safe.js','shared\stream-stats.js',
     'public\stream\agents.js','public\stream\agents.css','public\stream\model.js',
