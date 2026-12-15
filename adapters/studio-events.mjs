@@ -46,7 +46,7 @@ function command(item){
  if(/^(?:get-content|select-string|get-childitem|cat|rg|ls|grep|findstr)\b/i.test(cmd))return {tool:'read',task:'Read files'}
  const script=cmd.replace(/^(?:npm(?:\.cmd)?|npx|pnpm|yarn|bun|deno|cargo|dotnet|go|make)\s+(?:run\s+)?/i,'')
  if(/^(?:test|check|pytest|jest|vitest|playwright(?:\s+test)?|node\s+--test|python3?\s+-m\s+(?:pytest|unittest))\b/i.test(script)||
-   /^(?:node|bun|python3?)\s+.*(?:playwright|puppeteer|\.keyboard\.|\.mouse\.|(?:^|[\/\\ \-_.])(?:tests?|check|bot|playtest|smoke)[\-_.])/i.test(script))
+   /^(?:node|bun|python3?)\b.*(?:playwright|puppeteer|\.keyboard\.|[\/\\ \-_."'](?:tests?|check|bot|playtest|smoke)[\-_.])/i.test(cmd))
   return {tool:'test',task:'Run tests',check:'test'}
  if(/^(?:build|compile|rojo\s+build|tsc|make|cmake\s+--build)\b/i.test(script))
   return {tool:'bash',task:'Run build',check:'build'}

@@ -100,3 +100,43 @@ test('a rebuild announcement retires only the untouched prior crew, without copy
  assert.equal(stats().crewCount,2)
  assert.doesNotMatch(JSON.stringify(events),/PrivateProject/)
 })
+
+test('manual testing covers nested checks and captures that finish out of order',()=>{
+ const {events,item,stats}=fixture()
+ const tool=(tool,id,content)=>item({type:'mcpToolCall',id,server:'larp_preview',tool,
+  result:{structuredContent:content}},'old',content!==undefined)
+ const current=()=>stats().agents[1]
+ const original=current()
+ tool('preview_test','start',{action:'start',note:'Testing jump height'})
+ for(const name of ['preview_screenshot','preview_errors','preview_reload','preview_ship'])tool(name,name)
+ assert.equal(current().task,'Testing jump height')
+ tool('preview_ship','preview_ship',{file:'2-abcdef.png',clip:'2-abcdef.webm',note:'Jump height'})
+ assert.equal(events.find(e=>e.kind==='ship').testedBy,original.id)
+ assert.equal(current().task,'Testing jump height')
+ tool('preview_test','stop',{action:'stop'})
+ assert.equal(current().task,'Testing a reload')
+ tool('preview_screenshot','preview_screenshot',{})
+ tool('preview_reload','preview_reload',{})
+ assert.equal(current().task,'Checking for errors')
+ tool('preview_errors','preview_errors',{})
+ assert.equal(current().testing,false)
+ assert.equal(current().id,original.id)
+ assert.equal(current().color,original.color)
+ assert.equal(current().name,original.name)
+})
+
+test('shell checks and scripted play clear their badges on failure, cancellation and turn end',()=>{
+ for(const command of ['npm.cmd run test:ui','node --test','node scripts/smoke-check.mjs',
+  'python -m pytest','node bot.js','node -e "await page.keyboard.press()"']){
+  const {item,tell,stats}=fixture()
+  const event={type:'commandExecution',id:'one',command}
+  item(event,'old',false)
+  assert.equal(stats().agents[1].testing,true,command)
+  item({...event,status:'failed',exitCode:1},'old')
+  assert.equal(stats().agents[1].testing,false)
+  item({...event,id:'two'},'old',false)
+  tell('turn/completed',{turn:{status:'interrupted'}},'old')
+  assert.equal(stats().agents[1].testing,false)
+  assert(!stats().agents[0].testing)
+ }
+})
