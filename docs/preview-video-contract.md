@@ -2,6 +2,14 @@
 
 This supersedes preview-contract.md for the visual-preview branch. Node 22+, plain modules. The preview server runs without the optional speech runtime. Only local HTTP on 127.0.0.1, on a separate port from Studio. Keep the iframe sandbox. Treat project content as untrusted.
 
+## Object highlights
+
+For DOM and SVG, use the element's selector. The default `auto` style uses a box for a compact rectangular target, an outline for a transformed or irregular element, and an edge arrow if no target is visible. Specify `box` or `outline` to override it. Active agents have separate strokes in their own colors. Reduced motion uses static strokes.
+
+Give each canvas object a stable name. Immediately before `ctx.drawImage(image,x,y,w,h)` in the draw loop, call `window.larp?.outline('coin',ctx,image,x,y,w,h)`. Use the same transform and arguments, including crop coordinates for a sprite sheet. Focus `2d:coin`. The helper paints the colored silhouette underneath the sprite only while focused.
+
+For Three.js, call `const release = window.larp?.three?.outline(mesh,'car')` once when creating the mesh or group, then focus `3d:car`. The injected helper expands a depth-tested back-face copy in screen space. The mesh shares its geometry, skeleton and morph animation with its copy. Unfocus or removal clears the copy. Call `release?.()` to unregister the name. Custom shaders and instanced geometry use the projected ellipse fallback. For raw WebGL, call `window.larp?.mark('car',{x,y,w,h},canvas,'ellipse')` every frame.
+
 ## 3D previews
 
 Load Three.js 0.180.0 through an import map, render a lit scene immediately, and keep a demo camera or bot running until the user takes over. Provide `window.larpDemo()` returning a cleanup function. The recorder sets `?demo=1`, waits for a painted frame and reads the composited surface. Use `preserveDrawingBuffer: true` for reliable readback. Check each clip for a visible scene.
@@ -12,12 +20,13 @@ Listen for `larp:viewport`. Use the bridge's `pixelRatio`, skip rendering while 
 
 ## MCP and storage
 
-All calls use the larp_preview server and structuredContent. Failed calls use isError. Clean notes of control characters and surrounding whitespace, redact secrets, limit to 80 characters. A target is either `{selector:string}` or `{rect:{x,y,w,h}}` in page CSS pixels with finite positive size.
+All calls use the larp_preview server and structuredContent. Failed calls use isError. Clean notes of control characters and surrounding whitespace and redact secrets. Focus and testing notes are short verb phrases up to 40 characters. Other notes allow 80. A target is either `{selector:string}` or `{rect:{x,y,w,h}}` in page CSS pixels with finite positive size. Either accepts optional `style`.
 
 | Tool | Input | Result |
 | --- | --- | --- |
 | preview_start | {dir:absolute directory, port?:integer} | {url,dir,stopKey} for that exact directory |
 | preview_focus | {note:string, ...target} | {note,...target} |
+| preview_test | {action:"start" or "stop", note required on start} | {action,note} |
 | preview_ship | {note:string, focus?:target} | {url,note,file,clip,errors,focus?} + PNG image content |
 | preview_screenshot | {url?,width?,height?,waitMs?,note?} | {url,file,width,height,note} + PNG image content, no version |
 | preview_errors | {url?} | {url,errors,console?} |
@@ -35,7 +44,9 @@ Every event has {kind,id,t}, where id is the agent id and t is seconds since ses
 | --- | --- |
 | preview | {url,folder} on start, folder is the last directory name with a trailing slash. session.preview is {url,folder}. |
 | focus | {note,...target} |
-| ship | {note,file,clip,errors,url?,focus?}, media basenames only |
+| ship | {note,file,clip,errors,url?,focus?,testedBy?}, media basenames only. The testing agent is credited for recording and checking the version. This indicates a test ran, regardless of its outcome. |
+| testing | {active,note} for the existing agent. An explicit pass stays active through nested tools. Captures, reload, error checks and test commands can also open a pass. |
+| approval | {active} for the agent awaiting a decision. No request details. |
 | shot | {file,note} for agent thumbnails |
 | errors | {errors,url?} for preview_errors, errors are limited arrays of {message,source?,line?} |
 | file | Existing {path,fileId,added,removed} plus previewPath (slash-separated relative path inside active preview or null outside). Resolve relative edits from project cwd. |
@@ -54,10 +65,11 @@ All window messages are objects {larp:type,...fields}. Main sends only to the cu
 | --- | --- | --- |
 | parent → child | hello | {demo:boolean} |
 | parent → child | demo | {demo:boolean} |
-| parent → child | focus | {id,...target} or {id,clear:true} |
+| parent → child | focus | {id,...target,color,visualization,reduced,collapsed} or {id,clear:true} |
 | child → parent | ready | {connected:boolean,files:string[],demo:boolean} on hello, SSE connection and loaded script/style changes, paths relative to root |
 | child → parent | mode | {demo:boolean} on takeover or resume |
-| child → parent | rect | {id,rect:{x,y,w,h},width,height} resolved viewport box + viewport size, refresh on resize and scroll |
+| child → parent | rect | {id,mark?,style,rect:{x,y,w,h},width,height} in viewport pixels. For offscreen targets send {id,mark?,style:"edge",hidden:true,edge:{x,y}} using viewport fractions. |
+| child → parent | input | Trusted pointer or key input. Show a warning during testing. |
 | child → parent | errors | {errors:[{message,source?,line?}]} cumulative for this document, including failed loads |
 
 Agent iframe and capture use ?demo=1. A window.larpDemo() hook can return a cleanup function. Dispatch larp:demo with detail {demo:boolean} on mode changes. User pointer input immediately stops the demo and focuses the game. A query-only demo can set window.larpDemo=true to suppress fallback input and switch URLs on takeover. Use smooth synthetic canvas inputs or gentle DOM scrolling and hover if no custom demo.
@@ -71,6 +83,6 @@ public/studio/presence.js exports presence(layout) returning:
 - spawn(id), move(id,target), place(id,event), celebrate(id), return(id) for each avatar's lifecycle
 - reset() to clear transient state on source changes
 
-Presence owns a single pointer-transparent overlay, queries the current .sc-media iframe, sends focus messages directly with the exact origin, and tracks scroll and resize. Use data-agent on cards, .sc-version chips, .sc-edit lines and overlays for hover linking. Use .sc-avatar, .sc-focus, .crew-away for testing. Cap at eight plus overflow count. Remove outlines on ship or after 12 s and return avatars after 20 s idle or finish. Preserve the same bot artwork and show snippets as plain text.
+Presence owns a single pointer-transparent overlay, queries the current .sc-media iframe, sends focus messages directly with the exact origin, and tracks scroll and resize. Use data-agent on cards, .sc-version chips, .sc-edit lines and overlays for hover linking. Use .sc-avatar, .sc-focus, .crew-away for testing. Cap at eight plus overflow count. Clear highlights on refocus, ship, finish or 20 seconds idle. Keep testing agents visible through long checks. Preserve the same bot artwork and show snippets as plain text.
 
 Main owns the bridge, passes messages and calls update. Timeline owns .sc-version, .sc-edit, .sc-snapshot, .sc-wipe, .sc-caption, .sc-pulse, .sc-activity and .sc-play-build. Use .sc-errors and .sc-watch-demo for badge buttons. Honor reduced motion, retaining static captions and focus outlines. Keep controls keyboard accessible.
