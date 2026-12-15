@@ -98,7 +98,7 @@ test('MCP advertises the preview loop, validates targets and switches folders',a
  for(const args of [{},{selector:' '},{selector:'#hud',rect},{rect:{...rect,w:0}},{rect,note:'\n'}]){
   assert((await call('preview_focus',{note:'Target',...args})).isError)
  }
- for(const selector of ['canvas','canvas#game','3d:','3d:bad mark','3d:node/1','3d:'+'a'.repeat(65)]){
+ for(const selector of ['canvas','canvas#game','3d:','3d:bad mark','3d:node/1','3d:'+'a'.repeat(65),'2d:','2d:.bad','2d:a b']){
   assert((await call('preview_focus',{note:'Track',selector})).isError,selector)
  }
  assert((await call('preview_ship',{note:'Edit',focus:{}})).isError)
@@ -119,6 +119,13 @@ test('MCP advertises the preview loop, validates targets and switches folders',a
  const selector='3d:car-1.wheel'
  assert.equal((await call('preview_focus',{selector,note:'Turn wheel'})).structuredContent.selector,selector)
  assert.equal(events.findLast(e=>e.kind==='focus').selector,selector)
+ for(const style of ['box','outline','auto']){
+  const args={selector:'2d:gold-coin',style,note:'Spin the coin'}
+  assert.deepEqual((await call('preview_focus',args)).structuredContent,args)
+  assert.equal(events.findLast(e=>e.kind==='focus').style,style)
+ }
+ assert((await call('preview_focus',{rect,note:'Update score',style:'bogus'})).isError)
+ assert((await call('preview_ship',{note:'Score',focus:{rect,style:null}})).isError)
  assert.equal((await call('preview_reload',{})).structuredContent.url,preview.url)
  await end()
 })

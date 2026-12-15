@@ -7,7 +7,8 @@ const number={type:'number'},size={type:'number',exclusiveMinimum:0}
 const url={type:'string',description:'Local HTTP URL. Defaults to the running preview.'}
 const note={type:'string',minLength:1,maxLength:80,description:'A short visible change, such as “Twin moons rise”.'}
 const target={
-  selector:{type:'string',minLength:1,maxLength:500,description:'CSS selector or 3d:player for a named canvas mark. Mark names use 1–64 letters, digits, underscores, hyphens or dots (no leading dot).'},
+  selector:{type:'string',minLength:1,maxLength:500,description:'CSS selector, 2d:coin for a sprite, or 3d:player for a projected mark or mesh. Names use 1–64 letters, digits, underscores, hyphens or dots (no leading dot).'},
+  style:{type:'string',enum:['auto','box','outline'],default:'auto',description:'Let the preview choose a tight box or silhouette, or force a style.'},
   rect:{...object({x:number,y:number,w:size,h:size},['x','y','w','h']),description:'Canvas area in page CSS pixels.'}
 }
 const focus={...object(target),oneOf:[{required:['selector']},{required:['rect']}]}
@@ -47,7 +48,7 @@ async function call(name,args={}){
   if(name==='preview_focus'||name==='preview_ship'){
     if(!note)throw Error('A short note is required.')
     const target=focusTarget(name==='preview_focus'?args:args.focus)
-    if(!target&&(name==='preview_focus'||args.focus!==undefined))throw Error('Supply exactly one selector or rect with positive width and height.')
+    if(!target&&(name==='preview_focus'||args.focus!==undefined))throw Error('Supply one selector or positive rect. Optional style must be auto, box or outline.')
     if(wholePage(target))throw Error('That selector outlines the whole page. Point at the specific part you are changing with a selector, a named mark such as "3d:player", or a rect {x,y,w,h} in page CSS pixels around that object.')
     if(name==='preview_focus')return result({note,...target})
     const {data,...version}=await previewShip(runningURL())

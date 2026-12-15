@@ -8,19 +8,21 @@ export function previewText(value,limit=80){
 
 // Selectors that outline the entire game rather than the part being changed.
 const WHOLE_PAGE=/^(?:html|body|:root|\*|main|canvas(?:[#.][\w-]+)*)$/i
-// "3d:" is reserved for live.js canvas marks, never a CSS selector.
-const MARK=/^3d:[\w-][\w.-]{0,63}$/
+// Namespaced canvas marks are never interpreted as CSS selectors.
+const MARK=/^[23]d:[\w-][\w.-]{0,63}$/
 export function wholePage(target){
  return !!target?.selector&&WHOLE_PAGE.test(target.selector.trim())
 }
 
 export function focusTarget(input){
  if(!input||typeof input!=='object'||('selector' in input)===('rect' in input))return null
+ if('style' in input&&!['auto','box','outline'].includes(input.style))return null
+ const style='style' in input?{style:input.style}:{}
  if('selector' in input){
   const selector=typeof input.selector==='string'&&input.selector.trim()
-  if(selector&&selector.startsWith('3d:')&&!MARK.test(selector))return null
-  return selector&&selector.length<=500&&!/[\p{Cc}]/u.test(selector)?{selector}:null
+  if(selector&&/^[23]d:/.test(selector)&&!MARK.test(selector))return null
+  return selector&&selector.length<=500&&!/[\p{Cc}]/u.test(selector)?{selector,...style}:null
  }
  const {x,y,w,h}=input.rect||{}
- return [x,y,w,h].every(Number.isFinite)&&w>0&&h>0?{rect:{x,y,w,h}}:null
+ return [x,y,w,h].every(Number.isFinite)&&w>0&&h>0?{rect:{x,y,w,h},...style}:null
 }
