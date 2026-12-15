@@ -1,9 +1,9 @@
 {
-  "name": "larp-code",
+  "name": "stream-code",
   "version": "2.3.0",
   "private": true,
   "type": "module",
-  "description": "Coding chat and live agent terminals for streaming",
+  "description": "Build games live. Let chat watch the agents work.",
   "engines": {
     "node": ">=22"
   },

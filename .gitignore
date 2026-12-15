@@ -1,6 +1,7 @@
 node_modules/
 .tmp/
 .larp/
+.streamcode/
 .local/
 Projects/
 media/

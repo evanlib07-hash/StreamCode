@@ -33,7 +33,7 @@ function verify(thread,turn,mode){
 }
 
 async function fixture(t,followWorker){
- const home=mkdtempSync(join(tmpdir(),'larp-permissions-')),projectsDir=join(home,'projects'),db=join(home,'chats.json')
+ const home=mkdtempSync(join(tmpdir(),'streamcode-permissions-')),projectsDir=join(home,'projects'),db=join(home,'chats.json')
  const calls=[],replies=[]
  let api,studio,project,turn=0,threadId
  const methods=name=>calls.filter(([m])=>m===name).map(([,p])=>p)
