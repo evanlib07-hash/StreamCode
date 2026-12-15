@@ -69,7 +69,7 @@ export function cast({header,stage,wrapper,preview=false,exit}){
  const offline=location.protocol==='file:'
  wrapper.dataset.scene='sidecar'
  header.classList.add('lc-header')
- header.innerHTML=`<div class="lc-logo"><i></i><b>LARP<span>CODE</span></b><em>${preview?'Replay':'Main'}</em></div>
+ header.innerHTML=`<div class="lc-logo"><i></i><b>Stream <span>Code</span></b><em>${preview?'Replay':'Main'}</em></div>
   <div class="lc-right">
    ${preview?'<button class="lc-use">'+(offline?'Full screen '+symbol('focus'):'Open app '+symbol('send'))+'</button>':
     '<button class="lc-close" title="Chat only">'+symbol('chat')+'Chat</button>'}

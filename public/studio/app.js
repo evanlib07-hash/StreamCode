@@ -115,7 +115,7 @@ $('#streamMode').onclick=()=>setStreaming(true)
 window.addEventListener('larp:open-main',()=>setStreaming(true))
 const ready=()=>data.account?.state==='ready'
 const name=()=>data.projects?.find(p=>p.id===project)
-const alertText=e=>e?.message==='Failed to fetch'?'Connection lost. Check that Larp Code is running.':e.message
+const alertText=e=>e?.message==='Failed to fetch'?'Connection lost. Check that Stream Code is running.':e.message
 // Let the shared launcher release its preview servers when the last window
 // closes. A held connection also works when the native shell exits abruptly.
 if(!lab){
@@ -207,7 +207,7 @@ function accountDialog(){
  voice.settings(content)
  const a=data.account
  const label={ready:'Connected through Codex using ChatGPT '+(a?.plan||'')+'.',offline:a?.error,other:'Codex is configured for a different sign-in method. Use codex login to sign in through ChatGPT, then reconnect.',signedOut:'Sign in with your ChatGPT account to use Codex.',connecting:'Connecting to Codex…'}
- content.append(node('p',label[a?.state]||'Start the Larp Code server to connect.'))
+ content.append(node('p',label[a?.state]||'Start the Stream Code server to connect.'))
  content.append(node('p','Codex handles authentication and model requests. Studio saves chat history and patches on this computer.'))
  if(a?.state==='signedOut'){
   appendButton(content,'Sign in with ChatGPT',async e=>{

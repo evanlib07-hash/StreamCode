@@ -34,7 +34,7 @@ export function gamePlayer(holder,onLive=()=>{}){
  video.muted=true;video.autoplay=true;video.playsInline=true
  const frame=document.createElement('iframe')
  // Games often load ES modules, which need a real origin. localURL only accepts
- // another port, so the game is still a separate origin from Larp Code.
+ // another port, so the game is still a separate origin from Stream Code.
  frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-pointer-lock')
  frame.setAttribute('allow','gamepad')
  frame.title='Local game preview';frame.referrerPolicy='no-referrer'
@@ -221,7 +221,7 @@ if(location.pathname==='/preview'){
    player.show(d.fallback?{...d.source,demo:player.demo}:d.source);renderMode()
    notice.hidden=!['starting','waiting'].includes(d.source.kind)
    notice.textContent=d.source.kind==='starting'?'Starting preview…':'Waiting for agents'
-   document.title=d.source.kind==='demo'?'Harbor City · Demo':'Game preview · Larp Code'
+   document.title=d.source.kind==='demo'?'Harbor City · Demo':'Game preview · Stream Code'
   }
   if(d.kind==='tester'){tester=d.tester;renderMode()}
   if(d.kind==='clock')player.sync(d.clock)

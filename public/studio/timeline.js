@@ -77,7 +77,7 @@ function outline(region,agent,label){
  return box
 }
 
-// "$ larp log": one row per version, newest first. Selecting a row plays its
+// "$ stream-code log": one row per version, newest first. Selecting a row plays its
 // clip in the preview. The montage (Play build) shares the same viewer.
 function versionLog(game,host){
  const pane=element('section','sc-log'),head=element('div','sc-log-head')
@@ -86,7 +86,7 @@ function versionLog(game,host){
  pane.hidden=diff.hidden=true
  pane.setAttribute('aria-label','Build versions')
  bar.setAttribute('role','group');bar.setAttribute('aria-label','Versions, newest first')
- head.append(element('span','sc-log-title','$ larp log'),play)
+ head.append(element('span','sc-log-title','$ stream-code log'),play)
  pane.append(head,bar)
  host.prepend(pane)
  pane.after(diff)
