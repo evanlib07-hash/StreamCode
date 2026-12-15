@@ -8,6 +8,7 @@ The two pilots used empty test projects. Each turn, the Swarm hard steer and the
 
 - The event clock skips idle time. The game runs at normal speed. See [takes.mjs](takes.mjs) for the edit points, source snapshots and scripted input. Stage times are relative to the first frame of the beat. Source times in `clips.json` include the one-second handle.
 - Main runs with Stream safe enabled before recording. It hides typed prompts, the picker and the effort setting. Pitch cuts from the 2D platformer to the 3D rebuild. Control shows the protected Swarm hard button and the arrivals of three workers. Styles ends with Stream safe already on.
+- Control stays in Full talk as the game appears. Switching to Main during this shot resized the preview twice in one browser tick and raised a ResizeObserver warning. The recorder now stops on either a preview bridge error or a visible error badge.
 - Full talk shows the F8 listening interface with an oscillator in place of a microphone, then cancels the recording. Local speech readiness is simulated and transcription requests are blocked. The plan and game are from the recorded turn. No recorded speech, transcript, sign-in or live stream is involved.
 - The race uses four working builds, from the early kart to the version with twin trails. During Play, the test ends when the last ship arrives. Playwright presses the brake, accelerates and steers across the finish line.
 

@@ -101,8 +101,15 @@ export async function openTape(name,sourceAt,firstEvent,{style='Terminal',mode='
    }
    return route.continue()
   })
-  await p.addInitScript(({origin,style,mode,voice})=>{
+  await p.addInitScript(({origin,gameOrigin,style,mode,voice})=>{
    if(window!==top||location.origin!==origin)return
+   // Chromium can send an iframe warning over the bridge without a
+   // Playwright pageerror. Keep it latched even if the game reloads.
+   window.capturePreviewFailed=false
+   window.addEventListener('message',({origin,data})=>{
+    if(origin===gameOrigin&&['load','errors'].includes(data?.larp)&&data.errors?.length)
+     window.capturePreviewFailed=true
+   })
    localStorage.setItem('larp-stream-safe','true')
    localStorage.setItem('larp-visualization-v1',style)
    localStorage.setItem('larp-full-talk',String(mode==='Full talk'))
@@ -112,7 +119,7 @@ export async function openTape(name,sourceAt,firstEvent,{style='Terminal',mode='
     tone.start()
     return out.stream
    }}})
-  },{origin:server.url,style,mode,voice})
+  },{origin:server.url,gameOrigin:new URL(game.url).origin,style,mode,voice})
   await p.clock.install({time:clockBase+Math.round(firstEvent*1000)-1500})
   await p.clock.pauseAt(clockBase+Math.round(firstEvent*1000))
   await p.goto(server.url+'/?stream=1#'+id)
@@ -151,6 +158,8 @@ export async function openTape(name,sourceAt,firstEvent,{style='Terminal',mode='
    assert.deepEqual(errors,[])
    await p.evaluate(()=>{
     if(!document.querySelector('body.stream-safe .lc-safe[aria-pressed=true]')||document.querySelector('#room'))throw Error('Stream safe required')
+    if(window.capturePreviewFailed||document.querySelector('.sc-errors:not([hidden])'))
+     throw Error('Preview reported an error during recording')
     window.syncAnimationTime()
    })
    const {data}=await cdp.send('Page.captureScreenshot',{format:'jpeg',quality:97,fromSurface:true,optimizeForSpeed:true,

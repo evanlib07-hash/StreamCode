@@ -66,7 +66,6 @@ export async function interact(tape,id,frame,take){
   }
   if(frame===55)await p.mouse.down()
   if(frame===61)await p.mouse.up()
-  if(frame===407)await p.locator('.ft-main').click()
  }
  if(id==='play'){
   if(frame===112){
