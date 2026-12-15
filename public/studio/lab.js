@@ -39,6 +39,30 @@ export function preview(){
   const at=now-minutes*60000
   sessions.set(id,{id,project,title,status:'idle',updatedAt:at,createdAt:at-74000,mode:'edit',effort:'medium',model:models[0].id,messages:build(message,reply,at),events:id===initial?events():[],diff:id===initial?diff:''})
  }
+ function followUp(session,rebuild){
+  const {events,messages}=session,startedAt=Date.now()
+  const t=(startedAt-session.createdAt)/1000
+  const emit=(id,kind,fields)=>events.push({t,id,kind,...fields})
+  const previous=events.filter(e=>e.kind==='spawn'&&e.parent==='lead')
+  session.status='running';session.updatedAt=startedAt;session.diff=''
+  const text=rebuild?'Rebuild this racer as a 3D game.':'Smooth out the drift camera and check the reverse view.'
+  messages.push({role:'user',text,startedAt,eventStart:events.length},
+   {role:'assistant',text:rebuild?'New crew for the 3D rebuild.':'Nova and Echo are back on it.'})
+  emit('lead','spawn',{name:'Codex',role:'Lead',parent:null})
+  if(rebuild)for(const worker of previous)emit(worker.id,'retire')
+  const crew=rebuild?[
+   {id:'track',name:'Atlas',role:'Track geometry',selector:'3d:track',note:'Banking the turns'},
+   {id:'car',name:'Geo',role:'Car model',selector:'3d:car',note:'Shaping the rear spoiler'}
+  ]:[
+   {...previous[0],selector:'#camera',note:'Tuning the drift camera'},
+   {...previous[1],selector:'#mirror',note:'Checking the reverse view'}
+  ]
+  for(const {id,name,role,selector,note} of crew){
+   emit(id,'spawn',{name,role,parent:'lead',resumed:!rebuild})
+   emit('lead','handoff',{to:id,task:rebuild?'Delegate task':'Back on it'})
+   emit(id,'focus',{note,selector})
+  }
+ }
  let revision=1
  function mount({designs,switchTo,showDesign,getDesign,refresh}){
   const bar=document.querySelector('#lab')
@@ -51,9 +75,15 @@ export function preview(){
    button.append(swatch,label);button.onclick=()=>showDesign(key);bar.querySelector('.styles').append(button)
   }
   const original=structuredClone(sessions.get(initial))
+  bar.querySelector('select').add(new Option('Follow-up','followup'))
+  bar.querySelector('select').add(new Option('3D rebuild','rebuild'))
   bar.querySelector('select').onchange=e=>{
    const type=e.target.value
    const session=structuredClone(original)
+   if(type==='followup'||type==='rebuild'){
+    followUp(session,type==='rebuild')
+    window.dispatchEvent(new Event('larp:open-main'))
+   }
    if(type==='working'){
     session.status='running';session.events=session.events.slice(0,9);session.diff=''
     session.messages[0].finishedAt=null;session.messages[1].text='I’m adjusting the follow angle and checking how the camera behaves when the car changes direction.'
@@ -92,6 +122,12 @@ export function preview(){
    s.diff='';return {id:s.id}
   }
   if(s){
+   if(method==='steer'&&body.swarmHard){
+    const user=s.messages.findLast(m=>m.role==='user'&&!m.steered)
+    if(s.status!=='running'||s.request||!user||user.startedAt!==body.startedAt||user.swarmHard)throw Error('Swarm hard is unavailable for this turn.')
+    user.swarmHard=true
+    return {id:s.id}
+   }
    const list=body.draft?(s.unsent??=[]):(s.queue??=[])
    const index=list.findIndex(item=>item.key===body.key)
    const item=list[index]||{...body,key:String(revision),attachments:body.attachments?.map(({name,type})=>({name,type}))}
