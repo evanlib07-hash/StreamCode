@@ -41,13 +41,13 @@ All **113 unit tests** and **19 UI checks** passed. The browser test compares re
 
 Private info reached origin/visual-preview at `b336b6f`.
 
-## 3. Intro
+## 3. First intro · archived
 
 **CLICK TRACK ONLY.** No licensed song was supplied. The 124 BPM click, impacts, transitions and eight meter ticks use the existing short effects. The old score stays in the legacy pipeline. No separate teaser was made.
 
 The capture commits are `e7288da` and `1131dd5`. The opening compresses pilot assignments over the second recorded Neon Loop build. The isolated test composer uses a synthetic prompt, paste, intercepted submission and reply. Both test takes kept Private info enabled. No real builds were run. Earlier crew and stats shots were cropped to remove the entire branded header before rendering. Only the game, assignment table and stats strip enter the edit.
 
-The sound and renderer are `c00e149` and `d9b5db2`. The two-layout preview and npm entry point are `56d8f53` and `c139701`. Three rounds of [framing and timing fixes](../marketing/intro/NOTES.md) are in `de00b73`. Remotion's browser needed permission to run outside the sandbox. Both stand-in and real-footage previews completed. Opening geometry passed 348 task-label checks per orientation. Each of the 570 frames across both composer takes passed the capture checks.
+The sound and renderer are `c00e149` and `d9b5db2`. The two-layout preview and npm entry point are `56d8f53` and `c139701`. Three rounds of [framing and timing fixes](https://github.com/evanlib07-hash/larp-code/blob/2a5e0fa603ea41c6a9cc9357fd5f522541252e73/marketing/intro/NOTES.md) are in `de00b73`. Remotion's browser needed permission to run outside the sandbox. Both stand-in and real-footage previews completed. Opening geometry passed 348 task-label checks per orientation. Each of the 570 frames across both composer takes passed the capture checks.
 
 | Elapsed | Picture |
 | --- | --- |
@@ -65,21 +65,42 @@ The optional voiceover and legacy guide are in `fefecef`. The tempo guard in `be
 
 | Export | Bytes | Duration |
 | --- | ---: | ---: |
-| [stream-code-intro.mp4](../marketing/intro/out/stream-code-intro.mp4) | 18,370,345 | 19.37 s |
-| [stream-code-intro-nourl.mp4](../marketing/intro/out/stream-code-intro-nourl.mp4) | 18,327,809 | 19.37 s |
-| [stream-code-intro-vertical.mp4](../marketing/intro/out/stream-code-intro-vertical.mp4) | 19,529,898 | 19.37 s |
-| [stream-code-intro-vertical-nourl.mp4](../marketing/intro/out/stream-code-intro-vertical-nourl.mp4) | 19,480,086 | 19.37 s |
-| [poster.png](../marketing/intro/out/poster.png) | 1,652,323 | Still |
-| [stream-code-intro.gif](../marketing/intro/out/stream-code-intro.gif) | 7,087,242 | 19.40 s |
+| [stream-code-intro.mp4](https://github.com/evanlib07-hash/larp-code/blob/2a5e0fa603ea41c6a9cc9357fd5f522541252e73/marketing/intro/out/stream-code-intro.mp4) | 18,370,345 | 19.37 s |
+| [stream-code-intro-nourl.mp4](https://github.com/evanlib07-hash/larp-code/blob/2a5e0fa603ea41c6a9cc9357fd5f522541252e73/marketing/intro/out/stream-code-intro-nourl.mp4) | 18,327,809 | 19.37 s |
+| [stream-code-intro-vertical.mp4](https://github.com/evanlib07-hash/larp-code/blob/2a5e0fa603ea41c6a9cc9357fd5f522541252e73/marketing/intro/out/stream-code-intro-vertical.mp4) | 19,529,898 | 19.37 s |
+| [stream-code-intro-vertical-nourl.mp4](https://github.com/evanlib07-hash/larp-code/blob/2a5e0fa603ea41c6a9cc9357fd5f522541252e73/marketing/intro/out/stream-code-intro-vertical-nourl.mp4) | 19,480,086 | 19.37 s |
+| [poster.png](https://github.com/evanlib07-hash/larp-code/blob/2a5e0fa603ea41c6a9cc9357fd5f522541252e73/marketing/intro/out/poster.png) | 1,652,323 | Still |
+| [stream-code-intro.gif](https://github.com/evanlib07-hash/larp-code/blob/2a5e0fa603ea41c6a9cc9357fd5f522541252e73/marketing/intro/out/stream-code-intro.gif) | 7,087,242 | 19.40 s |
 
-The [machine report](../marketing/intro/qa/report.json) covers the clean 60 fps render. Each film has 1,161 frames or 19.35 seconds of picture plus AAC padding. All four passed full decode, dimensions, fast start, black-frame, size and audio checks. Stereo AAC measured −14.04 LUFS and −1.66 dBTP. TypeScript and 113 unit tests passed. No app UI changed in this phase.
+The [machine report](https://github.com/evanlib07-hash/larp-code/blob/2a5e0fa603ea41c6a9cc9357fd5f522541252e73/marketing/intro/qa/report.json) covers the clean 60 fps render. Each film has 1,161 frames or 19.35 seconds of picture plus AAC padding. All four passed full decode, dimensions, fast start, black-frame, size and audio checks. Stereo AAC measured −14.04 LUFS and −1.66 dBTP. TypeScript and 113 unit tests passed. No app UI changed in this phase.
 
-**Quality review.** Both compositions use deliberate camera moves, framed app windows and a single highlighted action at a time. The [phone view](../marketing/intro/qa/phone.jpg) shows legible captions, task callouts, covered values and all three counters. Small secondary labels travel through the frame edge during races. The active task is repeated below the game. The half-second sheets show continuous motion and no old branding. Each opening assignment stayed inside both crops. No shot sits still for two seconds. Timing passes against the click, including the downbeat and meter ticks. Musical fit remains untested until there is a licensed song. See [the six review answers and three passes](../marketing/intro/NOTES.md#final-review).
+**Quality review.** Both compositions use deliberate camera moves, framed app windows and a single highlighted action at a time. The [phone view](https://github.com/evanlib07-hash/larp-code/blob/2a5e0fa603ea41c6a9cc9357fd5f522541252e73/marketing/intro/qa/phone.jpg) shows legible captions, task callouts, covered values and all three counters. Small secondary labels travel through the frame edge during races. The active task is repeated below the game. The half-second sheets show continuous motion and no old branding. Each opening assignment stayed inside both crops. No shot sits still for two seconds. Timing passes against the click, including the downbeat and meter ticks. Musical fit remains untested until there is a licensed song. See [the six review answers and three passes](https://github.com/evanlib07-hash/larp-code/blob/2a5e0fa603ea41c6a9cc9357fd5f522541252e73/marketing/intro/NOTES.md#final-review).
+
+## Faster six-agent edit
+
+The follow-up request replaced the click track, shortened the edit and removed rising text. The new cut is 908 frames, down from 1,161. All six Arcade cards appear together in the opening and return in three more shots. The three Neon Loop tasks are all visible during the kart changes. Complete lines cut in together, and the changing counter values stay on a fixed baseline.
+
+The Harbor City capture (`b321a02`) uses the offline replay. Its game runs at normal speed in the capture with Boost from frame 60. A separate 10× simulation pass supplies six active cards with 7–12 different states each. The [manifest](../marketing/intro/clips/harbor.json) contains the exact rectangles and metered values. No new app session or live prompt was used.
+
+The eight-bar edit (`82dffd9`) uses the outro of [earfzilla’s “Vintage Vuitton”](https://www.youtube.com/watch?v=XZp-OwVoLHU), obtained with yt-dlp as requested. Measured tempo is 126.8066 BPM. The source stays local. The four private MP4 exports contain the excerpt beginning at 68.166 seconds. No synchronization or public distribution rights were verified.
+
+The first production attempt caught a syntax error in the new meter lookup. After correction, the first AAC export peaked at −0.83 dBTP. A second audio-only test also overshot. The limiter adjustment (`bf92c63`) left room for transients after encoding while preserving timing.
+
+The revised exports are in `0bbb92f`. All four MP4s passed decode and size checks, with 15.13 seconds of video and a 15.16-second container. All encoded mixes measured −14.41 LUFS and −2.33 dBTP. Matching the decoded audio against the original five times gave a stable 3 ms offset. TypeScript and all 113 unit tests passed. No Studio UI changed.
+
+| [stream-code-intro.mp4](../marketing/intro/out/stream-code-intro.mp4) | 1920×1080 | 17,152,240 | 15.16 s | [Sheet](../marketing/intro/qa/stream-code-intro.jpg) |
+| [stream-code-intro-nourl.mp4](../marketing/intro/out/stream-code-intro-nourl.mp4) | 1920×1080 | 17,123,356 | 15.16 s | [Sheet](../marketing/intro/qa/stream-code-intro-nourl.jpg) |
+| [stream-code-intro-vertical.mp4](../marketing/intro/out/stream-code-intro-vertical.mp4) | 1080×1920 | 16,525,317 | 15.16 s | [Sheet](../marketing/intro/qa/stream-code-intro-vertical.jpg) |
+| [stream-code-intro-vertical-nourl.mp4](../marketing/intro/out/stream-code-intro-vertical-nourl.mp4) | 1080×1920 | 16,493,007 | 15.16 s | [Sheet](../marketing/intro/qa/stream-code-intro-vertical-nourl.jpg) |
+| [poster.png](../marketing/intro/out/poster.png) | 1920×1080 | 2,364,916 | Still | Still |
+| [stream-code-intro.gif](../marketing/intro/out/stream-code-intro.gif) | 576×324 | 6,920,082 | 15.10 s | [Sheet](../marketing/intro/qa/stream-code-intro-gif.jpg) |
+
+See [timestamps and editing instructions](../marketing/intro/NOTES.md), [phone frames](../marketing/intro/qa/phone.jpg) and the [encoded file report](../marketing/intro/qa/report.json).
 
 ## Remaining decisions and builds
 
 - On Windows follow the [release guide](../packaging/README.md) and run `npm run release`. The bundled installer and checksum still belong to the earlier Larp Code build.
 - On macOS run `sh desktop/mac/build.sh` for **Stream Code.app**. Native migration and packaging still need platform testing.
 - Optionally rename the GitHub repository. Its name and remote are unchanged.
-- Supply licensed music and timing metadata, replace `{{URL}}`, then rerender with `npm run intro` using the [instructions](../marketing/intro/NOTES.md#render-and-adjust). The URL-free versions are available now.
+- Clear or swap the music before publishing, replace `{{URL}}`, then rerender with `npm run intro` using the [instructions](../marketing/intro/NOTES.md#render-and-adjust). The URL-free versions are available now.
 - Review and approve the [poster](../marketing/intro/out/poster.png). The [voiceover](../marketing/intro/voiceover.md) is optional.
