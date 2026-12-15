@@ -1,0 +1,127 @@
+{
+  "bpm": 124,
+  "cues": [
+    {
+      "file": "sfx/hit.wav",
+      "time": 3.870968,
+      "gain": -3
+    },
+    {
+      "file": "sfx/whoosh.wav",
+      "time": 9.347419,
+      "gain": -8
+    },
+    {
+      "file": "sfx/whoosh.wav",
+      "time": 22.895806,
+      "gain": -12
+    },
+    {
+      "file": "sfx/tick.wav",
+      "time": 23.709677,
+      "gain": -12
+    },
+    {
+      "file": "sfx/tick.wav",
+      "time": 24.193548,
+      "gain": -12
+    },
+    {
+      "file": "sfx/tick.wav",
+      "time": 24.677419,
+      "gain": -12
+    },
+    {
+      "file": "sfx/tick.wav",
+      "time": 25.16129,
+      "gain": -12
+    },
+    {
+      "file": "sfx/tick.wav",
+      "time": 25.645161,
+      "gain": -12
+    },
+    {
+      "file": "sfx/tick.wav",
+      "time": 26.129032,
+      "gain": -12
+    },
+    {
+      "file": "sfx/tick.wav",
+      "time": 26.612903,
+      "gain": -12
+    },
+    {
+      "file": "sfx/tick.wav",
+      "time": 27.096774,
+      "gain": -12
+    },
+    {
+      "file": "sfx/tick.wav",
+      "time": 27.580645,
+      "gain": -12
+    },
+    {
+      "file": "sfx/tick.wav",
+      "time": 28.064516,
+      "gain": -12
+    },
+    {
+      "file": "sfx/tick.wav",
+      "time": 28.548387,
+      "gain": -9
+    },
+    {
+      "file": "sfx/whoosh.wav",
+      "time": 28.702258,
+      "gain": -12
+    },
+    {
+      "file": "sfx/whoosh.wav",
+      "time": 36.444194,
+      "gain": -12
+    },
+    {
+      "file": "sfx/whoosh.wav",
+      "time": 44.186129,
+      "gain": -12
+    },
+    {
+      "file": "sfx/whoosh.wav",
+      "time": 49.992581,
+      "gain": -8
+    },
+    {
+      "file": "sfx/playable.wav",
+      "time": 52.322581,
+      "gain": -10
+    },
+    {
+      "file": "sfx/riser.wav",
+      "time": 54.193548,
+      "gain": -7
+    }
+  ],
+  "teaser": [
+    {
+      "file": "sfx/hit.wav",
+      "time": 3.870968,
+      "gain": -3
+    },
+    {
+      "file": "sfx/whoosh.wav",
+      "time": 7.411935,
+      "gain": -8
+    },
+    {
+      "file": "sfx/riser.wav",
+      "time": 9.677419,
+      "gain": -7
+    },
+    {
+      "file": "sfx/playable.wav",
+      "time": 9.741935,
+      "gain": -10
+    }
+  ]
+}
