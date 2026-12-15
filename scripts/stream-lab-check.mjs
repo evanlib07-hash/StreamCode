@@ -102,7 +102,8 @@ try{
  p.on('request',r=>{if(/^http/.test(r.url()))errors.push(r.url().slice(0,100))})
  await p.context().setOffline(true)
  p.setDefaultTimeout(3500)
- await p.goto(pathToFileURL('Sidecar.html').href)
+ await p.goto(pathToFileURL('Stream Code Replay.html').href)
+ assert.equal(await p.title(),'Harbor City replay · Stream Code')
  await checkSidecar(p)
  await p.locator('#splitter').focus()
  const size=async()=> (await p.locator('#lc-lines').boundingBox()).width

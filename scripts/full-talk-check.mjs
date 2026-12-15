@@ -156,7 +156,7 @@ try{
  await q('.ft-error button').click()
  await q('.ft-main').click()
  assert.equal(await q('body.full-talk').count(),0)
- await page.goto(pathToFileURL(resolve('Sidecar.html')).href)
+ await page.goto(pathToFileURL(resolve('Stream Code Replay.html')).href)
  await q('.ft-full').click()
  await segment('talk')
  for(const [time,value] of [[560,'plan'],[580,'build'],[725,'talk']]){
