@@ -121,12 +121,15 @@ function verify(file, rate, width, height) {
   return {...result, video: 'H.264 High', faststart: true, audio: 'AAC', targetKbps: 192, lufs, truePeak}
 }
 
+// The source song has fast bass transients. Catch the remaining peaks before
+// the AAC encoder and trim the 3 ms lookahead to preserve beat alignment.
+const audioFilter=edit.levels.track ? ['-af','alimiter=limit=0.62:attack=3:release=45:level=0,apad,atrim=start_sample=143:end_sample='+(143+edit.frames*800)] : []
 function encode(name, vertical) {
   const file = join(out, name + '.mp4')
   for (const crf of [16, 18, 20, 22, 24, 26]) {
     ff(['-framerate', String(fps), '-i', images, '-i', audio, '-t', String(seconds),
       '-c:v', 'libx264', '-profile:v', 'high', '-preset', 'fast', '-threads', '8',
-      '-pix_fmt', 'yuv420p', '-crf', String(crf), '-c:a', 'aac', '-b:a', '192k',
+      '-pix_fmt', 'yuv420p', '-crf', String(crf), ...audioFilter, '-c:a', 'aac', '-b:a', '192k',
       '-movflags', '+faststart', file])
     if (size(file) >= 25e6) continue
     const meta = verify(file, fps, vertical ? 1080 : 1920, vertical ? 1920 : 1080)

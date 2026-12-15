@@ -110,11 +110,11 @@ export async function sound({ffmpeg, audioDir, out, bpm, offset, drop, frames, b
   }
   // Keep gain constant across quiet beats. Trim the limiter's 3 ms lookahead
   // (144 samples including the current sample) so slide and tick cues stay put.
-  // The 0.8 ceiling leaves headroom for intersample peaks after AAC encoding.
+  // Leave additional headroom for the bass transients after AAC encoding.
   let gain = track ? 2 : 7.2
   let master, levels
   for (let pass = 0; pass < 3; pass++) {
-    const filter = 'volume=' + gain + 'dB,alimiter=limit=0.8:attack=3:release=45:level=0,' +
+    const filter = 'volume=' + gain + 'dB,alimiter=limit=' + (track ? .67 : .8) + ':attack=3:release=45:level=0,' +
       'apad,atrim=start_sample=143:end_sample=' + (143 + length)
     master = run([...pcm, '-i', '-', '-af', filter, ...pcm, '-'], mix).stdout
     levels = measure(master)
