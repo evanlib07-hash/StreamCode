@@ -101,7 +101,7 @@ export function studioEvents({emit,leadId='lead',clock,rootId,restore=[],onPrevi
  const meter=makeMeter(),people=new Map(),active=new Set(),totals=new Map(),fills=new Map()
  const started=new Set(),completed=new Set(),delegated=new Set()
  const tests=new Map()
- const retired=new Set(),priorCrew=new Set()
+ const retired=new Set(),priorCrew=new Set(),waking=new Set()
  const post=(id,kind,fields={})=>emit(meter({t:clock(),id,kind,...fields}))
  const idFor=thread=>!thread||thread===rootId?leadId:workerId(thread)
  for(const e of restore){
@@ -127,16 +127,19 @@ export function studioEvents({emit,leadId='lead',clock,rootId,restore=[],onPrevi
   }
   active.add(id);retired.delete(id)
   post(id,'spawn',{...people.get(id),...(resumed&&{resumed:true})})
-  if(resumed)post(people.get(id).parent||leadId,'handoff',{to:id,task:'Back on it'})
+  if(resumed){
+   waking.add(id)
+   post(people.get(id).parent||leadId,'handoff',{to:id,task:'Back on it'})
+  }
  }
  function retire(id){
   if(id===leadId||retired.has(id)||!people.has(id))return
-  active.delete(id);tests.delete(id);retired.add(id)
+  active.delete(id);tests.delete(id);waking.delete(id);retired.add(id)
   post(id,'retire')
  }
  function stop(id,reason){
   if(!active.delete(id))return
-  tests.delete(id)
+  tests.delete(id);waking.delete(id)
   if(reason)post(id,'crash',{reason})
   else post(id,'finish')
  }
@@ -155,7 +158,9 @@ export function studioEvents({emit,leadId='lead',clock,rootId,restore=[],onPrevi
  }
  function handoff(from,to,task,area){
   if(from===to)return
-  if(task==='Delegate task'&&delegated.has(to)){
+  // Codex can report one resume as both a worker turn and a handoff.
+  // Keep the wake-up line, but retain any useful area from the latter.
+  if(waking.has(to)||task==='Delegate task'&&delegated.has(to)){
    if(area)post(to,'assignment',{task:area})
    return
   }
@@ -233,6 +238,7 @@ export function studioEvents({emit,leadId='lead',clock,rootId,restore=[],onPrevi
  function itemUpdate(id,item,done){
   const key=id+':'+item.id
   if(completed.has(key))return
+  waking.delete(id)
   const first=!started.has(key)
   if(done)completed.add(key)
   else started.add(key)
@@ -318,7 +324,7 @@ export function studioEvents({emit,leadId='lead',clock,rootId,restore=[],onPrevi
   else if(method==='thread/closed')id===leadId?stop(id):retire(id)
  }
  return {accept,idFor,resetTurn(){
-  started.clear();completed.clear();tests.clear();primaryURL=undefined;previewURLs.clear()
+  started.clear();completed.clear();tests.clear();waking.clear();primaryURL=undefined;previewURLs.clear()
   priorCrew.clear()
   for(const id of people.keys())if(id!==leadId&&!retired.has(id))priorCrew.add(id)
  }}

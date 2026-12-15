@@ -22,7 +22,7 @@ export function safeSession(session,projects=[]){
  const clean=text=>privateNames?safeLabel(text).replace(privateNames,'[project]'):safeLabel(text)
  const events=session.events.map(event=>{
   const item={...event}
-  for(const field of ['path','task','note','name','label','tool','role','reason','folder']){
+  for(const field of ['path','task','note','name','label','tool','role','reason','folder','area']){
    if(typeof item[field]==='string')item[field]=clean(item[field])
   }
   if(item.selector)item.displaySelector=clean(item.selector)

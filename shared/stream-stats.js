@@ -134,6 +134,7 @@ export function streamStats(events=[],now,running=true){
    }else{
     const a=row.agent
     if(a.status!=='active'){
+     if(a.status==='done'&&id!==lead)a.wokeAt=time
      row.opened=time;a.ended=null;a.status='active';a.task=''
     }
     if(e.name)a.name=e.name

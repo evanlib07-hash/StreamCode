@@ -96,15 +96,21 @@ export function workLog(session,record,events,running){
  details.className='work'
  const summary=document.createElement('summary')
  const elapsed=record.startedAt?(record.finishedAt||(running?Date.now():session.updatedAt))-record.startedAt:0
- summary.append(running?'Working':elapsed>0?'Worked for '+humanTime(elapsed):'Activity',icon('next'))
+ summary.append(running?'Live activity':elapsed>0?'Worked for '+humanTime(elapsed):'Activity',icon('next'))
  details.append(summary)
  const labels=new Map()
- for(const event of session.events)if(event.kind==='spawn')labels.set(event.id,event.role)
+ for(const event of session.events)if(event.kind==='spawn')labels.set(event.id,event.name||event.role)
  for(const e of events){
   let label='',pic='terminal'
   if(e.kind==='tool'){label=e.task;pic=e.tool==='read'?'eye':e.tool==='edit'?'write':'terminal'}
   if(e.kind==='file'){label=e.path+'  +'+e.added+' −'+e.removed;pic='diff'}
-  if(e.kind==='handoff'){label='Delegated to '+(labels.get(e.to)||'agent');pic='branch'}
+  if(e.kind==='handoff'){
+   const name=labels.get(e.to)||'Agent'
+   label=e.task==='Back on it'?name+' · back on it':'Delegated to '+name
+   pic='branch'
+  }
+  if(e.kind==='retire'){label=(labels.get(e.id)||'Agent')+' left the crew';pic='branch'}
+  if(e.kind==='testing'){label=(labels.get(e.id)||'Agent')+' · '+(e.active?e.note:'Testing ended');pic='eye'}
   if(e.kind==='build'){label=e.label+' · '+(e.ok?'Passed':'Failed');pic=e.ok?'check':'x'}
   if(!label)continue
   const row=document.createElement('div')

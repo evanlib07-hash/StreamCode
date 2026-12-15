@@ -43,6 +43,7 @@ try{
  assert.equal(await q('.crew-card[data-phase=done]').count(),3)
  await example.selectOption('followup')
  await q('.crew-card.crew-back[data-agent=camera]').waitFor()
+ assert.match(await q('.work').last().textContent(),/Nova · back on it/)
  assert.deepEqual(await identities(),original)
  for(const [id,task] of [['camera','Tuning the drift camera'],['test','Checking the reverse view']]){
   const row=card(id)
@@ -84,6 +85,7 @@ try{
  assert.deepEqual((await identities()).map(a=>[a.id,a.name]),[['lead','Codex'],['track','Atlas'],['car','Geo']])
  assert.equal(await card('car').locator('.crew-file').textContent(),'Shaping the rear spoiler')
  assert.equal(await card('track').locator('.crew-file').textContent(),'Banking the turns')
+ assert.match(await q('.work').last().textContent(),/Nova left the crew/)
  assert.equal(await q('#conversation .user').count(),2)
  assert.match(await q('#conversation').textContent(),/New crew for the 3D rebuild/)
  await shot('rebuild')
