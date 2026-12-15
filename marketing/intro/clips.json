@@ -202,7 +202,7 @@
       "file": "clips/control.mp4",
       "duration": 9.75,
       "in": 1,
-      "take": 3,
+      "take": 4,
       "source": "replay",
       "focus": [
         {
@@ -220,7 +220,7 @@
         {
           "t": 7.85,
           "rect": [417, 186, 962, 604],
-          "note": "Main follows Skyberry through the middle jump"
+          "note": "Full talk follows Skyberry through the middle jump"
         }
       ],
       "vertical": {
