@@ -104,7 +104,12 @@ export function divider(layout,bar,key){
 // Each pop-out is paired only with its opener. Native windows have no JS bridge.
 export function popout({source,clock,video,onOpen,onClose,onError}){
  let channel,interval,timeout,closing,ready=false,seen,serial=0
+ let tester
  function post(data){channel?.postMessage(data)}
+ function setTester(value){
+  tester=value
+  if(ready)post({kind:'tester',tester})
+ }
  function sync(){if(ready&&source().kind==='demo')post({kind:'clock',clock:clock()})}
  function stop(){
   clearInterval(interval);clearTimeout(timeout);clearTimeout(closing);serial++
@@ -115,7 +120,7 @@ export function popout({source,clock,video,onOpen,onClose,onError}){
   if(!ready)return
   const token=++serial
   const spec=source()
-  post({kind:'source',source:spec.kind==='capture'?{kind:'bitmap'}:spec,fallback})
+  post({kind:'source',source:spec.kind==='capture'?{kind:'bitmap'}:spec,fallback,tester})
   sync()
   if(spec.kind==='capture'){
    const capture=async()=>{
@@ -156,5 +161,5 @@ export function popout({source,clock,video,onOpen,onClose,onError}){
   window.open('/preview?view=sidecar&float=1#'+id,'_blank','popup,width=720,height=420,noopener')
  }
  window.addEventListener('pagehide',stop)
- return {open,stop,sync,share,get ready(){return ready}}
+ return {open,stop,sync,share,setTester,get ready(){return ready}}
 }

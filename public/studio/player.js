@@ -10,6 +10,23 @@ export function localURL(value){
  return u.href
 }
 
+// A test takes priority over the game's current input mode. Keep the demo
+// running until a real player takes control, including during a test.
+export function showPlayState(host,mode,watch,player,tester){
+ const state=tester?'testing':!player.live?'':player.demo?'demo':'playable'
+ const label=tester?tester.name+' is testing · not playable yet':state==='demo'?'Demo playing':state==='playable'?'Your turn · playable':''
+ if(host.dataset.play!==state){
+  host.dataset.play=state
+  host.querySelector('.sc-test-notice').hidden=true
+ }
+ if(mode.textContent!==label)mode.textContent=label
+ mode.hidden=!state
+ mode.title=state==='demo'?'Click the game to play':label
+ watch.hidden=state!=='playable'
+ if(tester)host.style.setProperty('--sc-tester',tester.color)
+ else host.style.removeProperty('--sc-tester')
+}
+
 export function gamePlayer(holder,onLive=()=>{}){
  const canvas=document.createElement('canvas')
  canvas.setAttribute('aria-label','Harbor City sample game')
@@ -25,12 +42,17 @@ export function gamePlayer(holder,onLive=()=>{}){
  hint.className='sc-mouse-lock';hint.hidden=true
  hint.textContent='Esc to release mouse'
  hint.setAttribute('role','status')
- holder.append(canvas,video,frame,hint)
+ const warning=document.createElement('span')
+ warning.className='sc-test-notice';warning.hidden=true
+ warning.textContent='Agent is testing; your input may be ignored'
+ warning.setAttribute('role','status')
+ holder.append(canvas,video,frame,hint,warning)
  // A loopback project is still a different, untrusted origin. Only talk to
  // the current frame, and forget its reported files whenever it navigates.
  let origin='',demo=false,connected=false,live=false,scale=1,visible=false
  const files=new Set()
  const game=holder.closest('.sc-game')
+ let warningTimer
  function post(larp){
   const showing=visible&&!document.hidden&&!game?.classList.contains('sc-viewing')
   if(origin)frame.contentWindow?.postMessage({larp,demo,scale,visible:showing},origin)
@@ -78,12 +100,19 @@ export function gamePlayer(holder,onLive=()=>{}){
   if(!origin||event.origin!==origin||event.source!==frame.contentWindow||!data)return
   switch(data.larp){
    case 'size':return fit(data)
+   case 'input':
+    if((game||document.body).dataset.play==='testing'){
+     clearTimeout(warningTimer)
+     warning.hidden=false
+     warningTimer=setTimeout(()=>warning.hidden=true,3200)
+    }
+    return
    case 'pointer':
     hint.hidden=data.locked!==true
     return
    case 'ready':
     if(typeof data.demo!=='boolean'||typeof data.connected!=='boolean'||!Array.isArray(data.files))return
-    live=true;connected=data.connected;demo=data.demo
+    live=data.waiting!==true;connected=data.connected;demo=data.demo
     files.clear()
     for(const path of data.files.slice(0,4096))if(typeof path==='string'&&path.length<=2048)files.add(path)
     break
@@ -93,7 +122,7 @@ export function gamePlayer(holder,onLive=()=>{}){
     break
    case 'rect':
     if(typeof data.id!=='string')return
-    if(data.hidden===true&&typeof data.mark==='string')break
+    if(data.hidden===true&&(typeof data.mark==='string'||data.style==='edge'&&[data.edge?.x,data.edge?.y].every(Number.isFinite)))break
     if(![data.width,data.height,data.rect?.x,data.rect?.y,data.rect?.w,data.rect?.h].every(Number.isFinite)
       ||Math.min(data.width,data.height,data.rect.w,data.rect.h)<=0)return
     break
@@ -133,6 +162,7 @@ export function gamePlayer(holder,onLive=()=>{}){
  Promise.all([raceReady,document.fonts.load('800 87px Race')]).then(()=>{ready=true;invalidate()})
  function show(spec,stream){
   resetFit()
+  warning.hidden=true
   source=spec.kind
   origin='';disconnect()
   demo=false
@@ -166,14 +196,17 @@ export function gamePlayer(holder,onLive=()=>{}){
 }
 
 // Only this trusted, same-origin shell is opened by the native floating window.
-// It receives a preview source through a unique in-memory channel, never chat data.
+// It receives a preview source and the tester's display label, never chat data.
 if(location.pathname==='/preview'){
  const root=document.querySelector('#preview')
  const channel=new BroadcastChannel('larp-game-'+location.hash.slice(1))
- const watch=document.createElement('button')
+ const watch=document.createElement('button'),mode=document.createElement('span')
  watch.className='sc-watch-demo';watch.textContent='Watch demo';watch.hidden=true
- document.body.append(watch)
- const player=gamePlayer(root,()=>{watch.hidden=!player.live||player.demo}),notice=document.querySelector('#waiting')
+ mode.className='sc-mode';mode.setAttribute('role','status');mode.hidden=true
+ document.body.append(watch,mode)
+ let tester
+ const renderMode=()=>showPlayState(document.body,mode,watch,player,tester)
+ const player=gamePlayer(root,renderMode),notice=document.querySelector('#waiting')
  watch.onclick=()=>player.watch()
  let last=Date.now()
  channel.onmessage=({data:d})=>{
@@ -181,11 +214,13 @@ if(location.pathname==='/preview'){
   if(d.kind==='close'){player.show({kind:'idle'});channel.close();window.close();return}
   if(d.kind==='source'){
    if(d.fallback&&player.connected)return
-   player.show(d.fallback?{...d.source,demo:player.demo}:d.source);watch.hidden=true
+   tester=d.tester
+   player.show(d.fallback?{...d.source,demo:player.demo}:d.source);renderMode()
    notice.hidden=!['starting','waiting'].includes(d.source.kind)
    notice.textContent=d.source.kind==='starting'?'Starting preview…':'Waiting for agents'
    document.title=d.source.kind==='demo'?'Harbor City · Demo':'Game preview · Larp Code'
   }
+  if(d.kind==='tester'){tester=d.tester;renderMode()}
   if(d.kind==='clock')player.sync(d.clock)
   if(d.kind==='bitmap')player.bitmap(d.image)
  }

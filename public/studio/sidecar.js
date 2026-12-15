@@ -1,5 +1,5 @@
 import {timeline} from './timeline.js'
-import {gamePlayer,localURL} from './player.js'
+import {gamePlayer,localURL,showPlayState} from './player.js'
 import {divider,movable,popout} from './float.js'
 import {crew} from './crew.js'
 import {presence} from './presence.js'
@@ -16,7 +16,7 @@ export function sidecar(stage,choose,preview,redraw){
    <div class="sc-wait" role="status"><i></i><span>Waiting for agents</span><small>The preview appears here when an agent starts building something visual.</small></div>
    <div class="sc-overlay">
     <div class="sc-heading">
-     <div class="sc-badge" title="Drag to float · Double-click to dock" tabindex="0" aria-label="Move game preview"><i></i><b>Preview</b><span></span><em class="sc-mode" hidden></em></div>
+     <div class="sc-badge" title="Drag to float · Double-click to dock" tabindex="0" aria-label="Move game preview"><i></i><b>Preview</b><span></span><em class="sc-mode" role="status" hidden></em></div>
      <button type="button" class="sc-watch-demo" hidden>Watch demo</button>
      <button type="button" class="sc-errors" aria-expanded="false" hidden></button>
      <ul class="sc-error-list" aria-label="Preview errors" tabindex="0" hidden></ul>
@@ -41,10 +41,10 @@ export function sidecar(stage,choose,preview,redraw){
  const btn=name=>game.querySelector('.sc-'+name)
  const mini=btn('mini'),pop=btn('pop'),max=btn('max'),sourceButton=btn('source')
  const note=btn('message'),surface=gamePlayer(media,onLive)
- const agents=crew($('crew'),choose)
+ const agents=crew($('crew'),choose,preview)
  const builds=timeline(game,$('foot')),visitors=presence(layout)
  const mode=btn('mode'),watch=btn('watch-demo'),errors=btn('errors'),details=btn('error-list')
- let liveErrors=[],toolErrors=[]
+ let liveErrors=[],toolErrors=[],tester,reportedTester
  let spec=rest(),stream,scope,noticeTimer,agentPreview=null,agentSession=null,manualSource=false,reloadTimer,seen=0
  let clock={time:576,rate:1,playing:!matchMedia('(prefers-reduced-motion:reduce)').matches,stage:4},since=performance.now()
  const privateView=()=>document.body.classList.contains('stream-safe')
@@ -82,12 +82,11 @@ export function sidecar(stage,choose,preview,redraw){
   if(!n)expandErrors(false)
  }
  function updateMode(){
-  mode.hidden=spec.kind!=='url'||!surface.live
-  mode.textContent=surface.demo?'[demo]':'[manual]'
-  mode.title=surface.demo?'The game runs its demo':"You're playing"
-  watch.hidden=mode.hidden||surface.demo
+  const testing=spec.agent?tester:null
+  if(reportedTester!==testing){reportedTester=testing;popup.setTester(testing)}
+  showPlayState(game,mode,watch,surface,popup.ready?null:testing)
   // Taking over an agent preview collapses the overlay to a status line.
-  game.classList.toggle('sc-manual',!!spec.agent&&!mode.hidden&&!surface.demo)
+  game.classList.toggle('sc-manual',!!spec.agent&&game.dataset.play==='playable')
  }
  watch.onclick=()=>surface.watch()
  function onLive(data){
@@ -173,7 +172,7 @@ export function sidecar(stage,choose,preview,redraw){
    }
   }
   surface.show(popup.ready&&spec.kind==='url'?{kind:'idle'}:spec,stream)
-  surface.sync(now());popup.share();updateBadge();renderErrors()
+  surface.sync(now());updateBadge();popup.share();renderErrors()
  }
  if(!preview){
   const dialog=document.createElement('dialog')
@@ -270,12 +269,20 @@ export function sidecar(stage,choose,preview,redraw){
  show(spec)
  return {
   update(stats,picked,events,snippets,previewData,previewSessionId){
+   // Prefer the current tester until they finish. Pass only display fields
+   // to the separate preview window, even when Stream safe is off.
+   const active=stats.agents.filter(a=>a.testing&&a.status==='active')
+   const current=active.find(a=>a.name===tester?.name&&a.color===tester?.color)||active[0]
+   if(current?.name!==tester?.name||current?.color!==tester?.color){
+    tester=current?{name:current.name,color:current.color}:null
+    updateMode()
+   }
    setAgentPreview(previewData,previewSessionId,events)
-   // Reset cached labels and version history, not the live game or its input.
-   if(privateView())previewSessionId+='/safe'
+   // Rebuild cached version labels on privacy changes. Live cursors update in place.
+   const logSession=privateView()?previewSessionId+'/safe':previewSessionId
    agents(stats,picked,events,snippets)
    const enabled=!!spec.agent&&!popup.ready,working=!preview&&stats.agents.some(a=>a.status==='active')
-   builds.update(events,stats.agents,previewSessionId,{enabled,snippets,starting:spec.kind==='starting',url:spec.url,working})
+   builds.update(events,stats.agents,logSession,{enabled,snippets,starting:spec.kind==='starting',url:spec.url,working})
    visitors.update(events,stats.agents,snippets,previewSessionId,enabled)
   },
   race(next){clock=next;since=performance.now();surface.sync(clock);popup.sync();updateBadge()},

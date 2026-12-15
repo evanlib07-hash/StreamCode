@@ -17,7 +17,7 @@ body.sc-player{background:#0d1015;margin:0;height:100dvh;display:grid;place-item
 .sc-away :is(.sc-divider,.sc-presence){display:none}
 .sc-game{--sc-head:28px;position:relative;overflow:hidden;min-height:0;background:var(--tm-bg);font:11px var(--tm-font);color:var(--tm-ink);isolation:isolate;container:game/inline-size;touch-action:auto}
 .sc-game button,.sc-sources button{display:inline-flex;align-items:center;justify-content:center;cursor:pointer;white-space:nowrap;transition:background .15s;gap:6px;border:0;font:inherit;color:inherit}
-/* The header is one terminal line: ● preview orbit/ [demo] … controls. */
+/* Keep the play state in the header, above the game's own HUD. */
 .sc-overlay{position:absolute;z-index:5;left:0;right:0;top:0;height:var(--sc-head);display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 4px 0 10px;background:var(--tm-bg);border-bottom:1px solid var(--tm-line);pointer-events:none}
 .sc-heading{position:relative;display:flex;align-items:center;gap:8px;min-width:0}
 .sc-heading>*{pointer-events:auto}
@@ -35,7 +35,21 @@ body.sc-player{background:#0d1015;margin:0;height:100dvh;display:grid;place-item
 .sc-badge i{flex:none;width:6px;height:6px;border-radius:50%;background:var(--tm-add)}
 .sc-badge span{color:var(--tm-dim);overflow:hidden;text-overflow:ellipsis;max-width:26cqw}
 .sc-badge b{font-weight:500;flex:none;text-transform:lowercase}
-.sc-mode{color:var(--tm-ink);font:inherit;font-style:normal;flex:none}
+.sc-mode{color:var(--tm-ink);font:inherit;font-weight:650;font-style:normal;flex:none;padding:2px 6px;background:var(--tm-sel);max-width:52cqw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+[data-play=demo] .sc-mode::before{content:"▶ "}
+[data-play=playable] .sc-mode{color:var(--tm-add)}
+[data-play=testing] .sc-mode{color:#09111b;background:var(--sc-tester)}
+[data-play=testing] .sc-media::after{content:"";position:absolute;inset:0;pointer-events:none;border:2px solid var(--sc-tester);z-index:2}
+[data-visualization=arcade] .sc-mode{border-radius:3px;box-shadow:2px 2px #100e21}
+[data-visualization=broadcast] .sc-mode{border-radius:999px;padding-inline:10px}
+.sc-media>.sc-test-notice{
+ inset:auto auto 12px 50%;width:max-content;max-width:92%;height:auto;box-sizing:border-box;pointer-events:none;
+ transform:translateX(-50%);z-index:4;background:#09111bf5;border:1px solid var(--sc-tester);color:white;
+ padding:6px 12px;font:600 13px/1.4 system-ui,sans-serif;text-align:center
+}
+.sc-player .sc-mode{position:fixed;top:14px;left:14px;max-width:calc(100vw - 144px);pointer-events:none;padding:6px 10px;--tm-add:#91fb95;--tm-ink:white;--tm-sel:#09111bf5}
+.sc-player[data-play=testing] .sc-mode{max-width:calc(100vw - 28px)}
+.sc-viewing :is(.sc-mode,.sc-watch-demo,.sc-test-notice),.sc-viewing .sc-media::after{display:none!important}
 .sc-overlay button.sc-watch-demo{color:var(--tm-add);border-color:var(--tm-add)}
 .sc-overlay button.sc-watch-demo:hover{background:#13200f;color:var(--tm-add)}
 .sc-player button.sc-watch-demo{background:#c8f88a;color:#11200b;border-color:#d9f9ad}
@@ -56,7 +70,9 @@ body.sc-player{background:#0d1015;margin:0;height:100dvh;display:grid;place-item
 /* Below the preview: the larp log beside the agent table. */
 .sc-foot{grid-row:2;min-height:0;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:10px;padding:10px;background:var(--tm-bg)}
 .sc-foot:has(>.sc-log[hidden]){grid-template-columns:minmax(0,1fr)}
-@container sc-layout (max-width:560px){.sc-foot:not(:has(>.sc-log[hidden])){grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr);gap:6px;padding:6px}}
+@container sc-layout (max-width:560px){
+ .sc-foot:not(:has(>.sc-log[hidden])){grid-template-columns:minmax(0,1fr);grid-template-rows:min(50%,70px) minmax(0,1fr);gap:6px;padding:6px}
+}
 .sc-game.sc-floating{position:fixed;z-index:65;inset:auto;box-shadow:0 18px 80px #000b;border:1px solid var(--tm-dim)}
 .sc-floating .sc-mini{color:var(--tm-add)}
 .sc-dragging .sc-badge{cursor:grabbing}
@@ -79,7 +95,10 @@ body.sc-player{background:#0d1015;margin:0;height:100dvh;display:grid;place-item
 .sc-game:is(:fullscreen,:-webkit-full-screen){width:100vw!important;height:100vh!important;inset:0!important;border:none!important;border-radius:0!important}
 .sc-game:is(:fullscreen,:-webkit-full-screen) .sc-corner{display:none}
 @container game (max-width:660px){.sc-source span{display:none}}
-@container game (max-width:530px){.sc-badge:has(.sc-mode:not([hidden])) b{display:none}}
+@container game (max-width:530px){
+ .sc-badge:has(.sc-mode:not([hidden])) b{display:none}
+ .sc-mode{position:absolute;top:calc(100% + 8px);left:0;max-width:94cqw;pointer-events:none}
+}
 @container game (max-width:380px){.sc-badge:has(.sc-mode[hidden]) span{display:none}.sc-actions button.sc-source{width:22px;padding:0}}
 @media(min-width:735px){
  body.lc-on[data-scene=sidecar] #studio.solo:not(.display){--split-col:clamp(300px,var(--chat-split,clamp(316px,24.7vw,480px)),100% - 342px)}

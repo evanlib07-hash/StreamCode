@@ -204,15 +204,20 @@ function versionLog(game,host){
   opener=play;limit=versions.length;play.classList.add('sc-stop-build');play.textContent='■ stop build';open(0)
  }
 
- function append(e,agent,{added=0,removed=0,path='',diff:patch=null}={}){
+ function append(e,agent,{added=0,removed=0,path='',diff:patch=null,tester}={}){
   const n=versions.length+1,note=e.note||'Preview'
   const id=(/^\d+-([0-9a-f]{6})\.png$/.exec(e.file)?.[1]||'').slice(0,4)
   const chip=attribute(element('button','sc-version sc-latest'),agent)
   chip.dataset.version=n;chip.setAttribute('aria-pressed','false')
   const title='v'+n+' '+id+'  '+(agent.name||'Agent').toLowerCase()+' · '+note
-  chip.title=title+(added||removed?'  +'+added+' -'+removed:'')
+  chip.title=title+(added||removed?'  +'+added+' -'+removed:'')+' · '+(tester?'Tested by '+tester.name:'Untested')
   const delta=element('small')
-  delta.append(element('ins','','+'+added),element('del','','-'+removed))
+  const verdict=element('i','sc-verdict',tester?'tested ✓':'untested')
+  if(tester){
+   verdict.style.color=ink(tester)
+   verdict.setAttribute('aria-label','Tested by '+tester.name)
+  }
+  delta.append(element('ins','','+'+added),element('del','','-'+removed),verdict)
   chip.append(element('b','','v'+n),element('code','',id),element('em','',agent.name||'Agent'),element('span','',note),delta)
   chip.onclick=()=>{
    if(active?.chip===chip&&!limit)return close()
@@ -248,13 +253,6 @@ function versionLog(game,host){
  }
 }
 
-function describe(task=''){
- const verbs={Read:'reading',Edit:'editing',Run:'running',List:'listing',Search:'searching',Use:'using',Generate:'generating',View:'viewing',
-  Start:'starting',Focus:'focusing',Record:'recording',Check:'checking',Inspect:'inspecting',Reload:'reloading'}
- const [verb,...rest]=task.split(' ')
- return verbs[verb]?[verbs[verb],...rest].join(' '):'working'
-}
-
 export function timeline(game,host=game){
  const strip=versionLog(game,host),feed=element('div','sc-feed'),effects=element('div','sc-effects')
  effects.setAttribute('aria-live','polite')
@@ -270,7 +268,7 @@ export function timeline(game,host=game){
  function announce(){
   if(!working||!game.isConnected)return
   if(!strip.playing){
-   const text=working.name+': '+describe(working.task)+'…'
+   const text=working.name+' · '+working.task
    flash(attribute(element('div','sc-activity',text),working),4800)
   }
   activityTimer=setTimeout(announce,10000)
@@ -345,7 +343,8 @@ export function timeline(game,host=game){
      // Only a fresh ship can borrow the author's current excerpt.
      const patch=i>=fresh?snippets?.[e.id]:null
      const diff=patch?.lines?.length&&!patch.proposed?{name:String(patch.name),lines:patch.lines.slice(0,9).map(String)}:null
-     const version=strip.append(e,agent,{...sum,diff})
+     const tester=e.testedBy&&agents.find(a=>a.id===e.testedBy)
+     const version=strip.append(e,agent,{...sum,diff,tester})
      if(live)cut(previous,version)
      appended=true
     }else if(live&&e.kind==='file')edit(e,agent)
