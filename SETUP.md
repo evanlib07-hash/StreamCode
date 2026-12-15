@@ -62,6 +62,8 @@ Open the shield below the prompt. Each change applies to the next prompt. A queu
 
 ## Stream in OBS
 
+**Private info** is on by default. The eye button or **Ctrl+Shift+H** (**Command+Shift+H** on Mac) toggles covers on detected private values while chat stays visible. Covers appear over typed and pasted text, and chips label matches in messages, code and agent activity. The text you send, copy with a button or save stays intact. Detection can miss a value or cover an ordinary string. Review content before broadcasting and pause capture before revealing the originals.
+
 Select **Stream safe** or press **Ctrl+Shift+S** (**Command+Shift+S** on Mac) before capturing the window. Check for the highlighted badge. Studio removes the conversation, draft, project list, account information and toasts from the page, masks paths and filters code excerpts. Private decisions show a generic alert. Pause capture before turning protection off to review a request. The game, captured windows and preview recordings may contain their own private information. Always review them yourself.
 
 Choose **Style** to switch between Terminal, Arcade and Broadcast. Terminal uses compact rows. Arcade adds pixel badges and relative token meters. Broadcast emphasizes totals and the latest activity. Your browser remembers these preferences for this address. The replay also includes all three styles.

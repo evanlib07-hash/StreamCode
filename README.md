@@ -30,7 +30,8 @@ See [SETUP.md](SETUP.md) for the browser version on other systems, project setup
 - **Ideas** collects suggestions and votes from Twitch or YouTube. Add a quoted suggestion to your draft, edit it and decide whether to send it.
 - Use the microphone or **Ctrl+Shift+M** to dictate up to a minute of editable text. The first use offers a one-time download for local English recognition. Windows users can also select the installed Windows recognizer if the model is missing.
 - The shield under the prompt offers **Read only**, **Default permissions**, **Approve for me** and **Full access**. Full access permits changes outside the project without prompting and requires explicit confirmation.
-- Select **Style** for Terminal, Arcade or Broadcast. Press **Ctrl+Shift+S** for **Stream safe** before capturing the window. It hides chat and filters Studio labels. Check the game pixels yourself. Pause capture before revealing private details or approvals.
+- **Private info** covers detected keys, emails, payment details and other sensitive text by default, even with chat visible. Toggle it with **Ctrl+Shift+H** (**⌘⇧H** on Mac). Copy buttons, saved chats and sent prompts retain the originals.
+- Select **Style** for Terminal, Arcade or Broadcast. Press **Ctrl+Shift+S** for **Stream safe** before capturing the window. Stream safe hides the chat itself and filters Studio labels. Check the game pixels yourself. Pause capture before revealing private details or approvals.
 - Use the video button next to the paperclip to record a screen, use the camera or attach a clip. Review the sampled frames and sound before sending. Models without audio support receive the locally transcribed narration.
 
 ## Build and test
