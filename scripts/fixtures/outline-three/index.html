@@ -1,0 +1,48 @@
+<!doctype html><meta charset="utf-8">
+<style>body{margin:0}canvas{display:block}</style>
+<script type="module">
+import * as T from './three.module.js'
+const view=new T.WebGLRenderer({antialias:true})
+view.setPixelRatio(1.5)
+view.setSize(800,480)
+document.body.append(view.domElement)
+const scene=new T.Scene(),camera=new T.OrthographicCamera(-4,4,2.4,-2.4,.1,30)
+scene.background=new T.Color('#121721')
+camera.position.z=8
+scene.onBeforeRender=function(){if(this===scene)window.draws++}
+window.draws=0
+const before=scene.onBeforeRender
+const ball=new T.Mesh(new T.SphereGeometry(.7,48,32),new T.MeshStandardMaterial({color:'#577dcc'}))
+ball.position.x=-2
+const group=new T.Group()
+group.add(ball)
+scene.add(group,new T.HemisphereLight(0xffffff,0x223344,2))
+window.larp.three.outline(group,'orb')
+
+const shape=new T.CapsuleGeometry(.42,.95,12,24)
+const indices=[],weights=[]
+for(let i=0;i<shape.attributes.position.count;i++){
+ const w=T.MathUtils.clamp(shape.attributes.position.getY(i)+.5,0,1)
+ indices.push(0,1,0,0)
+ weights.push(1-w,w,0,0)
+}
+shape.setAttribute('skinIndex',new T.Uint16BufferAttribute(indices,4))
+shape.setAttribute('skinWeight',new T.Float32BufferAttribute(weights,4))
+const player=new T.SkinnedMesh(shape,new T.MeshBasicMaterial({color:'#7284b1'}))
+const base=new T.Bone(),tip=new T.Bone()
+base.add(tip)
+player.add(base)
+player.bind(new T.Skeleton([base,tip]))
+player.position.x=2
+window.larp.three.outline(player,'player')
+const cover=new T.Mesh(new T.BoxGeometry(.8,1.8,.25),new T.MeshBasicMaterial({color:'#3c4358'}))
+cover.position.set(-1.8,0,2)
+cover.visible=false
+scene.add(cover,player)
+window.fixture={scene,ball,player,group,tip,cover,before,
+ shells:()=>scene.children.filter(c=>c.name==='Larp outline'),
+ move(){ball.position.x=-1.25;tip.rotation.z=.7},
+ reset(){ball.position.x=-2;tip.rotation.z=0},
+}
+view.setAnimationLoop(()=>view.render(scene,camera))
+</script>
