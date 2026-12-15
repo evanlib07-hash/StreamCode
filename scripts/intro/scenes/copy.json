@@ -1,0 +1,22 @@
+{
+  "title": "Larp Code",
+  "tagline": "Your stream,\nyour crew of coding agents.",
+  "url": "{{URL}}",
+  "captions": {
+    "pitch": [
+      { "from": 2.5, "to": 6.5, "text": "Build games live.", "accent": "live.", "agent": 1 },
+      { "from": 6.5, "to": 11.5, "text": "Let chat watch\nthe agents work.", "accent": "agents", "agent": 0 }
+    ],
+    "stats": [
+      { "from": 1, "to": 9, "text": "Subagents.\nTokens used. Cost.", "accent": "Cost.", "agent": 3 }
+    ],
+    "control": [
+      { "from": 0, "to": 5.5, "text": "Hit Swarm hard.", "accent": "Swarm hard.", "agent": 1 },
+      { "from": 7, "to": 15, "text": "Watch the crew\nsplit the work.", "accent": "crew", "agent": 0 }
+    ],
+    "full-talk": [
+      { "from": 0, "to": 6, "text": "Switch to Full talk.", "accent": "Full talk.", "agent": 4 },
+      { "from": 9, "to": 15.5, "text": "Follow the plan\ninto the game.", "accent": "game.", "agent": 3 }
+    ]
+  }
+}

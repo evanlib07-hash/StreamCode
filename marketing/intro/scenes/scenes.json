@@ -1,0 +1,195 @@
+{
+  "fps": 60,
+  "scenes": {
+    "wordmark": {
+      "file": "wordmark.webm",
+      "beat": "pitch",
+      "offset": 0,
+      "start": 3.870967741935484,
+      "frames": 72,
+      "duration": 1.2,
+      "alpha": true,
+      "main": {
+        "file": "wordmark.webm",
+        "x": 0,
+        "y": 0
+      },
+      "vertical": {
+        "file": "wordmark-vertical.webm",
+        "x": 0,
+        "y": 0
+      }
+    },
+    "caption-pitch-1": {
+      "file": "caption-pitch-1.webm",
+      "beat": "pitch",
+      "offset": 1.2096774193548387,
+      "start": 5.080645161290323,
+      "frames": 116,
+      "duration": 1.9333333333333333,
+      "alpha": true,
+      "main": {
+        "file": "caption-pitch-1.webm",
+        "x": 0,
+        "y": 0
+      },
+      "vertical": {
+        "file": "caption-pitch-1-vertical.webm",
+        "x": 0,
+        "y": 0
+      }
+    },
+    "caption-pitch-2": {
+      "file": "caption-pitch-2.webm",
+      "beat": "pitch",
+      "offset": 3.145161290322581,
+      "start": 7.016129032258065,
+      "frames": 145,
+      "duration": 2.4166666666666665,
+      "alpha": true,
+      "main": {
+        "file": "caption-pitch-2.webm",
+        "x": 0,
+        "y": 0
+      },
+      "vertical": {
+        "file": "caption-pitch-2-vertical.webm",
+        "x": 0,
+        "y": 0
+      }
+    },
+    "caption-stats-1": {
+      "file": "caption-stats-1.webm",
+      "beat": "stats",
+      "offset": 0.4838709677419355,
+      "start": 23.70967741935484,
+      "frames": 232,
+      "duration": 3.8666666666666667,
+      "alpha": true,
+      "main": {
+        "file": "caption-stats-1.webm",
+        "x": 0,
+        "y": 0
+      },
+      "vertical": {
+        "file": "caption-stats-1-vertical.webm",
+        "x": 0,
+        "y": 0
+      }
+    },
+    "caption-control-1": {
+      "file": "caption-control-1.webm",
+      "beat": "control",
+      "offset": 0,
+      "start": 29.032258064516128,
+      "frames": 160,
+      "duration": 2.6666666666666665,
+      "alpha": true,
+      "main": {
+        "file": "caption-control-1.webm",
+        "x": 0,
+        "y": 0
+      },
+      "vertical": {
+        "file": "caption-control-1-vertical.webm",
+        "x": 0,
+        "y": 0
+      }
+    },
+    "caption-control-2": {
+      "file": "caption-control-2.webm",
+      "beat": "control",
+      "offset": 3.3870967741935485,
+      "start": 32.41935483870968,
+      "frames": 232,
+      "duration": 3.8666666666666667,
+      "alpha": true,
+      "main": {
+        "file": "caption-control-2.webm",
+        "x": 0,
+        "y": 0
+      },
+      "vertical": {
+        "file": "caption-control-2-vertical.webm",
+        "x": 0,
+        "y": 0
+      }
+    },
+    "caption-full-talk-1": {
+      "file": "caption-full-talk-1.webm",
+      "beat": "full-talk",
+      "offset": 0,
+      "start": 36.774193548387096,
+      "frames": 175,
+      "duration": 2.9166666666666665,
+      "alpha": true,
+      "main": {
+        "file": "caption-full-talk-1.webm",
+        "x": 0,
+        "y": 0
+      },
+      "vertical": {
+        "file": "caption-full-talk-1-vertical.webm",
+        "x": 0,
+        "y": 0
+      }
+    },
+    "caption-full-talk-2": {
+      "file": "caption-full-talk-2.webm",
+      "beat": "full-talk",
+      "offset": 4.35483870967742,
+      "start": 41.12903225806452,
+      "frames": 188,
+      "duration": 3.1333333333333333,
+      "alpha": true,
+      "main": {
+        "file": "caption-full-talk-2.webm",
+        "x": 0,
+        "y": 0
+      },
+      "vertical": {
+        "file": "caption-full-talk-2-vertical.webm",
+        "x": 0,
+        "y": 0
+      }
+    },
+    "end": {
+      "file": "end.webm",
+      "beat": "end",
+      "offset": 0,
+      "start": 56.12903225806452,
+      "frames": 233,
+      "duration": 3.8833333333333333,
+      "alpha": false,
+      "main": {
+        "file": "end.webm",
+        "x": 0,
+        "y": 0
+      },
+      "vertical": {
+        "file": "end-vertical.webm",
+        "x": 0,
+        "y": 0
+      }
+    },
+    "end-nourl": {
+      "file": "end-nourl.webm",
+      "beat": "end",
+      "offset": 0,
+      "start": 56.12903225806452,
+      "frames": 233,
+      "duration": 3.8833333333333333,
+      "alpha": false,
+      "main": {
+        "file": "end-nourl.webm",
+        "x": 0,
+        "y": 0
+      },
+      "vertical": {
+        "file": "end-nourl-vertical.webm",
+        "x": 0,
+        "y": 0
+      }
+    }
+  }
+}
