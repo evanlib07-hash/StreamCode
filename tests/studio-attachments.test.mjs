@@ -12,10 +12,11 @@ async function fixture(t,models=[{model:'test',isDefault:true}]){
  const home=mkdtempSync(join(tmpdir(),'larp-attachment-test-'))
  const projectsDir=join(home,'scratch'),db=join(home,'chats.json')
  const starts=[]
- let notice
- function transport({onNotification}){
+ let notice,ask
+ function transport({onNotification,onRequest}){
   notice=onNotification
-  return {start(){},close(){},async call(method,params){
+  ask=onRequest
+  return {start(){},close(){},reply(){},async call(method,params){
    switch(method){
     case 'account/read':return {account:{type:'chatgpt'}}
     case 'account/rateLimits/read':return {}
@@ -56,8 +57,23 @@ async function fixture(t,models=[{model:'test',isDefault:true}]){
  const state=async id=>(await action('state',{id})).session
  const send=body=>action('send',{project,...body})
  const finish=(status='completed')=>notice('turn/completed',{threadId:'thread',turn:{id:String(starts.length),status}})
- return {action,state,send,starts,finish,notice,restart:()=>createStudio({home,projectsDir,transport}),history:()=>readFileSync(db,'utf8')}
+ return {action,state,send,starts,finish,notice,ask,restart:()=>createStudio({home,projectsDir,transport}),history:()=>readFileSync(db,'utf8')}
 }
+
+test('approval events track a worker through overlapping requests without publishing commands',async t=>{
+ const {send,state,notice,ask,action}=await fixture(t)
+ const {id}=await send({text:'Build'})
+ notice('thread/started',{thread:{id:'worker',parentThreadId:'thread'}})
+ for(const n of [1,2])ask(n,'item/commandExecution/requestApproval',{threadId:'worker',command:'private argument'})
+ const pending=await state(id)
+ assert(!JSON.stringify(pending.events).includes('private argument'))
+ await action('answer',{id,key:pending.request.key,allow:false})
+ assert.deepEqual((await state(id)).events.filter(e=>e.kind==='approval').map(e=>e.active),[true])
+ notice('serverRequest/resolved',{requestId:2})
+ const events=(await state(id)).events.filter(e=>e.kind==='approval')
+ assert.deepEqual(events.map(e=>e.active),[true,false])
+ assert(events[0].id.startsWith('agent-')&&events[0].id===events[1].id)
+})
 
 test('Main closes active spans exactly once when a thread drops',async t=>{
  const {send,state,notice}=await fixture(t)

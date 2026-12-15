@@ -270,10 +270,24 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
   if((running(s)||s.status==='error')&&endTracking(s,s.updatedAt))changed(s)
   if(running(s)){finishTurn(s);s.status='error';s.messages.push({role:'notice',text:'Studio stopped during this task. Check the project before continuing.'});changed(s)}
  }
+ // Expose the wait, never the approval contents. One agent can have
+ // several pending requests, including during a child turn.
+ function waiting(s,agent,active){
+  if([...requests.values()].some(r=>r.s===s&&r.agent===agent))return
+  s.events.push({kind:'approval',id:agent,active,t:Math.max(0,(Date.now()-s.createdAt)/1000)})
+  changed(s)
+ }
+ function clearRequest(key){
+  const r=requests.get(key)
+  if(!r)return
+  requests.delete(key)
+  waiting(r.s,r.agent,false)
+  version++
+ }
  function closeRequests(s){
   for(const [id,r] of requests)if(r.s===s){
    rpc?.reply(r.id,r.request.kind==='questions'?{answers:{}}:{decision:'decline'})
-   requests.delete(id)
+   clearRequest(id)
   }
  }
  function forget(s){
@@ -357,7 +371,9 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
    if(p.questions.some(q=>q.isSecret))return rpc.reply(id,{answers:{}})
    request={key,kind:'questions',questions:p.questions}
   }else return rpc.reject(id,'Unsupported tool in Studio')
-  requests.set(key,{id,s,request});version++
+  const agent=runtime.get(s.id).tracker.idFor(p.threadId)
+  waiting(s,agent,true)
+  requests.set(key,{id,s,agent,request});version++
  }
  function resolveRequest({id,key,allow,answers}){
   const r=requests.get(key)
@@ -367,7 +383,7 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
    response.answers=Object.create(null)
    for(const q of r.request.questions)if(field(answers?.[q.id],4000))response.answers[q.id]={answers:[field(answers[q.id],4000)]}
   }else response.decision=allow===true?'accept':'decline'
-  rpc.reply(r.id,response);requests.delete(key);version++
+  rpc.reply(r.id,response);clearRequest(key)
  }
  function worker(s,rt,threadId,follow){
   if(!rt||!threadId||threadId===s.threadId||owners.has(threadId)&&owners.get(threadId)!==s)return
@@ -395,7 +411,7 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
    if(rpc&&!connecting)void connect()
    return
   }
-  if(method==='serverRequest/resolved'){for(const [k,r] of requests)if(r.id===p.requestId){requests.delete(k);version++}return}
+  if(method==='serverRequest/resolved'){for(const [k,r] of requests)if(r.id===p.requestId)clearRequest(k);return}
   if(method==='thread/started'){
    if(!p.thread?.id)return
    const source=p.thread.source

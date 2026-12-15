@@ -93,6 +93,10 @@ test('MCP advertises the preview loop, validates targets and switches folders',a
  assert.deepEqual(schemas.preview_ship.required,['note'])
  assert(schemas.preview_ship.properties.focus.properties.selector)
  assert.deepEqual(schemas.preview_focus.properties.rect.required,['x','y','w','h'])
+ assert.equal(schemas.preview_focus.properties.note.maxLength,40)
+ for(const note of [undefined,'Working…','Joining','   ','a'.repeat(41),123]){
+  assert((await call('preview_focus',{selector:'#coins',note})).isError)
+ }
  assert((await call('preview_ship',{note:'No project yet'})).isError)
  const rect={x:0,y:1,w:80,h:40}
  for(const args of [{},{selector:' '},{selector:'#hud',rect},{rect:{...rect,w:0}},{rect,note:'\n'}]){
