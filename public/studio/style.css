@@ -487,3 +487,28 @@ body.lc-on:has(#decision:not([hidden])) .lc-right .lc-compare{display:none}
 @media(max-width:840px){
  body.lc-on:has(#decision:not([hidden])) .lc-logo b{display:none}
 }
+
+#pending:not([hidden]){display:grid;gap:6px;max-height:30dvh;overflow:auto;padding:4px 0 8px}
+.queued-card{border:1px solid color-mix(in srgb,var(--dim) 24%,transparent);border-radius:9px;padding:8px 12px;background:color-mix(in srgb,var(--dim) 6%,transparent);min-width:0}
+.queued-bar{display:flex;align-items:center;gap:10px;font-size:12px;flex-wrap:wrap}
+.queued-bar span{margin-right:auto}
+#pending .queued-card button{margin:0;text-decoration:none;font-weight:450;padding:2px}
+#pending .queued-card button:hover{color:var(--dim)}
+#pending .queued-card .queued-text{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;text-align:left;white-space:pre-wrap;line-height:1.45;width:100%}
+#pending .queued-card .queued-text[aria-expanded=true]{display:block}
+.queued-file,.queue-count{display:inline-block;padding:3px 7px;border-radius:6px;background:#8882;margin:3px 4px 0 0;font-size:12px}
+.steered,#steerHint{display:block;color:var(--dim);font-size:12px}
+#steerHint{text-align:right;padding:5px 8px 0}
+#controls #queue{font-size:12px;padding:5px;background:#8882;border-radius:7px;width:auto}
+body:not(.full-talk) #controls #queue:not([hidden])+#send{width:auto;border-radius:7px;padding:0 9px;font-size:12px}
+body:not(.full-talk) #queue:not([hidden])+#send svg{display:none}
+body:not(.full-talk) #queue:not([hidden])+#send:after{content:'Steer'}
+.queue-count{display:none;position:fixed;z-index:30;bottom:7vh;left:50%;transform:translateX(-50%);color:var(--fg);background:#242628}
+body:is(.stream-safe,.full-talk) .queue-count:not([hidden]){display:block}
+body.full-talk #compose #queue,body.full-talk #pending:not([hidden]){display:none!important}
+body.full-talk #steerHint:not([hidden]){position:fixed;bottom:3vh;left:50%;transform:translateX(-50%);white-space:nowrap}
+body.full-talk:not([data-segment=talk]) #steerHint,body.full-talk:not([data-segment=talk]):not(.stream-safe) .queue-count{display:none}
+@media(max-width:520px){
+ #controls:has(#queue:not([hidden])){gap:3px;flex-wrap:wrap}
+ #controls:has(#queue:not([hidden])) #modelPick{max-width:22vw}
+}

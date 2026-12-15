@@ -215,7 +215,7 @@ try{
   await p.locator('.clip-audio input').uncheck()
   await button('Attach clip').click();await seen('.clip-badge')
   await button('Queue follow-up').click();await seen('#pending')
-  await button('Remove').click();await seen('.clip-badge')
+  await p.locator('#pending').getByText('Edit',{exact:true}).click();await seen('.clip-badge')
   assert.equal(await p.locator('.clip-badge').innerText().then(t=>t.includes('audio')),false)
   await p.waitForTimeout(350)
   const history=readFileSync(join(home,'chats.json'),'utf8')

@@ -39,7 +39,9 @@ const voice=dictation({box,api,resize,lab})
 if(!lab)splitter(studio,$('#splitter'),storage)
 const streamer=cast({header:streamHeader,stage:streamStage,wrapper:document.body,exit:()=>setStreaming(false)})
 ideas({header:streamHeader,box,lab})
-const privacy=streamSafety({header:streamHeader,lab,showMain:()=>setStreaming(true),onChange:()=>{updateStream();resize()}})
+const queueCount=node('small','','queue-count')
+queueCount.hidden=true;document.body.append(queueCount)
+const privacy=streamSafety({header:streamHeader,lab,showMain:()=>setStreaming(true),onChange:()=>{updateStream();renderQueue();resize()}})
 const full=fullTalk({header:streamHeader,stage:streamStage,voice,lab,showMain:()=>setStreaming(true),privacy,talk})
 if(!lab){
  const review=appendButton(streamHeader.querySelector('.lc-right'),'Review request',()=>{
@@ -289,7 +291,7 @@ function switchTo(chat,pid,moveDraft=false){
  const draft=moveDraft?current:drafts.get(id||project)
  keptDraft=!moveDraft&&!!draft?.keptDraft
  box.value=draft?.text||'';paper=draft?.files||[];files();resize()
- $('#conversation').replaceChildren();$('#patches')?.remove();$('#decision').hidden=true;$('#pending').hidden=true
+ $('#conversation').replaceChildren();$('#patches')?.remove();$('#decision').hidden=true;$('#pending').hidden=true;queueCount.hidden=true;queueView=null
  $('#search').value='';filter='all';closed.delete(pid)
  if(tablet.matches||streamEnabled)studio.classList.add('collapsed')
  board.clear();if(design==='signal')$('#board [data-page=technical]').click();renderInputs();refresh(true);if(!small.matches)box.focus()
@@ -315,7 +317,8 @@ function confirmDelete(item){
    sheet.close()
    if(id===item.id)switchTo('',item.project)
    else refresh(true)
-   drafts.delete(item.id);queuedDrafts.delete(item.id)
+   drafts.delete(item.id)
+   for(const [key,value] of queuedDrafts)if(value.id===item.id)queuedDrafts.delete(key)
    if(storage.getItem('recentThread')===item.id)storage.removeItem?.('recentThread')
   }catch(error){button.disabled=false;toast(alertText(error))}
  },'popup delete-thread')
@@ -374,7 +377,8 @@ function efforts(effort){
 }
 const selectedModel=()=>data.models?.find(m=>m.id===$('#model').value)
 modelPicker({trigger:$('#modelPick'),model:$('#model'),effort:$('#effort')})
-$('#model').onchange=()=>{storage.setItem(preference('model'),$('#model').value);efforts();renderInputs()}
+$('#model').onchange=()=>{storage.setItem(preference('model'),$('#model').value);efforts();renderInputs();renderQueue()}
+$('#effort').addEventListener('change',renderQueue)
 function controls(){
  const current=id||project
  if(modeOwner!==current){access.restore(s?.mode);modeOwner=current}
@@ -387,18 +391,24 @@ function controls(){
  if(!list.length)$('#model').append(new Option('Codex',''))
  efforts(s?.effort)
 }
+sheet.addEventListener('close',renderInputs)
 function renderInputs(){
  suggestProject()
  const active=isActive()
- $('#send').disabled=stale||loading||voice.active||busy||reading||!ready()||(!box.value.trim()&&!paper.length)||!!s?.queued||s?.status==='stopping'
+ $('#send').disabled=stale||loading||voice.active||busy||reading||!ready()||(!box.value.trim()&&!paper.length)||s?.status==='stopping'
  $('#videoPrompt').disabled=$('#attach').disabled=$('#dictate').disabled=busy||loading||reading||voice.active
  $('#mode').disabled=stale||loading||busy||voice.active
  $('#accessNote').classList.toggle('full',active&&s?.mode==='full')
  $('#accessNote').textContent=active?(s.mode==='full'?'Full access running':'For next prompt'):''
  $('#stop').hidden=!active;$('#stop').disabled=s?.status==='stopping'
- const label=active?'Queue follow-up':'Send'
+ $('#queue').hidden=$('#steerHint').hidden=!active
+ $('#queue').disabled=$('#send').disabled||s?.queue?.length>=5
+ const reason=s?.request?'Resolve the request to steer':active&&access.params().mode!==s.mode?'Match running permissions to steer':''
+ $('#steerHint').textContent=(reason||'Enter to steer')+' · Tab to queue'
+ if(reason)$('#send').disabled=true
+ const label=active?'Steer':'Send'
  attr($('#send'),'aria-label',label);$('#send').title=label
- box.placeholder=active?'Queue a follow-up…':s?'Ask for a follow-up…':'Ask anything, or drop files here…'
+ box.placeholder=active?'Steer Codex, or press Tab to queue…':s?'Ask for a follow-up…':'Ask anything, or drop files here…'
 }
 function resize(){box.style.height='auto';box.style.height=Math.max(48,box.scrollHeight)+'px';renderInputs()}
 function files(){
@@ -467,10 +477,17 @@ document.ondragover=e=>{if(e.dataTransfer.types.includes('Files')){e.preventDefa
 document.ondragleave=e=>{if(!e.relatedTarget)$('#compose').classList.remove('drag')}
 document.ondrop=e=>{e.preventDefault();if(privacy.enabled)return;$('#compose').classList.remove('drag');attach([...e.dataTransfer.files])}
 box.oninput=resize
-box.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!$('#send').disabled)$('#compose').requestSubmit()}}
+box.onkeydown=e=>{
+ if(e.shiftKey||e.isComposing)return
+ const queue=e.key==='Tab'&&isActive()&&(box.value.trim()||paper.length)
+ if(e.key!=='Enter'&&!queue)return
+ e.preventDefault()
+ const button=$(queue?'#queue':'#send')
+ if(!button.disabled)$('#compose').requestSubmit(button)
+}
 $('#compose').onsubmit=async e=>{
  e.preventDefault()
- if($('#send').disabled)return
+ if((e.submitter||$('#send')).disabled)return
  const text=box.value,initial=id,initialProject=project
  const queueing=isActive(),sending=paper
  const model=$('#model').value,allowAudio=selectedModel()?.audio
@@ -487,8 +504,9 @@ $('#compose').onsubmit=async e=>{
    else if(item.transcript)attachment.transcript=item.transcript
    args.attachments.push(attachment)
   }
-  const reply=await api(queueing?'queue':'send',args)
-  if(queueing)queuedDrafts.set(initial,{text,files:sending})
+  const reply=await api(queueing?(e.submitter?.id==='queue'?'queue':'steer'):'send',args)
+  if(reply.notice)toast(reply.notice)
+  if(reply.key&&sending.length)queuedDrafts.set(reply.key,{id:initial,text,files:sending})
   if(id===initial&&project===initialProject){
    if(box.value===text)box.value=''
    paper=[];files()
@@ -561,7 +579,7 @@ function messages(){
  lastPrompt=id
  $('#intro').hidden=messages.length>0
  studio.classList.toggle('empty',!messages.length)
- const latest=messages.findLastIndex(m=>m.role==='user')
+ const latest=messages.findLastIndex(m=>m.role==='user'&&!m.steered)
  for(let i=0;i<messages.length;i++){
   const m=messages[i],user=m.role==='user'
   if(!root.children[i])root.append(node('article'))
@@ -582,6 +600,7 @@ function messages(){
   }
   if(row.body.original!==m.text){
    renderMessage(row.body,m,{copy});row.body.original=m.text
+   if(m.steered)row.body.prepend(node('small','steered','steered'))
    if(m.attachments?.length){
     const files=node('div','','file-labels')
     for(const item of m.attachments){
@@ -635,6 +654,70 @@ function warning(){
   else if(!err&&!ready()&&data.account?.state!=='connecting')appendButton(target,'Account',accountDialog,'')
  }
 }
+let queueView=null
+const expanded=new Set()
+function renderQueue(){
+ const root=$('#pending'),queue=s?.queue||[],unsent=s?.unsent||[],owner=id
+ queueCount.hidden=!queue.length
+ queueCount.textContent=queue.length+' queued'
+ // Keep focus and scroll position through unrelated streaming updates.
+ const view=JSON.stringify([owner,privacy.enabled,s?.status,s?.mode,!!s?.request,$('#model').value,$('#effort').value,queue,unsent])
+ if(queueView===view)return
+ queueView=view
+ root.replaceChildren()
+ root.hidden=privacy.enabled||!(queue.length+unsent.length)
+ const keys=new Set([...queue,...unsent].map(item=>item.key))
+ for(const [key,value] of queuedDrafts)if(value.id===owner&&!keys.has(key))queuedDrafts.delete(key)
+ if(root.hidden)return
+ function draw(item,i,draft){
+  const {key,text,attachments,mode,model,effort}=item
+  const card=node('div','','queued-card'),bar=node('div','','queued-bar')
+  const meta=[draft?'Unsent':'Queued '+(i+1),mode&&access.label(mode),model!==$('#model').value&&model,effort!==$('#effort').value&&effort]
+  bar.append(node('span',meta.filter(Boolean).join(' · ')))
+  card.append(bar);root.append(card)
+  async function act(method,edit=false,up=false){
+   if(busy||loading||owner!==id||reading||voice.active)return
+   const prev=queuedDrafts.get(key)
+   busy=true;renderInputs()
+   try{
+    const result=await api(method,{id,key,draft,up})
+    if(result.notice)toast(result.notice)
+    if(edit&&owner===id){
+     if(!box.value&&!paper.length&&data.models.some(m=>m.id===model)){
+      $('#model').value=model;efforts(effort)
+      if(mode&&mode!=='full')access.restore(mode)
+     }
+     box.value=[box.value,prev?.text??text].filter(Boolean).join('\n')
+     if(prev){paper=[...paper,...prev.files];files()}
+     else if(attachments?.length)toast('Select the attachments again before sending.')
+     resize();box.focus()
+    }
+    await refresh(true)
+   }catch(e){toast(alertText(e))}
+   finally{busy=false;renderInputs()}
+  }
+  if(!draft){
+   if(i>0)attr(appendButton(bar,'↑',()=>act('move',false,true),''),'aria-label','Move up')
+   if(i<queue.length-1)attr(appendButton(bar,'↓',()=>act('move'),''),'aria-label','Move down')
+   const steer=appendButton(bar,'Steer now',()=>act('steer'),'')
+   steer.disabled=!!s.request||mode!==s.mode||s.status!=='running'
+   if(steer.disabled)steer.title=s.request?'Resolve the request before steering':'Steering requires matching running permissions'
+  }
+  appendButton(bar,draft?'Restore':'Edit',()=>act('unqueue',true),'')
+  const remove=appendButton(bar,draft?'Discard':'×',()=>act('unqueue'),'')
+  if(!draft)attr(remove,'aria-label','Remove')
+  if(text){
+   const body=appendButton(card,text,()=>{
+    if(expanded.has(key))expanded.delete(key);else expanded.add(key)
+    attr(body,'aria-expanded',String(expanded.has(key)))
+   },'queued-text')
+   attr(body,'aria-expanded',String(expanded.has(key)))
+  }
+  for(const file of attachments||[])card.append(node('span',file.name,'queued-file'))
+ }
+ queue.forEach((item,i)=>draw(item,i,false))
+ unsent.forEach((item,i)=>draw(item,i,true))
+}
 function render(){
  if(!streamEnabled)board.render(s,data.limits)
  updateStream()
@@ -657,22 +740,7 @@ function render(){
  $('#connection').classList.toggle('ready',ready())
  $('#progress').hidden=!isActive()
  $('#progress').textContent=s?.request?'Waiting for you':s?.status==='stopping'?'Stopping…':s?.events?.at(-1)?.task||'Codex is working…'
- $('#pending').hidden=!(s?.queued||s?.draft)
- if(s&&!s.queued&&!s.draft)queuedDrafts.delete(s.id)
- if(s?.queued||s?.draft){
-  const draft=!s.queued,text=s.queued||s.draft
-  $('#pending').replaceChildren(node('span',(draft?'Unsent · ':'Queued · '+(s.queuedMode?access.label(s.queuedMode)+' · ':''))+text))
-  appendButton($('#pending'),draft?'Restore':'Remove',async()=>{
-   try{
-    const prev=queuedDrafts.get(id)
-    await api('unqueue',{id,draft})
-    box.value=[box.value,prev?.text??text].filter(Boolean).join('\n')
-    if(prev){paper=[...paper,...prev.files];files();queuedDrafts.delete(id)}
-    else if((s.draftAttachments||s.queuedAttachments)?.length)toast('Select the attachments again before sending.')
-    resize();refresh(true)
-   }catch(e){toast(alertText(e))}
-  },'')
- }
+ renderQueue()
  warning();decision(s?.request);messages()
 }
 async function refresh(force=false){

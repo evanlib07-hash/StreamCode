@@ -147,7 +147,7 @@ function endTracking(s,at){
  return open.size
 }
 function finishTurn(s){
- const message=s.messages.findLast(m=>m.role==='user')
+ const message=s.messages.findLast(m=>m.role==='user'&&!m.steered)
  if(message&&message.finishedAt==null){
   message.finishedAt=Date.now()
   message.eventEnd=s.events.length
@@ -194,7 +194,7 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
  const db=join(home,'chats.json')
  let disk=existsSync(db)?JSON.parse(readFileSync(db,'utf8')):{projects:[],sessions:[]}
  const projects=disk.projects,sessions=new Map(disk.sessions.map(s=>[s.id,s]))
- const runtime=new Map(),owners=new Map(),requests=new Map(),queues=new Map()
+ const runtime=new Map(),owners=new Map(),requests=new Map(),queues=new Map(),steering=new Set(),held=new WeakSet()
  // Preview processes can be shared by several chats. Their stop keys never
  // leave this map for chat history, UI state or the broadcast feed.
  const previews=new Map()
@@ -227,7 +227,9 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
    // Full access is never a saved preference. Its confirmation belongs to the
    // incoming request or the pending in-memory follow-up, never to chats.json.
    // A loopback port may belong to a different application after a restart.
-   const saved=[...sessions.values()].map(({preview,...s})=>s.mode==='full'?{...s,mode:'edit'}:s)
+   const saved=[...sessions.values()].map(({preview,...s})=>({
+    ...s,mode:s.mode==='full'?'edit':s.mode,unsent:[...(s.unsent||[]),...(queues.get(s.id)||[]).map(draftCard)]
+   }))
    writeFileSync(db+'.next',JSON.stringify({projects,sessions:saved}),{mode:0o600})
    renameSync(db+'.next',db)
    storageError=''
@@ -263,6 +265,7 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
  if(!projects.length)project({name:'Playground'})
  for(const s of sessions.values()){
   delete s.preview
+  if(s.draft){s.unsent=[{key:randomUUID(),text:s.draft,attachments:s.draftAttachments}];delete s.draft;delete s.draftAttachments}
   if(!['read','edit','auto'].includes(s.mode))s.mode=s.mode==='full'||s.mode===undefined?'edit':'read'
   if((running(s)||s.status==='error')&&endTracking(s,s.updatedAt))changed(s)
   if(running(s)){finishTurn(s);s.status='error';s.messages.push({role:'notice',text:'Studio stopped during this task. Check the project before continuing.'});changed(s)}
@@ -278,11 +281,24 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
   for(const [thread,owner] of owners)if(owner===s)owners.delete(thread)
   runtime.delete(s.id)
  }
- function holdQueue(s,item=queues.get(s.id)){
-  if(item){
-   s.draft=item.prompt.text||item.prompt.labels[0].name
-   s.draftAttachments=item.prompt.labels
-   queues.delete(s.id)
+ function card({key,model,effort,mode,prompt}){
+  return {key,model,effort,mode,text:prompt.text,attachments:prompt.labels}
+ }
+ function draftCard(item){
+  const {mode,...draft}=card(item)
+  return draft
+ }
+ function holdQueue(s){
+  held.add(s)
+  s.unsent=[...(s.unsent||[]),...(queues.get(s.id)||[]).map(draftCard)]
+  queues.delete(s.id)
+ }
+ function dispatch(s){
+  const list=queues.get(s.id)
+  if(!list?.length||steering.has(s.id)||s.status!=='idle')return
+  const next=list.shift()
+  try{startSession(next)}catch(e){
+   list.unshift(next);holdQueue(s);s.messages.push({role:'notice',text:msg(e)});changed(s)
   }
  }
  function failed(s,reason){
@@ -358,7 +374,7 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
   owners.set(threadId,s)
   if(!follow||!rt.applied||!rpc?.followWorker||rt.following.has(threadId))return
   rt.following.add(threadId)
-  const applied=rt.applied,started=s.messages.findLast(m=>m.role==='user')?.startedAt
+  const applied=rt.applied,started=s.messages.findLast(m=>m.role==='user'&&!m.steered)?.startedAt
   rpc.followWorker(threadId).then(turn=>{
    if(!turn||runtime.get(s.id)!==rt||rt.applied!==applied||owners.get(threadId)!==s)return
    if(turn.startedAt!=null&&turn.startedAt<Math.floor(started/1000))return
@@ -473,11 +489,7 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
    }
    s.status='idle';changed(s);save()
    if(unattended)void releasePreviews(s.id)
-   const next=queues.get(s.id)
-   if(next){
-    queues.delete(s.id)
-    try{startSession(next)}catch(e){holdQueue(s,next);s.messages.push({role:'notice',text:msg(e)});changed(s)}
-   }
+   dispatch(s)
   }
  }
  function chooseModel(model,prompt){
@@ -499,6 +511,7 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
   const {text,labels,input}=prompt
   const s=previous||{id:randomUUID(),project:p.id,title:(text||labels[0].name).replace(/\s+/g,' ').slice(0,64),createdAt:Date.now(),messages:[],events:[],threadId:null}
   s.model=choice.id;s.effort=choice.efforts.includes(effort)?effort:choice.effort;s.mode=mode
+  held.delete(s)
   s.status='running';s.diff='';s.snippets={}
   s.messages.push({role:'user',text,attachments:labels,startedAt:Date.now(),eventStart:s.events.length})
   sessions.set(s.id,s);changed(s);save()
@@ -536,8 +549,8 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
  function state({id,since}){
   if(since===version)return {version}
   const s=sessions.get(id)
-  const queued=queues.get(id),pending=queued?.prompt
-  const session=s?{...summary(s),createdAt:s.createdAt,messages:s.messages,events:s.events,diff:s.diff,preview:s.preview,snippets:s.snippets||{},draft:s.draft,draftAttachments:s.draftAttachments,queued:pending?.text||pending?.labels[0].name,queuedMode:queued?.mode,queuedAttachments:pending?.labels,request:[...requests.values()].find(r=>r.s===s)?.request}:null
+  const queue=(queues.get(id)||[]).map(card),queued=queues.get(id)?.[0],pending=queued?.prompt,draft=s?.unsent?.[0]
+  const session=s?{...summary(s),createdAt:s.createdAt,messages:s.messages,events:s.events,diff:s.diff,preview:s.preview,snippets:s.snippets||{},queue,unsent:s.unsent,draft:draft?.text||draft?.attachments?.[0]?.name,draftAttachments:draft?.attachments,queued:pending?.text||pending?.labels[0].name,queuedMode:queued?.mode,queuedAttachments:pending?.labels,request:[...requests.values()].find(r=>r.s===s)?.request}:null
   const waiting=new Set([...requests.values()].map(r=>r.s))
   const folders=projects.map(projectInfo)
   return {version,account,models,limits,projects:folders,session,storageError,chats:[...sessions.values()].map(s=>({...summary(s),pendingApproval:waiting.has(s)})).sort((a,b)=>b.updatedAt-a.updatedAt)}
@@ -548,26 +561,62 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
   if(method==='delete'){
    const s=sessions.get(body.id)
    requireThat(s,'Chat not found.')
-   requireThat(!running(s),'Stop the running task before deleting this chat.')
+   requireThat(!running(s)&&!steering.has(s.id),'Stop the running task before deleting this chat.')
    forget(s);queues.delete(s.id);sessions.delete(s.id)
    changed();save()
    await releasePreviews(s.id)
    return {}
   }
-  if(method==='send')return startSession({...body,prompt:preparePrompt(body)})
-  if(method==='queue'){
-   const s=sessions.get(body.id)
-   requireThat(s&&s.status==='running'&&!queues.has(s.id),'Only one follow-up can be queued during a task.')
-   const {id,model,effort}=body
-   const mode=permissionMode(body,s)
-   const prompt=preparePrompt(body),choice=chooseModel(model,prompt)
-   queues.set(id,{id,model:choice.id,effort,mode,confirmFullAccess:mode==='full',prompt});version++;return {id:s.id}
-  }
-  if(method==='unqueue'){
-   const s=sessions.get(body.id)
-   if(body.draft&&s){delete s.draft;delete s.draftAttachments}
-   else queues.delete(body.id)
-   changed(s);return {}
+  if(method==='send'){requireThat(!steering.has(body.id),'Steering in progress.');return startSession({...body,prompt:preparePrompt(body)})}
+  if(['queue','steer','unqueue','move'].includes(method)){
+   const {id,model,effort,key}=body,s=sessions.get(id)
+   requireThat(s&&!steering.has(id),'Chat unavailable or steering in progress.')
+   const list=(body.draft?s.unsent:queues.get(id))||[]
+   const index=list.findIndex(item=>item.key===key)
+   if(method==='unqueue'||method==='move'){
+    requireThat(index>=0,'Message already sent or removed.')
+    const [item]=list.splice(index,1)
+    if(method==='move')list.splice(Math.max(0,index+(body.up?-1:1)),0,item)
+    changed(s);save();return {}
+   }
+   requireThat(!body.draft&&(!key||index>=0),'Message no longer queued.')
+   requireThat(s.status==='running'||(method==='steer'&&s.status==='idle'),'Chat is not running.')
+   let item=list[index]
+   if(!item){
+    const mode=permissionMode(body,s),prompt=preparePrompt(body),choice=chooseModel(model,prompt)
+    item={key:randomUUID(),id,model:choice.id,effort,mode,confirmFullAccess:mode==='full',prompt}
+   }
+   if(method==='steer'){
+    requireThat(item.mode===s.mode,'Match the running permissions to steer, or queue for later.')
+    chooseModel(s.model,item.prompt)
+    requireThat(![...requests.values()].some(r=>r.s===s),'Resolve the pending request before steering.')
+    const expectedTurnId=runtime.get(id)?.turnId
+    if(expectedTurnId){
+     // Completion can arrive before the RPC reply. Reserve this turn until
+     // the card has either been consumed or returned to the queue.
+     steering.add(id)
+     try{
+      const result=await rpc.call('turn/steer',{threadId:s.threadId,expectedTurnId,input:item.prompt.input})
+      if(result.turnId===expectedTurnId){
+       if(index>=0)list.splice(index,1)
+       if(s.unsent)s.unsent=s.unsent.filter(d=>d.key!==item.key)
+       s.messages.push({role:'user',steered:true,text:item.prompt.text,attachments:item.prompt.labels,startedAt:Date.now()})
+       changed(s);save();return {id}
+      }
+     }catch(e){
+      if(!/no (?:active|running) turn|turn.*(mismatch|match|finished|ended|not active|not found|completed|no longer)|expected.*turn/i.test(msg(e)))throw e
+     }finally{steering.delete(id);dispatch(s)}
+    }
+   }
+   if(index<0){
+    requireThat(list.length<5,'Up to five follow-ups can be queued.')
+    list.push(item)
+    if(!held.has(s)&&(s.status==='running'||s.status==='idle'))queues.set(id,list)
+    else (s.unsent??=[]).push(draftCard(item))
+   }
+   changed(s);save();dispatch(s)
+   if(held.has(s))return {id,key:item.key,notice:'Turn stopped, saved as unsent'}
+   return {id,key:item.key,notice:method==='steer'?'Turn finished, queued instead':undefined}
   }
   if(method==='answer'){resolveRequest(body);return {}}
   if(method==='stop'){

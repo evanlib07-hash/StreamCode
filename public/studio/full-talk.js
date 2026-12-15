@@ -102,7 +102,7 @@ export function fullTalk({header,stage,voice,lab,showMain,privacy,talk,replay=fa
   const planning=enabled&&segment==='plan'
   const agents=usage?.agents.filter(a=>a.id!=='lead'&&a.role!=='Lead')||[]
   const messages=session?.messages||[]
-  const start=messages.findLastIndex(m=>m.role==='user')
+  const start=messages.findLastIndex(m=>m.role==='user'&&!m.steered)
   put(q('.ft-activity'),planning?activity(session,messages[start]):'')
   const reply=planning&&!safe?(sample?.reply||messages.slice(start+1).findLast(m=>m.role==='assistant')?.text):''
   const line=reply?.trim()||'Planning the next change…'
@@ -155,7 +155,7 @@ export function fullTalk({header,stage,voice,lab,showMain,privacy,talk,replay=fa
    const {session,sample}=state
    if(sample){live=sample.segment}
    else{
-    const user=session?.messages.findLast(m=>m.role==='user')
+    const user=session?.messages.findLast(m=>m.role==='user'&&!m.steered)
     const key=user&&session.id+':'+user.startedAt
     if(key!==turn){turn=key;override=null;hasBuild=false;dismissed=false}
     const active=['running','stopping'].includes(session?.status)

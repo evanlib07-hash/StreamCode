@@ -28,6 +28,7 @@ function transport({onNotification}){
     return {thread:{id:'t'+threads.length},modelProvider:'openai',sandbox:{type},
      approvalPolicy:p.approvalPolicy,approvalsReviewer:p.approvalsReviewer}
    }
+   case 'turn/steer':return {turnId:p.expectedTurnId}
    case 'turn/start':{
     const turn={id:String(turns.push(p))}
     notify('turn/started',{threadId:p.threadId,turn})
@@ -107,7 +108,7 @@ try{
  async function submit(text,queued=false){
   await prompt.fill(text)
   const request=p.waitForResponse(r=>r.url().endsWith(queued?'/api/queue':'/api/send'))
-  await el('#send').click()
+  await el(queued?'#queue':'#send').click()
   const result=await request
   assert.equal(result.status(),200)
   await visible(queued?'#pending':'#stop')
@@ -268,10 +269,32 @@ try{
  const first=new URL(p.url()).hash
  assert(first)
  assert.equal(threads[0].sandbox,'read-only')
+ async function follow(text,key='Tab'){
+  await prompt.fill(text);await prompt.press(key)
+  await p.waitForFunction(()=>!document.querySelector('#prompt').value)
+ }
+ await follow('Keep the existing camera angle.','Enter')
+ await visible('.steered')
+ await follow('Review the lighting on the harbor bridge.')
+ await follow('Check the camera in reverse.')
+ await el('.queued-card').nth(1).waitFor()
+ await p.keyboard.press('Control+Shift+s')
+ await visible('.queue-count')
+ assert.equal(await el('.queue-count').innerText(),'2 queued')
+ assert(!(await el('body').innerText()).includes('harbor bridge'))
+ await p.keyboard.press('Control+Shift+s')
+ await el('#pending').getByText('Steer now').first().click()
+ await el('.steered').nth(1).waitFor()
+ await el('#pending').getByText('Edit',{exact:true}).click()
+ await hidden('#pending')
+ assert.equal(await prompt.inputValue(),'Check the camera in reverse.')
+ await follow('Temporary follow-up')
+ await el('#pending [aria-label=Remove]').click()
+ await hidden('#pending')
  await choose('edit')
  await submit('Edit test',true)
  await choose('auto')
- assert.match(await el('#pending').innerText(),/Default permissions.*Edit test/)
+ assert.match(await el('#pending').innerText(),/Default permissions.*Edit test/s)
  await complete(true)
  assert.equal(turns[1].sandboxPolicy.type,'workspaceWrite')
  assert.equal(turns[1].approvalsReviewer,'user')
@@ -283,12 +306,12 @@ try{
  await choose('full',true)
  await submit('Full access test')
  await submit('Full follow-up',true)
- assert.match(await el('#pending').innerText(),/Full access.*Full follow-up/)
+ assert.match(await el('#pending').innerText(),/Full access.*Full follow-up/s)
  await complete(true)
  await complete()
  assert.deepEqual(turns.map(p=>p.sandboxPolicy.type),['readOnly','workspaceWrite','workspaceWrite','dangerFullAccess','dangerFullAccess'])
  assert.deepEqual(turns.map(p=>p.approvalPolicy),['on-request','on-request','on-request','never','never'])
- assert.deepEqual(sent,[['read',undefined],['edit',undefined],['auto',undefined],['full',true],['full',true]])
+ assert.deepEqual(sent,[...Array(4).fill(['read',undefined]),['edit',undefined],['auto',undefined],['full',true],['full',true]])
  await p.keyboard.press('Control+Shift+n')
  await isMode('auto')
  assert(!new URL(p.url()).hash)

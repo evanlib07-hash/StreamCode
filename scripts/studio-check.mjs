@@ -109,7 +109,7 @@ try{
  await p.locator('#decision').waitFor({state:'hidden'})
  assert.deepEqual(approval,{decision:'decline'})
  await p.locator('.lc-close').click()
- await send('Follow up');await show('#pending')
+ await p.locator('#prompt').fill('Follow up');await p.locator('#prompt').press('Tab');await show('#pending')
  note('item/completed',{item:{id:'1',type:'agentMessage',text:'I built **the site**.'}})
  note('turn/completed',{turn:{id:'1',status:'completed'}})
  await p.getByText('Follow up',{exact:true}).waitFor()

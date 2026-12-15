@@ -91,9 +91,22 @@ export function preview(){
    s.updatedAt=Date.now();s.messages.push(...build(body.text,'This is a local style preview. Choose **Use style** to work with Codex in your own project.',s.updatedAt,body.attachments.map(({name,type,duration,data,audio})=>({name,type,duration,count:data.length,audio:!!audio}))))
    s.diff='';return {id:s.id}
   }
-  if(method==='queue')s.queued=body.text||body.attachments[0]?.name
-  if(method==='unqueue')s.queued=null
-  if(method==='answer'||method==='stop'){s.status='idle';s.request=null;s.queued=null;s.messages.push({role:'notice',text:'Preview complete.'})}
+  if(s){
+   const list=body.draft?(s.unsent??=[]):(s.queue??=[])
+   const index=list.findIndex(item=>item.key===body.key)
+   const item=list[index]||{...body,key:String(revision),attachments:body.attachments?.map(({name,type})=>({name,type}))}
+   if(method==='queue'){
+    if(list.length>=5)throw Error('Up to five follow-ups can be queued.')
+    list.push(item);return {id:s.id,key:item.key}
+   }
+   if(index>=0)list.splice(index,1)
+   if(method==='move')list.splice(index+(body.up?-1:1),0,item)
+   if(method==='steer')s.messages.push({role:'user',text:item.text,attachments:item.attachments,steered:true,startedAt:Date.now()})
+   if(method==='answer'||method==='stop'){
+    s.status='idle';s.request=null;s.unsent=[...(s.unsent||[]),...list];s.queue=[]
+    s.messages.push({role:'notice',text:'Preview complete.'})
+   }
+  }
   return {id:s?.id}
  }
  return {initial,mount,action}

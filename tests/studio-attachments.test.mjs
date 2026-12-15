@@ -27,6 +27,14 @@ async function fixture(t,models=[{model:'test',isDefault:true}]){
      notice('turn/started',{threadId:'thread',turn})
      return {turn}
     }
+    case 'turn/steer':
+     assert.equal(params.expectedTurnId,String(starts.length))
+     assert.equal(params.threadId,'thread')
+     if(params.input[0].text==='finish during steer'){
+      notice('turn/completed',{threadId:'thread',turn:{id:params.expectedTurnId,status:'completed'}})
+     }
+     if(params.input[0].text==='race')throw Error('Turn id mismatch')
+     return {turnId:params.expectedTurnId}
     case 'turn/interrupt':
      notice('turn/completed',{threadId:'thread',turn:{id:params.turnId,status:'interrupted'}})
      return {}
@@ -48,7 +56,7 @@ async function fixture(t,models=[{model:'test',isDefault:true}]){
  const state=async id=>(await action('state',{id})).session
  const send=body=>action('send',{project,...body})
  const finish=(status='completed')=>notice('turn/completed',{threadId:'thread',turn:{id:String(starts.length),status}})
- return {action,state,send,starts,finish,notice,history:()=>readFileSync(db,'utf8')}
+ return {action,state,send,starts,finish,notice,restart:()=>createStudio({home,projectsDir,transport}),history:()=>readFileSync(db,'utf8')}
 }
 
 test('Main closes active spans exactly once when a thread drops',async t=>{
@@ -288,4 +296,52 @@ test('audio must be a canonical short PCM16 mono WAV and share the media limit',
  assert.equal(starts.length,0)
  await send({attachments:[{...clip,duration:60,audio:wavUrl(wav(1920000))}]})
  assert.equal(starts[0].at(-1).type,'audio')
+})
+
+test('steer targets the current turn, mismatches queue, and pending items recover as unsent',async t=>{
+ const {action,state,send,starts,finish,restart}=await fixture(t)
+ const {id}=await send({text:'Start'})
+ await action('steer',{id,text:'Now',attachments:[png]})
+ assert.equal((await state(id)).messages.at(-1).steered,true)
+ assert.equal((await action('steer',{id,text:'race'})).notice,'Turn finished, queued instead')
+ const {key}=await action('queue',{id,text:'Remove'})
+ await action('queue',{id,text:'Next',attachments:[txt]})
+ await action('unqueue',{id,key})
+ const recovered=restart()
+ const {session}=await recovered.action('state',{id})
+ assert.deepEqual(session.unsent.map(x=>x.text),['race','Next'])
+ assert.deepEqual(session.queue,[])
+ recovered.close()
+ finish()
+ assert.equal(starts[1][0].text,'race')
+ finish()
+ assert.match(starts[2][0].text,/Next/)
+ assert.equal(starts.length,3)
+})
+
+test('queue cap, reordering and stop retain unsent work without restarting',async t=>{
+ const {action,state,send,starts}=await fixture(t)
+ const {id}=await send({text:'Start'})
+ for(const text of ['one','two','three','four','five'])await action('queue',{id,text})
+ await assert.rejects(action('queue',{id,text:'overflow'}),/five/)
+ const {key}=(await state(id)).queue[1]
+ await action('move',{id,key,up:true})
+ await action('stop',{id})
+ await action('steer',{id,text:'late'})
+ const s=await state(id)
+ assert.deepEqual(s.unsent.map(x=>x.text),['two','one','three','four','five','late'])
+ assert.equal(starts.length,1)
+})
+
+test('a queue card accepted while completion arrives cannot also start a new turn',async t=>{
+ const {action,state,send,starts}=await fixture(t)
+ const {id}=await send({text:'Start'})
+ const {key}=await action('queue',{id,text:'finish during steer'})
+ await action('queue',{id,text:'Next'})
+ await action('steer',{id,key})
+ assert.equal(starts.length,2)
+ assert.equal(starts[1][0].text,'Next')
+ const s=await state(id)
+ assert.equal(s.messages.at(-2).steered,true)
+ assert.deepEqual(s.queue,[])
 })
