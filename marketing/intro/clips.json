@@ -1,0 +1,374 @@
+{
+  "fps": 60,
+  "size": [
+    1920,
+    1080
+  ],
+  "beats": {
+    "cold-open": {
+      "file": "clips/cold-open.mp4",
+      "duration": 5.883333,
+      "in": 1,
+      "take": 1,
+      "source": "replay",
+      "focus": [
+        {
+          "t": 1.07,
+          "rect": [679, 313, 612, 428],
+          "note": "Car and track owners place the spoiler and chevrons"
+        },
+        {
+          "t": 2.36,
+          "rect": [776, 338, 445, 438],
+          "note": "Codex checks the outlined kart"
+        },
+        {
+          "t": 3.92,
+          "rect": [707, 318, 606, 448],
+          "note": "The car worker starts recording"
+        }
+      ],
+      "vertical": {
+        "rect": [700, 80, 600, 1000]
+      }
+    },
+    "pitch": {
+      "file": "clips/pitch.mp4",
+      "duration": 7.816667,
+      "in": 1,
+      "take": 3,
+      "source": "replay",
+      "focus": [
+        {
+          "t": 1.6233,
+          "rect": [360, 339, 678, 433],
+          "note": "Skyberry jumps from the first ledge"
+        },
+        {
+          "t": 3.2033,
+          "rect": [931, 170, 650, 337],
+          "note": "The pixel berry collects the last pair"
+        },
+        {
+          "t": 4.1833,
+          "rect": [382, 116, 1156, 701],
+          "note": "Cut to the same game rebuilt in 3D"
+        },
+        {
+          "t": 6.0933,
+          "rect": [589, 212, 740, 535],
+          "note": "The chase camera follows the next jump"
+        }
+      ],
+      "vertical": {
+        "rect": [
+          {
+            "t": 1.1333,
+            "rect": [301, 56, 554, 971]
+          },
+          {
+            "t": 1.8333,
+            "rect": [411, 18, 563, 996]
+          },
+          {
+            "t": 2.6933,
+            "rect": [709, 0, 566, 1002]
+          },
+          {
+            "t": 3.5933,
+            "rect": [1088, 0, 553, 954]
+          },
+          {
+            "t": 4.1633,
+            "rect": [1155, 0, 536, 946]
+          },
+          {
+            "t": 4.1833,
+            "rect": [657, 0, 607, 1080]
+          }
+        ]
+      },
+      "trimStart": 7
+    },
+    "crew": {
+      "file": "clips/crew.mp4",
+      "duration": 15.55,
+      "in": 1,
+      "take": 1,
+      "source": "replay",
+      "teaserIn": 5.88,
+      "focus": [
+        {
+          "t": 1,
+          "until": 3.25,
+          "rect": [1034, 866, 869, 144],
+          "note": "The car and track workers rejoin in the task table"
+        },
+        {
+          "t": 3.33,
+          "rect": [819, 443, 380, 306],
+          "note": "The car worker lands on the kart"
+        },
+        {
+          "t": 4.87,
+          "rect": [784, 407, 452, 324],
+          "note": "The rear wing turns magenta"
+        },
+        {
+          "t": 6.44,
+          "rect": [577, 306, 756, 461],
+          "note": "The track cursor moves onto the turn"
+        },
+        {
+          "t": 7.43,
+          "rect": [692, 334, 528, 437],
+          "note": "Three agents share the preview"
+        },
+        {
+          "t": 8.75,
+          "rect": [640, 242, 1170, 523],
+          "note": "Yellow chevrons appear on the rails"
+        },
+        {
+          "t": 11.65,
+          "rect": [629, 284, 766, 581],
+          "note": "Twin trails light up behind the kart"
+        },
+        {
+          "t": 13.7,
+          "rect": [15, 866, 976, 179],
+          "note": "The tested version appears in the build log"
+        }
+      ],
+      "vertical": {
+        "rect": [
+          {
+            "t": 1,
+            "rect": [657, 112, 700, 746]
+          },
+          {
+            "t": 5.29,
+            "rect": [657, 112, 700, 746]
+          },
+          {
+            "t": 7.18,
+            "rect": [637, 212, 600, 640]
+          },
+          {
+            "t": 8.74,
+            "rect": [725, 127, 682, 728]
+          },
+          {
+            "t": 11.65,
+            "rect": [663, 112, 704, 751]
+          }
+        ],
+        "lower": [
+          {
+            "t": 1,
+            "rect": [1033, 688, 526, 374]
+          },
+          {
+            "t": 10.78,
+            "rect": [1033, 688, 526, 374]
+          },
+          {
+            "t": 10.8,
+            "rect": [10, 688, 526, 374]
+          }
+        ]
+      }
+    },
+    "stats": {
+      "file": "clips/stats.mp4",
+      "duration": 7.816667,
+      "in": 1,
+      "take": 3,
+      "source": "replay",
+      "focus": [
+        {
+          "t": 1,
+          "until": 6.8,
+          "rect": [1410, 861, 505, 96],
+          "note": "Three specialists join as reported token and estimated cost counters advance"
+        }
+      ],
+      "vertical": {
+        "rect": [1428, 752, 480, 312],
+        "lower": [611, 131, 955, 679]
+      }
+    },
+    "control": {
+      "file": "clips/control.mp4",
+      "duration": 9.75,
+      "in": 1,
+      "take": 3,
+      "source": "replay",
+      "focus": [
+        {
+          "t": 1,
+          "until": 2.25,
+          "rect": [1515, 9, 393, 187],
+          "note": "Click Swarm hard to steer the active turn"
+        },
+        {
+          "t": 2.25,
+          "until": 6.85,
+          "rect": [530, 409, 860, 321],
+          "note": "Player, coins and scenery workers join the plan"
+        },
+        {
+          "t": 7.85,
+          "rect": [417, 186, 962, 604],
+          "note": "Main follows Skyberry through the middle jump"
+        }
+      ],
+      "vertical": {
+        "rect": [
+          {
+            "t": 1,
+            "rect": [1475, 0, 444, 784]
+          },
+          {
+            "t": 2.23,
+            "rect": [1475, 0, 444, 784]
+          },
+          {
+            "t": 2.25,
+            "rect": [656, 0, 607, 1080]
+          },
+          {
+            "t": 6.83,
+            "rect": [656, 0, 607, 1080]
+          },
+          {
+            "t": 6.86,
+            "rect": [326, 0, 607, 1080]
+          },
+          {
+            "t": 8.74,
+            "rect": [923, 0, 607, 1080]
+          }
+        ]
+      }
+    },
+    "full-talk": {
+      "file": "clips/full-talk.mp4",
+      "duration": 9.75,
+      "in": 1,
+      "take": 1,
+      "source": "replay",
+      "focus": [
+        {
+          "t": 1,
+          "until": 3.23,
+          "rect": [499, 423, 922, 232],
+          "note": "The private prompt lights up on F8"
+        },
+        {
+          "t": 3.23,
+          "until": 5.92,
+          "rect": [507, 414, 906, 320],
+          "note": "Full talk shows the plan and task badges"
+        },
+        {
+          "t": 6.95,
+          "rect": [672, 335, 680, 526],
+          "note": "Cut to the preview as the car crosses the line"
+        }
+      ],
+      "vertical": {
+        "rect": [
+          {
+            "t": 1,
+            "rect": [710, 91, 501, 891]
+          },
+          {
+            "t": 3.22,
+            "rect": [710, 91, 501, 891]
+          },
+          {
+            "t": 3.24,
+            "rect": [656, 0, 607, 1080]
+          },
+          {
+            "t": 5.9,
+            "rect": [656, 0, 607, 1080]
+          },
+          {
+            "t": 5.93,
+            "rect": [713, 0, 607, 1080]
+          }
+        ]
+      }
+    },
+    "styles": {
+      "file": "clips/styles.mp4",
+      "duration": 7.816667,
+      "in": 1,
+      "take": 1,
+      "source": "replay",
+      "focus": [
+        {
+          "t": 1.43,
+          "rect": [1462, 0, 449, 241],
+          "note": "Terminal to Arcade"
+        },
+        {
+          "t": 2.86,
+          "rect": [1027, 857, 878, 205],
+          "note": "Arcade renders the crew as cards"
+        },
+        {
+          "t": 3.95,
+          "rect": [1462, 0, 449, 241],
+          "note": "Choose Broadcast"
+        },
+        {
+          "t": 5.09,
+          "rect": [988, 852, 920, 222],
+          "note": "Broadcast expands the task labels"
+        },
+        {
+          "t": 6.13,
+          "rect": [1378, 7, 459, 133],
+          "note": "Stream safe stays on throughout"
+        }
+      ],
+      "vertical": {
+        "rect": [1454, 0, 420, 354],
+        "lower": [995, 466, 905, 613]
+      }
+    },
+    "play": {
+      "file": "clips/play.mp4",
+      "duration": 7.816667,
+      "in": 1,
+      "take": 3,
+      "source": "replay",
+      "teaserIn": 2.69,
+      "focus": [
+        {
+          "t": 1,
+          "until": 3.65,
+          "rect": [4, 7, 488, 202],
+          "note": "Codex tests the game, then passes control at 3.00s"
+        },
+        {
+          "t": 4.15,
+          "rect": [443, 232, 1110, 587],
+          "note": "Brake, accelerate and steer down the racing line"
+        },
+        {
+          "t": 6.29,
+          "rect": [518, 233, 975, 574],
+          "note": "Cross into the second lap"
+        }
+      ],
+      "vertical": {
+        "rect": [0, 0, 446, 282],
+        "lower": [547, 226, 927, 605]
+      }
+    }
+  }
+}
