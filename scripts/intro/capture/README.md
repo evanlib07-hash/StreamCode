@@ -2,6 +2,10 @@
 
 The edited film uses the exports in `marketing/intro/clips/`. Rendering from those clips requires neither a pilot recording nor an active Codex session.
 
+## Harbor City
+
+Run `npm run replay` from the repository root, then `node scripts/intro/capture/harbor.mjs --proof` to check the crop. Run again without `--proof` to stage the clip and contact sheet in `.tmp/intro-capture/`. The capture uses the offline HTML demo in Arcade style. The car runs at 1× with Boost at frame 60, and the six cards are sampled separately at 10×. Verify all six cards and the [counter readings](../../../marketing/intro/clips/harbor.json) before replacing `marketing/intro/clips/harbor.mp4`.
+
 ## Stream Code reshoots
 
 Set `INTRO_RACER` to the sanitized Neon Loop pilot directory described below. Run the commands from the repository root. On Windows the reshoots can use the checkout's FFmpeg binary. Set `FFMPEG` to override it.
