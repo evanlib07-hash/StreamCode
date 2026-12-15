@@ -75,7 +75,7 @@
     addEventListener('pagehide',()=>feed.close())
   }
 
-  // Return viewport coordinates. The parent owns all overlay rendering.
+  // Return viewport coordinates. Studio owns all labels and box geometry.
   // Elements can change size on their own (a score gaining digits, a font
   // loading), so watch the matched elements and the DOM as well as the window.
   const sizes=window.ResizeObserver?new ResizeObserver(()=>measure()):null
@@ -92,18 +92,19 @@
   // Game code reports backing-store pixels. No DOM, engine objects or game
   // strings cross into Studio. Keep early marks so late focus requests work.
   const marks=new Map()
-  function mark(name,area,canvas){
+  function mark(name,area,canvas,shape){
     if(typeof name!=='string'||!/^[\w-][\w.-]{0,63}$/.test(name))return false
-    if(area===null)marks.delete(name)
+    const key='3d:'+name
+    if(area===null)marks.delete(key)
     else{
-      if(!marks.has(name)&&marks.size>=256)return false
+      if(!marks.has(key)&&marks.size>=256)return false
       if(canvas!=null&&!(canvas instanceof HTMLCanvasElement))return false
       const {x,y,w,h}=area||{}
       if(![x,y,w,h].every(Number.isFinite)||w<=0||h<=0)return false
-      marks.set(name,{x,y,w,h,canvas})
+      marks.set(key,{x,y,w,h,canvas,shape})
     }
     // Coalesce multiple marks and skip layout entirely for untracked objects.
-    for(const target of targets.values())if(target.mark===name){later();break}
+    for(const target of targets.values())if(target.selector===key){later();break}
     return true
   }
   // A renderer can pause while a clip is covering the game and avoid
@@ -120,20 +121,74 @@
     dispatchEvent(new CustomEvent('larp:viewport',{detail:{scale,visible,pixelRatio:ratio}}))
     if(visible)later()
   }
-  function markRect(name,elements){
-    const area=marks.get(name)
+  function markRect(area,elements){
     if(!area)return
     const {x,y,w,h}=area,canvas=area.canvas||document.querySelector('canvas')
     if(!canvas?.isConnected)return
     elements.add(canvas)
     const left=Math.max(0,x),top=Math.max(0,y)
     const right=Math.min(canvas.width,x+w),bottom=Math.min(canvas.height,y+h)
-    if(right<=left||bottom<=top)return
-    if(!left&&!top&&right===canvas.width&&bottom===canvas.height)return
     const box=canvas.getBoundingClientRect()
-    if(!box.width||!box.height)return
+    if(!box.width||!box.height||!canvas.width||!canvas.height)return
     const sx=box.width/canvas.width,sy=box.height/canvas.height
+    if(right<=left||bottom<=top){
+      // The canvas itself may be inset from the corresponding viewport edge.
+      return {x:right<=0?-1:left>=canvas.width?innerWidth:box.left+left*sx,
+        y:bottom<=0?-1:top>=canvas.height?innerHeight:box.top+top*sy,w:0,h:0}
+    }
+    if(!left&&!top&&right===canvas.width&&bottom===canvas.height)return
     return {x:box.left+left*sx,y:box.top+top*sy,w:(right-left)*sx,h:(bottom-top)*sy}
+  }
+  const alphaImages=new WeakMap()
+  function transparent(image){
+    if(!image.complete||!image.naturalWidth)return true
+    const prior=alphaImages.get(image)
+    if(prior?.src===image.currentSrc)return prior.alpha
+    // One bounded sample per source. A cross-origin image can still be
+    // outlined safely without inspecting its pixels.
+    let alpha=true
+    try{
+      const sample=document.createElement('canvas')
+      sample.width=sample.height=64
+      const ctx=sample.getContext('2d')
+      ctx.drawImage(image,0,0,64,64)
+      alpha=ctx.getImageData(0,0,64,64).data.some((v,i)=>i%4===3&&v<255)
+    }catch{}
+    alphaImages.set(image,{src:image.currentSrc,alpha})
+    return alpha
+  }
+  function irregular(el,css){
+    if(el instanceof SVGElement||css.clipPath!=='none'||el instanceof HTMLImageElement&&transparent(el))return true
+    const radius=css.borderTopLeftRadius
+    if(radius.endsWith('%')?parseFloat(radius)>=50:parseFloat(radius)>=Math.min(el.offsetWidth,el.offsetHeight)/2)return true
+    for(let node=el;node;node=node.parentElement){
+      const style=node===el?css:getComputedStyle(node)
+      if(style.rotate&&style.rotate!=='none'&&style.rotate!=='0deg')return true
+      if(style.transform!=='none'){
+        const matrix=new DOMMatrixReadOnly(style.transform)
+        if(!matrix.is2D||matrix.b||matrix.c)return true
+      }
+    }
+    return false
+  }
+  function edge(r){
+    if(!r)return {x:1,y:.5}
+    const x=Math.max(0,Math.min(1,(r.x+r.w/2)/innerWidth))
+    const y=Math.max(0,Math.min(1,(r.y+r.h/2)/innerHeight))
+    return Math.min(x,1-x)<Math.min(y,1-y)?{x:Math.round(x),y}:{x,y:Math.round(y)}
+  }
+  function highlight(target,r,el,css,shape){
+    if(!r||r.w<=0||r.h<=0||r.x>=innerWidth||r.y>=innerHeight||r.x+r.w<=0||r.y+r.h<=0||
+       css?.visibility==='hidden'||css?.display==='none')return 'edge'
+    const now=performance.now(),prev=target.last
+    if(prev&&Math.max(r.w,r.h)<28&&Math.hypot(prev.x-r.x,prev.y-r.y)>Math.max(3,(now-target.at)*.25))target.fastUntil=now+350
+    target.last=r
+    target.at=now
+    if(target.style==='box')return 'box'
+    if(shape==='outline')return 'outline'
+    if(target.style==='outline'||shape==='ellipse'||r.w*r.h>innerWidth*innerHeight*.4||
+       target.fastUntil>now||el&&irregular(el,css))return el?'outline':'ellipse'
+    return 'box'
   }
   if(window.MutationObserver)new MutationObserver(later).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style','hidden'],characterData:true})
   // Only embedded Studio previews opt into fitting. Standalone games and
@@ -165,33 +220,38 @@
       }
     }
     const elements=new Set()
+    let follow=false
     for(const [id,target] of targets){
-      let rect
+      let rect,el,css,shape
       if(target.mark){
-        rect=markRect(target.mark,elements)
-        if(!rect&&target.sent!=='hidden'){
-          target.sent='hidden'
-          send('rect',{id,mark:target.mark,hidden:true})
-        }
+        const area=marks.get(target.selector)
+        rect=markRect(area,elements)
+        shape=area?.shape
       }else if(target.selector){
-        let el
-        try{el=document.querySelector(target.selector)}catch{continue}
-        if(!el)continue
-        elements.add(el)
-        const {left,top,width,height}=el.getBoundingClientRect()
-        rect={x:left,y:top,w:width,h:height}
+        try{el=document.querySelector(target.selector)}catch{}
+        if(el){
+          elements.add(el)
+          const {left,top,width,height}=el.getBoundingClientRect()
+          rect={x:left,y:top,w:width,h:height}
+          css=getComputedStyle(el)
+          follow=true // CSS animations do not notify ResizeObserver.
+        }
       }else if(target.rect){
         const {x,y,w,h}=target.rect
         rect={x:x-scrollX,y:y-scrollY,w,h}
       }
-      if(!rect)continue
+      const style=highlight(target,rect,el,css,shape)
+      if(target.fastUntil>performance.now())follow=true
+      const hidden=style==='edge'
+      const pin=hidden?edge(rect?.w||rect?.h||rect?.x||rect?.y?rect:target.last):null
       // Skip unchanged geometry so DOM churn in a game loop stays quiet.
-      const key=[rect.x,rect.y,rect.w,rect.h,innerWidth,innerHeight].join()
+      const key=hidden?[style,pin.x,pin.y].join():[style,rect.x,rect.y,rect.w,rect.h,innerWidth,innerHeight].join()
       if(target.sent===key)continue
       target.sent=key
-      send('rect',{id,rect,width:innerWidth,height:innerHeight,mark:target.mark})
+      send('rect',{id,style,mark:target.mark,...(hidden?{hidden,edge:pin}:{rect,width:innerWidth,height:innerHeight})})
     }
     watch(elements)
+    if(follow&&visible)later()
   }
   addEventListener('resize',measure)
   addEventListener('scroll',measure,true)
@@ -266,6 +326,7 @@
   }
   function takeover(event){
     if(!event.isTrusted)return
+    if(!event.repeat)send('input',{})
     if(event.key==='Escape'&&document.pointerLockElement){
       document.exitPointerLock()
       return
@@ -295,12 +356,20 @@
     }else if(data.larp==='focus'&&typeof data.id==='string'){
       if(data.clear)targets.delete(data.id)
       else{
-        const {selector,rect}=data
-        const mark=typeof selector==='string'&&selector.startsWith('3d:')?selector.slice(3):undefined
-        targets.set(data.id,{selector,rect,mark})
-        measure()
+        const {selector,rect,collapsed}=data
+        const mark=typeof selector==='string'&&/^[23]d:/.test(selector)?selector.slice(3):undefined
+        const color=/^#[0-9a-f]{6}$/i.test(data.color)?data.color:'#68c9ff'
+        const style=['box','outline'].includes(data.style)?data.style:'auto'
+        const visualization=['arcade','broadcast'].includes(data.visualization)?data.visualization:'terminal'
+        const reduced=data.reduced===true||matchMedia('(prefers-reduced-motion:reduce)').matches
+        targets.set(data.id,{selector,rect,mark,style,visualization,color,reduced,collapsed})
       }
-      if(!targets.size)watch(new Set())
+      const meshes=[]
+      for(const t of targets.values())if(!t.collapsed&&t.mark&&t.selector.startsWith('3d:')){
+        meshes.push({name:t.mark,style:t.style,color:t.color,visualization:t.visualization,reduced:t.reduced})
+      }
+      window.larp.three?.focus(meshes)
+      measure()
     }
   })
 })()
