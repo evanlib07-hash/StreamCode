@@ -140,7 +140,7 @@ function endTracking(s,at){
  const open=new Map()
  for(const event of s.events){
   if(event.kind==='spawn')open.set(event.id,event)
-  if(event.kind==='finish'||event.kind==='crash')open.delete(event.id)
+  if(event.kind==='finish'||event.kind==='crash'||event.kind==='retire')open.delete(event.id)
  }
  const t=Math.max(0,s.events.at(-1)?.t||0,((at||s.createdAt)-s.createdAt)/1000)
  for(const spawn of open.values())s.events.push({...spawn,kind:'crash',reason:'Session disconnected',t})
