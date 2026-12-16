@@ -225,24 +225,27 @@ video.game-render { height: auto; object-fit: contain; }
 .install-help:hover { text-decoration: underline; }
 #copy-mac-status { color: var(--lime); font-size: 11px; }
 #mac-setup { margin-block: 17px; scroll-margin-block: 24px; }
-.mac-options {
+.mac-options { max-width: 960px; margin-top: 12px; }
+.mac-option {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-  gap: 10px;
-  margin-top: 10px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 320px);
+  gap: 6px 24px;
+  align-items: start;
+  padding-block: 17px;
+  border-top: 1px solid var(--line);
 }
-.mac-options article {
-  padding: 12px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-}
-.mac-options p { margin-block: 6px 10px; }
+.mac-option:last-child { border-bottom: 1px solid var(--line); }
+.mac-option h4 { margin: 0; }
+.mac-options p { margin: 4px 0 0; }
+.mac-option-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .mac-options .download { text-decoration: none; cursor: pointer; }
 .mac-options .download[hidden] { display: none; }
-#mac-waitlist { display: grid; gap: 6px; justify-items: start; }
+#mac-waitlist { display: grid; gap: 6px; }
 #mac-waitlist label { font-size: 13px; }
+.mac-waitlist-fields { display: flex; flex-wrap: wrap; gap: 6px; }
 #mac-waitlist input {
-  width: 100%;
+  flex: 1 1 145px;
+  min-width: 0;
   min-height: 34px;
   padding: 6px;
   border: 1px solid var(--line);
@@ -250,23 +253,35 @@ video.game-render { height: auto; object-fit: contain; }
   color: var(--ink);
   font: inherit;
 }
-#mac-waitlist-status { margin: 0; }
 #mac-waitlist-status:empty { display: none; }
+#mac-prompt-details { grid-column: 1 / -1; }
+#mac-prompt-details summary { cursor: pointer; font-size: 13px; color: var(--lime); }
 #mac-setup-prompt {
-  display: block;
-  width: fit-content;
-  max-width: 100%;
-  margin-block: 6px;
-  padding: 5px 8px;
-  background: var(--surface);
-  border: 1px solid var(--line);
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border-inline-start: 2px solid var(--line);
+  color: var(--ink);
+  font: 13px/1.65 var(--mono);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
-  user-select: all;
+  user-select: text;
 }
-#mac-prompt-details { margin-top: 8px; }
-#mac-prompt-details summary { cursor: pointer; font-size: 13px; }
-#mac-setup-prompt { width: min(100%, 620px); resize: vertical; color: var(--ink); font: inherit; }
+body.mac-setup-open .game-toggle { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  @supports (interpolate-size: allow-keywords) {
+    #mac-prompt-details::details-content {
+      interpolate-size: allow-keywords;
+      height: 0;
+      overflow: clip;
+      opacity: 0;
+      transition: height 180ms ease, opacity 180ms ease, content-visibility 180ms allow-discrete;
+    }
+    #mac-prompt-details[open]::details-content { height: auto; opacity: 1; }
+  }
+}
+@media (max-width: 620px) {
+  .mac-option { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+}
 
 .target[data-build="queued"] > :not(.work-overlay),
 .build-component[data-build="working"] :is(img, video, iframe, [data-replay-status]) { visibility: hidden; }

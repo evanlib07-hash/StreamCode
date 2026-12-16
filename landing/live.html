@@ -194,30 +194,42 @@
         </div>
         <div class="target build-component" id="source-setup">
           <div id="mac-setup">
-            <h3>Set up for MacBook</h3>
+            <h3 tabindex="-1">Set up for MacBook</h3>
             <div class="mac-options">
-              <article>
-                <h4>Try it locally with your agent</h4>
-                <p>Paste the setup prompt into an agent running on your Mac. It will open Stream Code in your browser.</p>
-                <button class="download" id="copy-mac-setup" type="button" hidden>Copy setup prompt</button>
-                <span id="copy-mac-status" role="status" data-replay-status></span>
+              <article class="mac-option">
+                <div>
+                  <h4>Try it locally with your agent</h4>
+                  <p>Paste the setup prompt into an agent on your Mac to open Stream Code in your browser.</p>
+                </div>
+                <div class="mac-option-actions">
+                  <button class="download" id="copy-mac-setup" type="button" hidden>Copy setup prompt</button>
+                  <span id="copy-mac-status" role="status" data-replay-status></span>
+                </div>
                 <details id="mac-prompt-details">
-                  <summary>View setup prompt</summary>
-                  <textarea id="mac-setup-prompt" aria-label="Agent setup prompt" readonly rows="5">Set up Stream Code on my Mac from https://github.com/evanlib07-hash/StreamCode.git. Shallow-clone the stream-code-preview branch into a stable folder. Follow AGENTS.md, run sh setup.sh in my local Mac desktop session, and verify Main opens in my browser. Leave sign-in to me and preserve my projects, drafts, and security settings.</textarea>
+                  <summary>Preview setup prompt</summary>
+                  <pre id="mac-setup-prompt" tabindex="0">Set up Stream Code on my Mac from https://github.com/evanlib07-hash/StreamCode.git. Shallow-clone the stream-code-preview branch into a stable folder. Follow AGENTS.md, run sh setup.sh in my local Mac desktop session, and verify Main opens in my browser. Leave sign-in to me and preserve my projects, drafts, and security settings.</pre>
                 </details>
               </article>
-              <article>
-                <h4>Install the desktop app</h4>
-                <p>Open the disk image and drag Stream Code into Applications. This preview isn’t notarized. If macOS blocks the first launch, review the warning in System Settings → Privacy &amp; Security. Choose Open Anyway if you trust the download.</p>
-                <a class="download" href="../install/Stream%20Code%20for%20macOS.dmg" download>Download native app</a>
+              <article class="mac-option">
+                <div>
+                  <h4>Install the desktop app</h4>
+                  <p>Drag Stream Code into Applications. If macOS blocks the first launch, review the warning in System Settings → Privacy &amp; Security and choose Open Anyway if you trust the download.</p>
+                </div>
+                <div class="mac-option-actions">
+                  <a class="download" href="../install/Stream%20Code%20for%20macOS.dmg" download>Download native app</a>
+                </div>
               </article>
-              <article>
-                <h4>Prefer to wait?</h4>
-                <p>Get an email when the next Mac beta is ready.</p>
+              <article class="mac-option">
+                <div>
+                  <h4>Prefer to wait?</h4>
+                  <p>Get an email when the next Mac beta is ready.</p>
+                </div>
                 <form id="mac-waitlist" method="post" action="/api/waitlist">
                   <label for="mac-waitlist-email">Email address</label>
-                  <input id="mac-waitlist-email" name="email" type="email" autocomplete="email" maxlength="254" required>
-                  <button class="download" type="submit">Join the waitlist</button>
+                  <div class="mac-waitlist-fields">
+                    <input id="mac-waitlist-email" name="email" type="email" autocomplete="email" maxlength="254" required>
+                    <button class="download" type="submit">Join the waitlist</button>
+                  </div>
                   <p id="mac-waitlist-status" role="status" data-replay-status></p>
                 </form>
               </article>

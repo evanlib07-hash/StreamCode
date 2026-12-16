@@ -379,22 +379,44 @@ for (const button of modes.querySelectorAll('button')) {
 
 dock.hidden = false
 window.addEventListener('scroll', accelerateIntro, {passive: true})
-for (const link of document.querySelectorAll('a[href="#workspace"], a[href="#downloads"], a[href="#setup"], a[href="#mac-setup"]')) {
+for (const link of document.querySelectorAll('a[href="#workspace"], a[href="#downloads"], a[href="#setup"]')) {
   link.addEventListener('click', () => seek(duration))
 }
+const macSetup = document.querySelector('#mac-setup')
+function syncMacSetup() {
+  const isOpen = location.hash === '#mac-setup'
+  document.body.classList.toggle('mac-setup-open', isOpen)
+  if (!isOpen) return
+  if (!game.hidden) showGame(false)
+  recording.pause()
+}
+window.addEventListener('hashchange', syncMacSetup)
+syncMacSetup()
+document.querySelector('a[href="#mac-setup"]').addEventListener('click', event => {
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+  event.preventDefault()
+  seek(duration)
+  if (location.hash !== '#mac-setup') history.pushState(null, '', '#mac-setup')
+  syncMacSetup()
+  macSetup.querySelector('h3').focus({preventScroll: true})
+  macSetup.scrollIntoView({behavior: reducedMotion ? 'instant' : 'smooth'})
+})
 const copyMacSetup = document.querySelector('#copy-mac-setup')
 const macPrompt = document.querySelector('#mac-setup-prompt')
 const copyMacStatus = document.querySelector('#copy-mac-status')
 copyMacSetup.hidden = false
 copyMacSetup.addEventListener('click', async () => {
   try {
-    await navigator.clipboard.writeText(macPrompt.value)
+    await navigator.clipboard.writeText(macPrompt.textContent)
     copyMacStatus.textContent = 'Copied'
   } catch {
     seek(duration)
     document.querySelector('#mac-prompt-details').open = true
     macPrompt.focus()
-    macPrompt.select()
+    const range = new Range()
+    range.selectNodeContents(macPrompt)
+    getSelection().removeAllRanges()
+    getSelection().addRange(range)
   }
 })
 const waitlist = document.querySelector('#mac-waitlist')
