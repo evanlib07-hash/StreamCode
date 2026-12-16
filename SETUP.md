@@ -6,7 +6,7 @@ Open [Stream Code Setup.exe](<install/Stream Code Setup.exe?raw=1>) on Windows x
 
 ## macOS desktop
 
-For a direct download, open [Stream Code for macOS](<install/Stream Code for macOS.dmg>) and drag **Stream Code** to **Applications**. The preview disk image includes the workspace and local speech runtime for Apple silicon and Intel Macs and requires macOS 13 or later. Dictation downloads its verified speech models in the background on first use. The app is locally signed and isn’t notarized. To rebuild the disk image on a Mac with Xcode Command Line Tools, run `npm ci` followed by `sh packaging/build-mac.sh`. Packaging fetches any missing Intel or Apple silicon speech prebuilds from their locked npm archives and verifies their integrity.
+For a direct download, open [Stream Code for macOS](<install/Stream Code for macOS.dmg>) and drag **Stream Code** to **Applications**. The preview disk image includes the workspace and local speech runtime for Apple silicon and Intel Macs and requires macOS 13 or later. Dictation downloads its verified speech models in the background on first use. The app is locally signed and isn’t notarized. To rebuild the disk image on a Mac with Xcode Command Line Tools and [uv](https://docs.astral.sh/uv/), run `npm ci` followed by `sh packaging/build-mac.sh`. Packaging fetches any missing Intel or Apple silicon speech prebuilds from their locked npm archives and verifies their integrity.
 
 To build an app tied to your source checkout, use macOS 13 or later with Xcode Command Line Tools installed. Run `xcode-select --install` first if you need the tools. Quit any older Stream Code window after saving drafts, then run these commands from the repository root.
 
