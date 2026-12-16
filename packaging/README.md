@@ -2,7 +2,7 @@
 
 The installer includes the native app, Main game preview and a standalone sample replay in `Stream Code Replay.html`. Installation is per user and requires no administrator access.
 
-The bundled installer in `install/` is still the previous Larp Code release. Build a fresh installer for Stream Code or use `Start Stream Code.cmd` to open the browser version.
+Use the [bundled Windows preview](<../install/Stream Code Setup.exe?raw=1>) or build a fresh installer as described below. Run `Start Stream Code.cmd` from the checkout for the browser version.
 
 ## Build
 

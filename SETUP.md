@@ -2,7 +2,7 @@
 
 ## Windows desktop
 
-For this preview, use [the source launcher](#source-checkout). The bundled installer still contains the previous version. After [building the renamed installer](packaging/README.md) with `npm run release`, open **Stream Code Setup.exe** on a Windows x64 computer with Microsoft Edge WebView2 Runtime. The wizard installs the app for your Windows account and adds a Start menu shortcut. Leave **Open Stream Code** checked. This preview build is unsigned. The first launch checks for Node.js and Codex and installs missing components in your local app data folder. Complete any ChatGPT sign-in yourself.
+Open [Stream Code Setup.exe](<install/Stream Code Setup.exe?raw=1>) on Windows x64 with Microsoft Edge WebView2 Runtime. The installer adds a Start menu shortcut for your account. Leave **Open Stream Code** checked to start the app. The first launch installs missing Node.js and Codex components for your account. Complete any ChatGPT sign-in yourself. If Windows blocks the unsigned installer, use [the source launcher](#source-checkout).
 
 ## macOS desktop
 

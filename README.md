@@ -10,7 +10,7 @@
 
 On Windows x64, run **Start Stream Code.cmd** from the checkout. On macOS or Linux, use `sh setup.sh`. The launcher checks for Node.js and Codex. Complete ChatGPT sign-in yourself.
 
-**The [bundled installer](<install/Larp Code Setup.exe?raw=1>) still installs the old Larp Code build.** To make the new installer on Windows, run `npm run release` after following the [build guide](packaging/README.md). This creates `packaging/dist/Stream Code Setup.exe` and its `.sha256` checksum. Once the pair exists, `& '.\Install.ps1'` verifies the checksum and installs the unsigned app for this account. If Windows blocks it, keep your security settings and use the source launcher.
+Download the [Windows x64 installer](<install/Stream Code Setup.exe?raw=1>) or the [macOS disk image](<install/Stream Code for macOS.dmg?raw=1>). From a Windows checkout, `& '.\Install.ps1'` verifies the included checksum and installs the preview. If Windows blocks the unsigned installer, keep your security settings and use the source launcher.
 
 To have a coding agent do the setup, give it access to the private repo and send this line.
 

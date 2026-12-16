@@ -23,7 +23,7 @@ const files = new Set([
   '/docs/sidecar.png',
   '/docs/stack.png',
   '/install/Stream Code for macOS.dmg',
-  '/install/Larp Code Setup.exe',
+  '/install/Stream Code Setup.exe',
   '/SETUP.md',
   '/Sidecar.html',
 ])
