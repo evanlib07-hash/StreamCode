@@ -1,16 +1,20 @@
 import {Terminal} from '/terminal/xterm.js'
 import {FitAddon} from '/terminal/fit.js'
 
-export function claudePanel({api,connect,report}){
- const dialog=document.createElement('dialog')
- dialog.className='claude-panel'
- dialog.setAttribute('aria-label','Claude Code')
- dialog.setAttribute('data-private-ok','')
- dialog.innerHTML='<header><strong>Claude Code</strong><button type="button" class="popup">Close terminal</button></header><div class="claude-screen"></div>'
- const screen=dialog.querySelector('.claude-screen')
- const hide=()=>{if(dialog.open)dialog.close()}
- let active
- document.body.append(dialog)
+export function claudePanel({room,dock,api,connect,report,onClose}){
+ const panel=document.createElement('section')
+ panel.className='claude-panel'
+ panel.setAttribute('aria-label','Claude Code')
+ panel.setAttribute('data-private-ok','')
+ panel.hidden=true
+ panel.innerHTML='<header><strong>Claude Code</strong><button type="button" class="popup">Close session</button></header>'
+ dock.before(panel)
+ const sessions=new Map()
+ let visible
+ function hide(){
+  if(visible)visible.screen.hidden=true
+  visible=null;panel.hidden=true
+ }
  const styles=['/terminal/xterm.css','/terminal/panel.css'].map(href=>new Promise((resolve,reject)=>{
   const link=document.createElement('link')
   link.rel='stylesheet';link.href=href;link.onload=resolve
@@ -18,45 +22,48 @@ export function claudePanel({api,connect,report}){
   document.head.append(link)
  }))
  const ready=Promise.all(styles)
- dialog.addEventListener('cancel',event=>event.preventDefault())
- dialog.querySelector('button').onclick=()=>{
-  const current=active
-  active=null;hide()
-  if(current?.id)void api('claude-terminal',{id:current.id,end:true}).catch(()=>{})
-  current?.stop()
+ function close(current){
+  if(!current)return
+  sessions.delete(current.key)
+  if(visible===current)hide()
+  if(current.id)void api('claude-terminal',{id:current.id,end:true}).catch(()=>{})
+  current.stop()
+  current.screen.remove()
  }
- window.addEventListener('larp:stream-safe',event=>{if(event.detail)hide()})
+ panel.querySelector('button').onclick=()=>{close(visible);onClose()}
 
- async function open(project){
+ async function open(project,key){
   if(document.body.classList.contains('stream-safe'))return
-  if(active){
-   if(active.project!==project){report('Close the current Claude terminal before opening it in another project.');return}
-   if(!dialog.open)dialog.showModal()
-   active.focus()
-   return
+  hide()
+  const previous=sessions.get(key)
+  if(previous&&!previous.ended){
+   visible=previous;panel.hidden=false;previous.screen.hidden=false
+   previous.focus();return
   }
-  const current={project,focus(){},stop(){}}
-  active=current
+  close(previous)
+  const screen=document.createElement('div')
+  screen.className='claude-screen'
+  panel.append(screen)
+  const current={key,screen,focus(){},stop(){}}
+  sessions.set(key,current);visible=current;panel.hidden=false
   try{
    await ready
-   if(active!==current)return
-   if(document.body.classList.contains('stream-safe')){active=null;return}
-   if(!dialog.open)dialog.showModal()
+   if(sessions.get(key)!==current)return
    const terminal=new Terminal({cursorBlink:true,scrollback:1500,fontSize:13,theme:{background:'#111418',foreground:'#e3e7eb'}})
    const fit=new FitAddon(),controller=new AbortController()
    terminal.loadAddon(fit);terminal.open(screen)
-   const fitVisible=()=>{if(dialog.open)fit.fit()}
-   fitVisible();terminal.focus()
+   const fitVisible=()=>{if(visible===current&&room.isConnected)fit.fit()}
    current.focus=()=>{fitVisible();terminal.focus()}
+   if(visible===current)current.focus()
    const resize=new ResizeObserver(fitVisible)
    resize.observe(screen)
    current.stop=()=>{resize.disconnect();controller.abort();terminal.dispose()}
    const {id}=await api('claude-code',{project,embedded:true,cols:terminal.cols,rows:terminal.rows})
-   if(active!==current){await api('claude-terminal',{id,end:true});return}
+   if(sessions.get(key)!==current){await api('claude-terminal',{id,end:true});return}
    current.id=id
    let queue=Promise.resolve()
    const send=body=>{queue=queue.then(()=>{
-    if(active===current&&!current.ended)return api('claude-terminal',{id,...body})
+    if(sessions.get(key)===current&&!current.ended)return api('claude-terminal',{id,...body})
    }).catch(()=>{})}
    terminal.onData(input=>send({input}))
    terminal.onResize(({cols,rows})=>send({cols,rows}))
@@ -80,13 +87,13 @@ export function claudePanel({api,connect,report}){
      }
     }
    }
-   if(active===current&&!current.ended){current.ended=true;terminal.writeln('\r\nClaude terminal disconnected.')}
+   if(sessions.get(key)===current&&!current.ended){current.ended=true;terminal.writeln('\r\nClaude terminal disconnected.')}
   }catch(error){
-   if(active!==current)return
-   active=null;current.stop();hide()
-   if(current.id)void api('claude-terminal',{id:current.id,end:true}).catch(()=>{})
-   report(error.message)
+   if(sessions.get(key)!==current)return
+   const showing=visible===current
+   close(current)
+   if(showing){onClose();report(error.message)}
   }
  }
- return {open}
+ return {open,hide}
 }

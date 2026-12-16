@@ -110,7 +110,7 @@ For recording, use a browser that supports the selected source, such as desktop 
 
 Codex manages your ChatGPT sign-in. If prompted, use the account button in Stream Code and complete sign-in in your own browser. Keep credentials out of agent messages. If your CLI uses an API key, switch to ChatGPT with `codex login` and reconnect. The launcher only checks sign-in status. It sends no prompts.
 
-On macOS, install [Claude Code](https://code.claude.com/docs/en/setup), select a project, then choose **Claude Code** in Main. The official CLI opens in a terminal inside Stream Code. Use Claude Code's own sign-in to connect your subscription. From a source checkout, run `npm ci` to enable the in-app terminal. The account menu can open Claude Code in macOS Terminal when the in-app terminal is unavailable.
+On macOS, install [Claude Code](https://code.claude.com/docs/en/setup) and select a project. Open the chat's model picker and choose **Claude Code** to use the interactive CLI in the chat pane. Claude Code handles its own sign-in and conversation. Choose **Codex** in the same picker to return to your Codex draft and history. From a source checkout, run `npm ci` to enable this option.
 
 ## Options
 

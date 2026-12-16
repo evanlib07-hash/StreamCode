@@ -166,6 +166,7 @@ export function fullTalk({header,stage,voice,lab,showMain,privacy,talk,replay=fa
  window.addEventListener('larp:stream-safe',render)
  return {
   get enabled(){return enabled},
+  exit(){set(false)},
   restore(){if(storage.getItem(modeKey)==='true')set(true)},
   update(state){
    latest=state

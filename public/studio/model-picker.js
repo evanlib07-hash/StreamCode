@@ -12,7 +12,7 @@ const effortColor=value=>colors[value]||'#a4adbe'
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n}
 let serial=0
 
-export function modelPicker({trigger,model,effort}){
+export function modelPicker({trigger,model,effort,agents}){
  const uid='mp'+(++serial)
  const name=el('span','mp-name'),level=el('span','mp-level')
  trigger.querySelector('.mp-label')?.replaceChildren(name,level)
@@ -24,6 +24,15 @@ export function modelPicker({trigger,model,effort}){
  input.type='text';input.placeholder='Search models…';input.spellcheck=false;input.autocomplete='off'
  input.setAttribute('aria-label','Search models');input.setAttribute('aria-controls',uid+'-list')
  search.append(icon('search'),input)
+ const services=el('div','mp-services')
+ services.setAttribute('role','group');services.setAttribute('aria-label','Coding agent')
+ const agentButtons=['Codex','Claude Code'].map((label,index)=>{
+  const button=el('button','',label),value=index?'claude':'codex'
+  button.type='button';button.dataset.agent=value
+  button.onclick=()=>{close(false);agents.select(value)}
+  services.append(button)
+  return button
+ })
  const body=el('div','mp-body'),rail=el('div','mp-rail'),provider=el('span','mp-provider')
  provider.title='Codex';provider.setAttribute('aria-label','Codex');provider.setAttribute('role','img');provider.append(icon('codex'))
  rail.append(provider)
@@ -35,16 +44,17 @@ export function modelPicker({trigger,model,effort}){
  slider.tabIndex=0;slider.setAttribute('role','slider');slider.setAttribute('aria-label','Reasoning effort')
  track.append(knob);slider.append(fill,track)
  foot.append(current,slider)
- pop.append(search,body,foot)
+ pop.append(services,search,body,foot)
  document.body.append(pop)
 
  let rows=[],active=-1
  const options=()=>[...model.options].map(o=>({value:o.value,label:o.textContent}))
  const levels=()=>[...effort.options].map(o=>o.value)
+ const claude=()=>agents?.current()==='claude'
  function label(){
   const m=model.selectedOptions[0]
-  name.textContent=m?.textContent||'Codex'
-  const e=levels().length?effort.value:''
+  name.textContent=claude()?'Claude Code':m?.textContent||'Codex'
+  const e=!claude()&&levels().length?effort.value:''
   level.textContent=effortLabel(e);level.hidden=!e
   level.style.setProperty('--mp-color',effortColor(e))
   trigger.title=[name.textContent,e&&effortLabel(e)].filter(Boolean).join(' · ')
@@ -127,13 +137,20 @@ export function modelPicker({trigger,model,effort}){
    pop.style.bottom='';pop.style.top=(r.bottom+6)+'px';pop.style.maxHeight=below+'px'
   }
  }
- function sync(){label();if(!pop.hidden){renderList();renderEffort()}}
+ function sync(){
+  label()
+  services.hidden=!agents?.available()
+  for(const button of agentButtons)button.setAttribute('aria-pressed',String(button.dataset.agent===(claude()?'claude':'codex')))
+  search.hidden=body.hidden=claude()
+  if(claude())foot.hidden=true
+  else if(!pop.hidden){renderList();renderEffort()}
+ }
  function open(){
   if(!pop.hidden||trigger.disabled)return
   input.value=''
   pop.hidden=false;trigger.setAttribute('aria-expanded','true')
   place();sync()
-  input.focus({preventScroll:true})
+  ;(claude()?agentButtons[1]:input).focus({preventScroll:true})
  }
  function close(refocus){
   if(pop.hidden)return
@@ -147,6 +164,10 @@ export function modelPicker({trigger,model,effort}){
  pop.addEventListener('keydown',e=>{
   const typing=e.target===input&&input.value
   if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close(true)}
+  else if(agentButtons.includes(e.target)&&['ArrowLeft','ArrowRight'].includes(e.key)){
+   e.preventDefault();agentButtons[e.target===agentButtons[0]?1:0].focus()
+  }
+  else if(agentButtons.includes(e.target)&&e.key!=='Tab')return
   else if(e.target===slider&&['Home','End','ArrowUp','ArrowDown'].includes(e.key)){
    e.preventDefault()
    if(e.key==='Home'||e.key==='End')setEffort(e.key==='Home'?0:levels().length-1)
@@ -157,7 +178,7 @@ export function modelPicker({trigger,model,effort}){
   else if(e.key==='Enter'&&e.target!==slider&&!e.isComposing){e.preventDefault();if(rows[active])choose(rows[active].dataset.value)}
   else if((e.key==='ArrowLeft'||e.key==='ArrowRight')&&!typing){e.preventDefault();stepEffort(e.key==='ArrowLeft'?-1:1)}
   else if(e.key==='Tab'){
-   const stops=[input,...(foot.hidden?[]:[slider])],at=stops.indexOf(document.activeElement)
+   const stops=[...(claude()?[]:[input,...(foot.hidden?[]:[slider])]),...(services.hidden?[]:agentButtons)],at=stops.indexOf(document.activeElement)
    e.preventDefault();stops[(at+(e.shiftKey?-1:1)+stops.length)%stops.length].focus()
   }
  })
@@ -174,7 +195,7 @@ export function modelPicker({trigger,model,effort}){
  document.addEventListener('pointerdown',e=>{if(!pop.hidden&&!pop.contains(e.target)&&!trigger.contains(e.target))close(false)},true)
  addEventListener('resize',()=>{if(!pop.hidden)place()})
  const watch=new MutationObserver(sync)
- for(const s of [model,effort]){watch.observe(s,{childList:true,subtree:true,attributes:true});s.addEventListener('change',s===model?sync:()=>{label();renderEffort()})}
- label()
+ for(const s of [model,effort]){watch.observe(s,{childList:true,subtree:true,attributes:true});s.addEventListener('change',sync)}
+ sync()
  return {open,close,sync}
 }

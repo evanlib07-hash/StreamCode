@@ -1,11 +1,13 @@
 .claude-panel {
-  width: min(1000px, 94vw);
-  max-width: none;
-  height: min(680px, 87vh);
-  padding: 12px 14px 16px;
+  flex: 1;
+  min-height: 0;
+  margin: 8px var(--workspace-gutter) 0;
+  padding: 8px 10px 10px;
   background: #111418;
+  border: 1px solid var(--edge);
+  border-radius: var(--pane-radius);
 }
-.claude-panel[open] { display: flex; flex-direction: column; }
-.claude-panel header { margin-bottom: 8px; }
+.claude-panel:not([hidden]) { display: flex; flex-direction: column; }
+.claude-panel header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
 .claude-screen { flex: 1; min-height: 0; }
 .claude-screen .terminal { height: 100%; }

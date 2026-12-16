@@ -268,20 +268,33 @@ function accountDialog(){
  }
 }
 $('#connection').onclick=$('#account').onclick=accountDialog
-let claude
-const claudeButton=appendButton(streamHeader.querySelector('.lc-right'),'Claude Code',showClaude,'lc-claude')
-claudeButton.hidden=true
-async function showClaude(){
- if(lab||privacy.enabled||!name())return
- const selected=project
- if(sheet.open)sheet.close()
- try{
-  claude??=import('/terminal/panel.js').then(({claudePanel})=>claudePanel({api,report:toast,connect:(id,signal)=>
-   fetch('/api/claude-terminal-stream',{method:'POST',headers:{'content-type':'application/json','x-studio':header},body:JSON.stringify({id}),signal})}))
-  const panel=await claude
-  if(selected===project)await panel.open(selected)
- }catch(error){claude=null;toast(alertText(error))}
+let claude,claudeView,codingAgent='codex'
+const canUseClaude=()=>!lab&&!!data.claudeTerminal
+const chatKey=()=>JSON.stringify([project,id])
+function showCodex(focus=true){
+ if(codingAgent==='codex')return
+ codingAgent='codex';claudeView?.hide()
+ document.body.classList.remove('claude-chat')
+ picker.sync()
+ if(focus)box.focus()
 }
+async function showClaude(){
+ if(!canUseClaude()||privacy.enabled||!name())return
+ const selected=project,key=chatKey()
+ if(sheet.open)sheet.close()
+ voice.cancel()
+ if(full.enabled)full.exit()
+ codingAgent='claude';document.body.classList.add('claude-chat');picker.sync()
+ try{
+  claude??=import('/terminal/panel.js').then(({claudePanel})=>claudePanel({
+   room:$('#room'),dock:$('#dock'),api,report:toast,onClose:showCodex,connect:(id,signal)=>
+    fetch('/api/claude-terminal-stream',{method:'POST',headers:{'content-type':'application/json','x-studio':header},body:JSON.stringify({id}),signal})
+  }))
+  claudeView=await claude
+  if(codingAgent==='claude'&&key===chatKey())await claudeView.open(selected,key)
+ }catch(error){claude=null;showCodex();toast(alertText(error))}
+}
+window.addEventListener('larp:stream-safe',event=>{if(event.detail)showCodex(false)})
 function projectDialog(createOnly=false){
  openSheet(createOnly?'New project':'Project folder')
  if(!createOnly&&name())content.append(node('p','Working in '+name().name),node('code',name().path))
@@ -375,6 +388,7 @@ $('#monitor').onclick=$('#back').onclick=()=>showBoard($('#monitor').getAttribut
 $('#usage').onclick=()=>lab?showBoard(true,'activity'):setStreaming(true)
 $('#new').onclick=$('#quickNew').onclick=()=>switchTo('',project)
 function switchTo(chat,pid,moveDraft=false){
+ showCodex(false)
  voice.clear();access.restore('auto')
  const current={text:box.value,files:paper,keptDraft}
  if(moveDraft)drafts.delete(id||project)
@@ -471,7 +485,8 @@ function efforts(effort){
  selectOptions($('#effort'),(m?.efforts||[]).map(value=>({value,label:value[0].toUpperCase()+value.slice(1)})),effort||m?.effort)
 }
 const selectedModel=()=>data.models?.find(m=>m.id===$('#model').value)
-modelPicker({trigger:$('#modelPick'),model:$('#model'),effort:$('#effort')})
+const picker=modelPicker({trigger:$('#modelPick'),model:$('#model'),effort:$('#effort'),
+ agents:{available:canUseClaude,current:()=>codingAgent,select:value=>value==='claude'?showClaude():showCodex()}})
 $('#model').onchange=()=>{storage.setItem(preference('model'),$('#model').value);efforts();renderInputs();renderQueue()}
 $('#effort').addEventListener('change',renderQueue)
 function controls(){
@@ -852,7 +867,6 @@ function render(){
  $('#connection').hidden=false;$('#connection').title=ready()?'ChatGPT connected':'Connect ChatGPT'
  $('#connection').textContent=lab?'Preview':ready()?'ChatGPT':a.state==='connecting'?'Connecting…':'Sign in'
  $('#connection').classList.toggle('ready',ready())
- claudeButton.hidden=lab||!data.claudeTerminal||privacy.enabled
  if(!streamEnabled)updateProgress(s?.events?.at(-1)?.task)
  renderQueue()
  warning();decision(s?.request);messages()
