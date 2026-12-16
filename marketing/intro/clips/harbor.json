@@ -1,0 +1,59 @@
+{
+  "fps": 60,
+  "size": [1920, 1080],
+  "beats": {
+    "harbor": {
+      "file": "clips/harbor.mp4",
+      "duration": 4,
+      "in": 0,
+      "take": 1,
+      "source": "replay",
+      "replay": {
+        "name": "Harbor City",
+        "style": "Arcade",
+        "drive": {"start": 576, "rate": 1, "boostFrame": 60},
+        "crew": {"start": 565, "rate": 10}
+      },
+      "game": [0, 0, 1920, 786],
+      "stats": [21, 805, 1877, 57],
+      "cards": {
+        "Rev": [21, 862, 620, 96],
+        "Geo": [650, 862, 620, 96],
+        "Nova": [1279, 862, 620, 96],
+        "Echo": [21, 967, 620, 96],
+        "Pip": [650, 967, 620, 96],
+        "Zap": [1279, 967, 620, 96]
+      },
+      "focus": [
+        {"t": 0, "rect": [0, 0, 1920, 786], "note": "Harbor City against the sunset with the race HUD on"},
+        {"t": 0.4, "rect": [21, 862, 1878, 201], "note": "All six agents have active cards with task lines and token bars"},
+        {"t": 1, "rect": [750, 504, 415, 276], "note": "Boost lights the two exhausts"},
+        {"t": 1.5, "rect": [1640, 646, 248, 118], "note": "Speedometer in sixth gear"},
+        {"t": 2.9, "rect": [1090, 805, 809, 57], "note": "Counters reach 635,451 tokens and an estimated $3.06"}
+      ],
+      "vertical": {
+        "rect": [650, 0, 610, 786],
+        "lower": [21, 862, 1878, 201]
+      },
+      "metrics": [
+        {"frame": 0, "agents": 6, "tokens": 601488, "estimatedUsd": 2.86},
+        {"frame": 12, "agents": 6, "tokens": 607380, "estimatedUsd": 2.90},
+        {"frame": 24, "agents": 6, "tokens": 608774, "estimatedUsd": 2.90},
+        {"frame": 48, "agents": 6, "tokens": 609925, "estimatedUsd": 2.91},
+        {"frame": 54, "agents": 6, "tokens": 611784, "estimatedUsd": 2.92},
+        {"frame": 60, "agents": 6, "tokens": 613297, "estimatedUsd": 2.93},
+        {"frame": 84, "agents": 6, "tokens": 615249, "estimatedUsd": 2.94},
+        {"frame": 90, "agents": 6, "tokens": 618780, "estimatedUsd": 2.97},
+        {"frame": 96, "agents": 6, "tokens": 620449, "estimatedUsd": 2.98},
+        {"frame": 114, "agents": 6, "tokens": 622255, "estimatedUsd": 2.99},
+        {"frame": 138, "agents": 6, "tokens": 624693, "estimatedUsd": 3.00},
+        {"frame": 144, "agents": 6, "tokens": 627462, "estimatedUsd": 3.02},
+        {"frame": 162, "agents": 6, "tokens": 629581, "estimatedUsd": 3.03},
+        {"frame": 174, "agents": 6, "tokens": 635451, "estimatedUsd": 3.06},
+        {"frame": 186, "agents": 6, "tokens": 637888, "estimatedUsd": 3.07},
+        {"frame": 228, "agents": 6, "tokens": 645971, "estimatedUsd": 3.11},
+        {"frame": 234, "agents": 6, "tokens": 648020, "estimatedUsd": 3.12}
+      ]
+    }
+  }
+}

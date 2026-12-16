@@ -105,14 +105,14 @@ async function checkPlayback(p,clips,screenshot){
 
 export async function replayBuild(options){
  // Keep headless captures and pruning completely separate from the user's data.
- const local=process.env.LOCALAPPDATA,executable=process.env.LARP_PREVIEW_BROWSER
- process.env.LARP_PREVIEW_BROWSER=process.env.CHROME_PATH||browserPath()||''
+ const local=process.env.LOCALAPPDATA,executable=process.env.STREAMCODE_PREVIEW_BROWSER
+ process.env.STREAMCODE_PREVIEW_BROWSER=process.env.CHROME_PATH||browserPath()||''
  process.env.LOCALAPPDATA=options.root
  try{await run(options)}
  finally{
   closePreviews()
   if(local===undefined)delete process.env.LOCALAPPDATA;else process.env.LOCALAPPDATA=local
-  if(executable===undefined)delete process.env.LARP_PREVIEW_BROWSER;else process.env.LARP_PREVIEW_BROWSER=executable
+  if(executable===undefined)delete process.env.STREAMCODE_PREVIEW_BROWSER;else process.env.STREAMCODE_PREVIEW_BROWSER=executable
  }
 }
 

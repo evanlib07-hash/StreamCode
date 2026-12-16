@@ -16,7 +16,13 @@ case "$(uname -m)" in
     x86_64|amd64) arch=x64 ;;
     *) echo 'Install Node.js 22 or newer for this processor.' >&2; exit 1 ;;
 esac
-runtime="$HOME/.local/share/Larp Code/runtime/v24-$platform-$arch"
+# Avoid creating the new data folder until Node can migrate the old one.
+runtime="$HOME/.local/share/StreamCodeRuntime/v24-$platform-$arch"
+data="$HOME/.local/share/Stream Code"
+if [ ! -d "$data" ]; then data="$HOME/.local/share/Larp Code"; fi
+if [ -x "$data/runtime/v24-$platform-$arch/bin/node" ]; then runtime="$data/runtime/v24-$platform-$arch"; fi
+testdir=${STREAMCODE_TEST_DIR:-${LARP_TEST_DIR:-}}
+if [ -n "$testdir" ]; then runtime="$testdir/runtime/v24-$platform-$arch"; fi
 if [ ! -x "$runtime/bin/node" ]; then
     for arg in "$@"; do
         case "$arg" in
@@ -24,7 +30,7 @@ if [ ! -x "$runtime/bin/node" ]; then
             --dry-run|--help|-h) echo 'Setup would install a private Node.js 24 runtime and run setup.mjs.'; exit 0 ;;
         esac
     done
-    echo 'Downloading a private Node.js 24 runtime from nodejs.org for Larp Code...'
+    echo 'Downloading a private Node.js 24 runtime from nodejs.org for Stream Code...'
     mkdir -p "$runtime"
     source_url='https://nodejs.org/dist/latest-v24.x'
     curl --fail --silent --show-error --retry 2 "$source_url/SHASUMS256.txt" -o "$runtime/checksums.txt"

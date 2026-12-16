@@ -110,7 +110,7 @@ try{
  await frame.waitForFunction(()=>fixture.shells().length===0&&fixture.scene.onBeforeRender===fixture.before)
  assert((await shot('cleanup')).every(p=>!p.count),'Unfocus must clear the image')
  // A raw WebGL game can opt into the projected glow without registering a mesh.
- await frame.evaluate(()=>window.larp.mark('raw',{x:150,y:120,w:90,h:60},document.querySelector('canvas'),'ellipse'))
+ await frame.evaluate(()=>window.streamcode.mark('raw',{x:150,y:120,w:90,h:60},document.querySelector('canvas'),'ellipse'))
  await focus('geo','raw',orb)
  await page.waitForFunction(()=>last.geo.style==='ellipse')
  assert.deepEqual(await page.evaluate(()=>last.geo.rect),{x:100,y:80,w:60,h:40})

@@ -67,7 +67,7 @@ body.sc-player{background:#0d1015;margin:0;height:100dvh;display:grid;place-item
 .sc-divider:focus-visible{outline:1px solid var(--tm-dim);outline-offset:-1px}
 .sc-adjust,.sc-dragging{user-select:none}
 .sc-adjust iframe,.sc-dragging iframe,.resizing iframe{pointer-events:none}
-/* Below the preview: the larp log beside the agent table. */
+/* Below the preview: the stream-code log beside the agent table. */
 .sc-foot{grid-row:2;min-height:0;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:10px;padding:10px;background:var(--tm-bg)}
 .sc-foot:has(>.sc-log[hidden]){grid-template-columns:minmax(0,1fr)}
 @container sc-layout (max-width:560px){

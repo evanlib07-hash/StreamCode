@@ -1,6 +1,6 @@
 // Three.js comes from the game. This helper never imports an engine into the preview.
 ;(()=>{
- const api=window.larp
+ const api=window.streamcode
  const refs=new Map(),active=new Map(),scenes=new WeakMap()
  let targets=[]
  function outline(object,name){
@@ -97,25 +97,25 @@
   ink.push(glow ? 0.2 : 1)
   Object.assign(material,{side:1,transparent:true,depthWrite:false,depthTest:true,
    toneMapped:false,clippingPlanes:source.clippingPlanes})
-  material.customProgramCacheKey=()=>'larp-inverted-hull'
+  material.customProgramCacheKey=()=>'streamcode-inverted-hull'
   material.onBeforeCompile=shader=>{
-   shader.uniforms.larpBounds={value:bounds}
-   shader.uniforms.larpInk={value:ink}
-   shader.vertexShader='uniform vec4 larpBounds;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+   shader.uniforms.streamcodeBounds={value:bounds}
+   shader.uniforms.streamcodeInk={value:ink}
+   shader.vertexShader='uniform vec4 streamcodeBounds;\n'+shader.vertexShader.replace('#include <project_vertex>',`
     #include <project_vertex>
-    gl_Position.xy+=(gl_Position.xy-larpBounds.xy*gl_Position.w)*larpBounds.zw;
+    gl_Position.xy+=(gl_Position.xy-streamcodeBounds.xy*gl_Position.w)*streamcodeBounds.zw;
    `)
    shader.fragmentShader=`
-    uniform vec4 larpInk;
+    uniform vec4 streamcodeInk;
     #include <logdepthbuf_pars_fragment>
     #include <clipping_planes_pars_fragment>
     void main(){
      #include <clipping_planes_fragment>
      #include <logdepthbuf_fragment>
-     gl_FragColor=larpInk;
+     gl_FragColor=streamcodeInk;
     }`
   }
-  Object.assign(shell,{name:'Larp outline',matrixAutoUpdate:false,matrixWorldAutoUpdate:false,
+  Object.assign(shell,{name:'Stream Code outline',matrixAutoUpdate:false,matrixWorldAutoUpdate:false,
    renderOrder:10000-order,castShadow:false,receiveShadow:false,frustumCulled:false,raycast(){}})
   scene.add(shell)
   const size=target.visualization==='arcade'?4:target.visualization==='broadcast'?3:2

@@ -1,0 +1,30 @@
+{
+  "racer": {
+    "name": "Neon Loop",
+    "model": "gpt-6.3-astra",
+    "effort": "low",
+    "tokens": 1917654,
+    "prompts": [
+      "Make a tiny original 3D neon racing game called Neon Loop. Use a crew of two in parallel on car and track. One glowing circuit, a bright cyan kart, WASD steering and acceleration. Use local ./vendor/three.module.js, no CDN. Register the car mesh once with window.larp?.three?.outline(mesh,'car'), focus 3d:car. Keep the entire build tiny and self-contained, use only the existing NeonLoop subfolder, no network or installs, git, or outside access. Use preview_start on that folder, name each edit with preview_focus, run a short preview_test pass and preview_ship, then finish promptly. Include a moving window.larpDemo() with cleanup. Keep replies short.",
+      "Give the car a bright magenta spoiler and add yellow chevrons on the turns. Same small game, same folder. Use local files only, keep the demo, focus the change and ship it. Keep this quick.",
+      "Add a pause menu toggled with P and pulse the track lights when paused. Same small game, same folder. Use local files only, keep the demo, focus the change and ship it. Keep this quick.",
+      "Add glowing exhaust trails to the car and a finish stripe to the track. Same small game, same folder. Use local files only, keep the demo, focus the change and ship it. Keep this quick."
+    ],
+    "swarmHardAfterPrompt": null,
+    "steer": null
+  },
+  "berry": {
+    "name": "Skyberry",
+    "model": "gpt-6.3-astra",
+    "effort": "low",
+    "tokens": 3152979,
+    "prompts": [
+      "Build a tiny original 2D pixel platformer, Skyberry. One sunny screen with jumping, three platforms and collectible gold coins. Use a canvas, arrow keys and Space; split player, coins and scenery into small JS files. Call window.larp?.outline('coin',ctx,image,x,y,w,h) just before drawImage on the first coin and focus 2d:coin. Keep the entire build tiny and self-contained, use only the existing Skyberry subfolder, no network or installs, git, or outside access. Use preview_start on that folder, name each edit with preview_focus, run a short preview_test pass and preview_ship, then finish promptly. Include a moving window.larpDemo() with cleanup. Keep replies short.",
+      "Make the coins spin, and give the player a tiny landing puff. Same small game, same folder. Use local files only, keep the demo, focus the change and ship it. Keep this quick.",
+      "Add a pause menu toggled with P and dim the scenery when paused. Same small game, same folder. Use local files only, keep the demo, focus the change and ship it. Keep this quick.",
+      "Turn this into a 3D game. Rebuild the little platform scene in true Three.js with a chase camera, blocks and gold coins, keeping the jump, pause and pickups. Use ./vendor/three.module.js already here; no CDN. Register the player mesh once with window.larp?.three?.outline(mesh,'player') and focus 3d:player. Same small game, same folder. Use local files only, keep the demo, focus the change and ship it. Keep this quick."
+    ],
+    "swarmHardAfterPrompt": 1,
+    "steer": "Swarm hard now. Split the current request across 3–4 subagents in parallel by area, reusing suitable owners or spawning new ones. Give each separate files and the preview_start, preview_focus, edit, preview_test and preview_ship loop. Keep the lead on integration."
+  }
+}

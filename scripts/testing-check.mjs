@@ -8,7 +8,7 @@ import {previewStart} from '../adapters/preview.mjs'
 
 mkdirSync('.tmp',{recursive:true})
 const root=mkdtempSync(resolve('.tmp/testing-check-'))
-process.env.LARP_TEST_DIR=root
+process.env.STREAMCODE_TEST_DIR=root
 const record=process.argv.indexOf('--record')
 const out=record<0?null:resolve(process.argv[record+1]||'.tmp/testing-qa')
 if(out)mkdirSync(out,{recursive:true})
@@ -19,7 +19,7 @@ const firstScreen=`<!doctype html><meta charset="utf-8">
  body{margin:0;height:100vh;display:grid;place-items:center;background:linear-gradient(#15244a,#27204a 70%,#34566e 70%,#172739 72%)}
  #runner{width:9vh;height:10vh;background:#ffbc68;box-shadow:inset 0 -2vh #f4735e;border:0;border-radius:8px}
 </style><button id="runner" aria-label="Jump"></button>
-<script>window.larpDemo=()=>()=>{}</script>`
+<script>window.streamcodeDemo=()=>()=>{}</script>`
 
 let notify,server,game,browserInstance,turnNumber=0
 function transport({onNotification}){

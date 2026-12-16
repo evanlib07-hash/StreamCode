@@ -19,7 +19,9 @@ async function fixture(t){
     case 'account/read':return {account:{type:'chatgpt'}}
     case 'model/list':return {data:[{model:'fixture',isDefault:true}]}
     case 'account/rateLimits/read':return {}
-    case 'thread/start':return {thread:{id:'t'+(++thread)},modelProvider:'openai',sandbox:{type:'workspaceWrite'}}
+    case 'thread/start':
+     for(const method of ['outline','three?.outline','mark'])assert(p.developerInstructions.includes('window.streamcode?.'+method))
+     return {thread:{id:'t'+(++thread)},modelProvider:'openai',sandbox:{type:'workspaceWrite'}}
     case 'turn/start':
      notify('turn/started',{threadId:p.threadId,turn:{id:'turn'}})
      return {turn:{id:'turn'}}

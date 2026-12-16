@@ -7,12 +7,40 @@ function node(tag,text,cls){
  return el
 }
 
+// Browser status bars show the full href on hover, regardless of the title.
+// Keep sensitive destinations in memory while masked and open only on user input.
+const destinations=new WeakMap()
+let privateTarget
+function protectLink(a){
+ const href=destinations.get(a)??a.href
+ let decoded=href
+ try{decoded=decodeURIComponent(href)}catch{}
+ const hide=privateTarget&&(privateTarget(href)||privateTarget(decoded))
+ if(hide&&!destinations.has(a)){
+  destinations.set(a,href)
+  a.removeAttribute('href')
+  a.setAttribute('role','link');a.tabIndex=0
+  a.setAttribute('data-private-link','')
+  a.onclick=()=>window.open(href,'_blank','noopener,noreferrer')
+  a.onkeydown=e=>{if(e.key==='Enter')a.click()}
+ }else if(!hide&&destinations.has(a)){
+  destinations.delete(a)
+  a.href=href;a.onclick=a.onkeydown=null
+  for(const name of ['role','tabindex','data-private-link'])a.removeAttribute(name)
+ }
+}
+export function protectLinks(root,detect){
+ privateTarget=detect
+ for(const a of root.querySelectorAll('a'))protectLink(a)
+}
+
 function webLink(label,target){
  let url
  try{url=new URL(target)}catch{return null}
  if(!['http:','https:'].includes(url.protocol)||url.username||url.password)return null
  const a=node('a',label)
  a.href=url.href;a.title=url.href;a.target='_blank';a.rel='noopener noreferrer'
+ if(privateTarget)protectLink(a)
  return a
 }
 
@@ -129,7 +157,7 @@ function snippet(source,language,{display,copy}){
   control.onclick=async()=>{
    if(control.disabled)return
    control.disabled=true
-   try{await copy(source);caption.textContent='Copied'}
+   try{caption.textContent=await copy(source)===false?'Copy failed':'Copied'}
    catch{caption.textContent='Copy failed'}
    setTimeout(()=>{caption.textContent='Copy';control.disabled=false},1600)
   }

@@ -8,7 +8,7 @@ import {browser} from './browser.mjs'
 
 mkdirSync('.tmp',{recursive:true})
 const root=mkdtempSync(resolve('.tmp/overlay-check-'))
-process.env.LARP_TEST_DIR=root
+process.env.STREAMCODE_TEST_DIR=root
 const record=process.argv.indexOf('--record')
 const output=record<0?null:resolve(process.argv[record+1]||'.tmp/overlay')
 if(output)mkdirSync(output,{recursive:true})
@@ -38,8 +38,8 @@ try{
   body{width:1360px;height:760px}
   #panel{left:510px;top:450px}
  </style><script>
-  window.larpDemo=()=>()=>{}
-  window.larp.mark('kart',{x:440,y:85,w:240,h:150},document.querySelector('canvas'))
+  window.streamcodeDemo=()=>()=>{}
+  window.streamcode.mark('kart',{x:440,y:85,w:240,h:150},document.querySelector('canvas'))
  </script></body>`))
  studio=await serveStudio({home:join(root,'data'),projectsDir,transport})
  await studio.ready
@@ -76,11 +76,11 @@ try{
  const iframe=q('.sc-media iframe')
  await iframe.contentFrame().locator('#panel').waitFor()
  const frame=page.frames().find(f=>f.url().startsWith(url))
- await frame.waitForFunction(()=>larp.scale<1&&window.destination===0)
+ await frame.waitForFunction(()=>streamcode.scale<1&&window.destination===0)
  async function aligned(id,selector,style){
   // Theme and Build transitions reset fit to 1 before the next layout.
   // Wait for the fixture's actual backing size before taking a measurement.
-  await frame.waitForFunction(()=>innerWidth===1360&&innerHeight===760&&larp.scale<1)
+  await frame.waitForFunction(()=>innerWidth===1360&&innerHeight===760&&streamcode.scale<1)
   const target=await frame.locator(selector).evaluate(el=>{
    const box=el.getBoundingClientRect()
    return {x:box.x/innerWidth,y:box.y/innerHeight,width:box.width/innerWidth,height:box.height/innerHeight}
@@ -165,7 +165,7 @@ try{
  await q('.ft-full').click()
  await q('body.full-talk[data-segment=build]').waitFor()
  await page.setViewportSize({width:1120,height:720})
- await frame.waitForFunction(()=>larp.scale<.86&&innerWidth>=1360)
+ await frame.waitForFunction(()=>streamcode.scale<.86&&innerWidth>=1360)
  await aligned('Atlas','#moon','outline')
  assert.equal(await frame.locator('#moon').evaluate(el=>el.getAnimations().length),0)
  await capture('safe-build')

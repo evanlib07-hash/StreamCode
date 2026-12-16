@@ -1,6 +1,7 @@
 node_modules/
 .tmp/
 .larp/
+.streamcode/
 .local/
 Projects/
 media/
@@ -10,3 +11,7 @@ media/
 *.zip
 .DS_Store
 Thumbs.db
+marketing/intro/raw/
+marketing/intro/audio/track.mp3
+marketing/intro/audio/track.wav
+marketing/intro/masters/

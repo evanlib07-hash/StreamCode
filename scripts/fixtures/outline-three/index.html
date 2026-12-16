@@ -17,7 +17,7 @@ ball.position.x=-2
 const group=new T.Group()
 group.add(ball)
 scene.add(group,new T.HemisphereLight(0xffffff,0x223344,2))
-window.larp.three.outline(group,'orb')
+window.streamcode.three.outline(group,'orb')
 
 const shape=new T.CapsuleGeometry(.42,.95,12,24)
 const indices=[],weights=[]
@@ -34,13 +34,14 @@ base.add(tip)
 player.add(base)
 player.bind(new T.Skeleton([base,tip]))
 player.position.x=2
+// Existing games can register on the legacy alias in the same scene.
 window.larp.three.outline(player,'player')
 const cover=new T.Mesh(new T.BoxGeometry(.8,1.8,.25),new T.MeshBasicMaterial({color:'#3c4358'}))
 cover.position.set(-1.8,0,2)
 cover.visible=false
 scene.add(cover,player)
 window.fixture={scene,ball,player,group,tip,cover,before,
- shells:()=>scene.children.filter(c=>c.name==='Larp outline'),
+ shells:()=>scene.children.filter(c=>c.name==='Stream Code outline'),
  move(){ball.position.x=-1.25;tip.rotation.z=.7},
  reset(){ball.position.x=-2;tip.rotation.z=0},
 }

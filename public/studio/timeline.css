@@ -1,4 +1,4 @@
-/* "$ larp log": one row per version, newest first, in a pane below the preview. */
+/* "$ stream-code log": one row per version, newest first, in a pane below the preview. */
 .sc-log,.sc-diffpane{display:flex;flex-direction:column;min-height:0;overflow:hidden;border:1px solid var(--tm-line);padding:6px 10px;font:400 11px/1.6 var(--tm-font);color:var(--tm-ink);background:var(--tm-bg)}
 .sc-log[hidden],.sc-diffpane[hidden]{display:none}
 .sc-log-head{display:flex;align-items:center;gap:10px;flex:none}

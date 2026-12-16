@@ -15,7 +15,7 @@ try{
  p.on('pageerror',e=>errors.push(e.message))
  p.on('request',r=>{if(/^https?:/.test(r.url()))errors.push(r.url())})
  await p.context().setOffline(true)
- await p.goto(pathToFileURL('Sidecar.html').href)
+ await p.goto(pathToFileURL('Stream Code Replay.html').href)
  const el=s=>p.locator(s),trigger=el('.lc-style')
  const current=()=>el('body').getAttribute('data-visualization')
  const nextFrame=()=>p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))

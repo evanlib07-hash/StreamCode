@@ -1,0 +1,7 @@
+public/
+.cache/
+dist/
+build/
+.agents/
+.claude/
+skills-lock.json

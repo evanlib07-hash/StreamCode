@@ -1,7 +1,10 @@
+import {originalText} from './private-text.js'
+import {storage} from './preferences.js'
+
 // The stage owns presentation only. The original composer, approval controls
 // and preview iframe stay mounted through every mode and segment change.
-const modeKey='larp-full-talk'
-const put=(el,text)=>{if(el.textContent!==text)el.textContent=text}
+const modeKey='full-talk'
+const put=(el,text)=>{if(originalText(el)!==text)el.textContent=text}
 const stages=['talk','plan','build']
 // Activity stays visible even in Stream safe. Use only fixed labels and the
 // current turn's counters. Tool arguments and paths never reach this line.
@@ -156,14 +159,14 @@ export function fullTalk({header,stage,voice,lab,showMain,privacy,talk,replay=fa
    showMain?.()
   }
   render()
-  if(!replay)try{localStorage.setItem(modeKey,String(enabled))}catch{}
+  if(!replay)storage.setItem(modeKey,String(enabled))
  }
  main.onclick=()=>set(false)
  full.onclick=()=>set(true)
  window.addEventListener('larp:stream-safe',render)
  return {
   get enabled(){return enabled},
-  restore(){let saved=false;try{saved=localStorage.getItem(modeKey)==='true'}catch{};if(saved)set(true)},
+  restore(){if(storage.getItem(modeKey)==='true')set(true)},
   update(state){
    latest=state
    const {session,sample}=state

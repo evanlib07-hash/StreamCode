@@ -4,7 +4,7 @@ import {clipAudio} from './audio.js'
 export const clipType='video/frames'
 const clock=seconds=>Math.floor(seconds/60)+':'+String(Math.floor(seconds%60)).padStart(2,'0')
 export const clipTitle=clip=>clock(Math.max(1,Math.round(clip.duration)))+' · '+(clip.count||clip.data.length)+((clip.count||clip.data.length)===1?' frame':' frames')+(clip.audio||clip.transcript?' + audio':'')
-const noCapture='Recording isn’t available in this browser. Open Larp Code in Edge or Chrome, or choose a video.'
+const noCapture='Recording isn’t available in this browser. Open Stream Code in Edge or Chrome, or choose a video.'
 const picks={screen:'Record screen',video:'Record camera',upload:'Choose a video'}
 const closeStream=stream=>stream?.getTracks().forEach(t=>t.stop())
 

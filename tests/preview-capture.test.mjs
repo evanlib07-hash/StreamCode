@@ -12,7 +12,7 @@ test('ships only local HTTP previews',async()=>{
 })
 
 test('ship captures a matching PNG, WebM and demo errors from one page load',{skip:!browserPath()&&'no Chrome or Edge'},async t=>{
-  const project=mkdtempSync(join(tmpdir(),'larp-game-')),home=mkdtempSync(join(tmpdir(),'larp-ships-'))
+  const project=mkdtempSync(join(tmpdir(),'streamcode-game-')),home=mkdtempSync(join(tmpdir(),'streamcode-ships-'))
   const saved=process.env.LOCALAPPDATA
   process.env.LOCALAPPDATA=home
   let server

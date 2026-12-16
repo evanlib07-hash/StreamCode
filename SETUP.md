@@ -1,21 +1,21 @@
-# Launch Larp Code
+# Launch Stream Code
 
 ## Windows desktop
 
-Open **Larp Code Setup.exe** on a Windows x64 computer with Microsoft Edge WebView2 Runtime. The wizard installs the app for your Windows account and adds a Start menu shortcut. Leave **Open Larp Code** checked. This preview build is unsigned. The first launch checks for Node.js and Codex and installs missing components in your local app data folder. Complete any ChatGPT sign-in yourself.
+For this preview, use [the source launcher](#source-checkout). The bundled installer still contains the previous version. After [building the renamed installer](packaging/README.md) with `npm run release`, open **Stream Code Setup.exe** on a Windows x64 computer with Microsoft Edge WebView2 Runtime. The wizard installs the app for your Windows account and adds a Start menu shortcut. Leave **Open Stream Code** checked. This preview build is unsigned. The first launch checks for Node.js and Codex and installs missing components in your local app data folder. Complete any ChatGPT sign-in yourself.
 
 ## macOS desktop
 
-For a direct download, open [Stream Code for macOS](<install/Stream Code for macOS.dmg>) and drag **Stream Code** to **Applications**. The preview disk image includes the runtime for Apple silicon and Intel Macs and requires macOS 13 or later. The app is locally signed and isn’t notarized. To rebuild the disk image on a Mac with Xcode Command Line Tools, run `sh packaging/build-mac.sh`.
+For a direct download, open [Stream Code for macOS](<install/Stream Code for macOS.dmg>) and drag **Stream Code** to **Applications**. The preview disk image includes the workspace for Apple silicon and Intel Macs and requires macOS 13 or later. The app is locally signed and isn’t notarized. To rebuild the disk image on a Mac with Xcode Command Line Tools, run `sh packaging/build-mac.sh`.
 
-To build an app tied to your source checkout, use macOS 13 or later with Xcode Command Line Tools installed. Run `xcode-select --install` first if you need the tools. Quit any older Larp Code window after saving drafts, then run these commands from the repository root.
+To build an app tied to your source checkout, use macOS 13 or later with Xcode Command Line Tools installed. Run `xcode-select --install` first if you need the tools. Quit any older Stream Code window after saving drafts, then run these commands from the repository root.
 
 ```sh
 sh desktop/mac/build.sh
-open "$HOME/Applications/Larp Code.app"
+open "$HOME/Applications/Stream Code.app"
 ```
 
-The build creates a locally signed WebKit app for this Mac. To keep an older copy, pass a different output path such as `sh desktop/mac/build.sh "$HOME/Applications/Larp Code Preview.app"`. The app uses this checkout and runs `sh setup.sh --no-open` at launch. Keep the checkout in place and rebuild if you move it. If startup fails, see `~/Library/Logs/Larp Code.log`. For agent screenshots and video clips, install Chrome or Edge in `/Applications`.
+The build creates a locally signed WebKit app for this Mac. To keep an older copy, pass a different output path such as `sh desktop/mac/build.sh "$HOME/Applications/Stream Code Preview.app"`. The app uses this checkout and runs `sh setup.sh --no-open` at launch. Keep the checkout in place and rebuild if you move it. If startup fails, see `~/Library/Logs/StreamCode.log`. For agent screenshots and video clips, install Chrome or Edge in `/Applications`.
 
 You can check the controls without sending a prompt.
 
@@ -64,6 +64,8 @@ Open the shield below the prompt. Each change applies to the next prompt. A queu
 
 ## Stream in OBS
 
+**Private info** is on by default. The eye button or **Ctrl+Shift+H** (**Command+Shift+H** on Mac) toggles covers on detected private values while chat stays visible. Covers appear over typed and pasted text, and chips label matches in messages, code and agent activity. The text you send, copy with a button or save stays intact. Detection can miss a value or cover an ordinary string. Review content before broadcasting and pause capture before revealing the originals.
+
 Select **Stream safe** or press **Ctrl+Shift+S** (**Command+Shift+S** on Mac) before capturing the window. Check for the highlighted badge. Studio removes the conversation, draft, project list, account information and toasts from the page, masks paths and filters code excerpts. Private decisions show a generic alert. Pause capture before turning protection off to review a request. The game, captured windows and preview recordings may contain their own private information. Always review them yourself.
 
 Choose **Style** to switch between Terminal, Arcade and Broadcast. Terminal uses compact rows. Arcade adds pixel badges and relative token meters. Broadcast emphasizes totals and the latest activity. Your browser remembers these preferences for this address. The replay also includes all three styles.
@@ -76,14 +78,14 @@ Viewers can type `!idea add a lap timer` or `!vote 1`. The queue accepts 30 sugg
 
 ## Try the replay
 
-Open **Sidecar.html** offline. The example uses simulated activity and sends no model requests. Press **Space** to pause, jump between five build stages or toggle **Rain** and **Boost**.
+Open **Stream Code Replay.html** offline. The example uses simulated activity and sends no model requests. Press **Space** to pause, jump between five build stages or toggle **Rain** and **Boost**.
 
 ## Source checkout
 
-The desktop build instructions are in `packaging/README.md` in the source tree. For browser access from a source checkout, double-click **Start Larp Code.cmd** on Windows or run this in PowerShell.
+The desktop build instructions are in `packaging/README.md` in the source tree. For browser access from a source checkout, double-click **Start Stream Code.cmd** on Windows or run this in PowerShell.
 
 ```powershell
-& '.\Start Larp Code.cmd'
+& '.\Start Stream Code.cmd'
 ```
 
 On macOS or Linux, run the following in the source folder to use the browser version.
@@ -94,9 +96,11 @@ sh setup.sh
 
 If [Node.js 22 or newer](https://nodejs.org/en/download) is installed you can also run `node setup.mjs` directly. Both launchers check for Node. If missing, they download the [official Node 24 archive](https://nodejs.org/dist/latest-v24.x/) for your processor, check its SHA-256 against the published manifest and extract it to the app’s private runtime directory. This leaves your system PATH unchanged.
 
-The launcher checks for the [Codex CLI](https://developers.openai.com/codex/cli/) on your PATH, in the Windows Codex app and in Larp Code’s private tools directory. If missing, it uses npm to install `@openai/codex` privately. The live app runs without any development dependencies.
+The launcher checks for the [Codex CLI](https://developers.openai.com/codex/cli/) on your PATH, in the Windows Codex app and in Stream Code’s private tools directory. If missing, it uses npm to install `@openai/codex` privately. The live app runs without any development dependencies.
 
-Project files stay in the folders you choose. Chat history and patches are stored locally in the Larp Code folder under your local app data directory. If the server restarts with a draft open, choose **Reconnect** to check the workspace and review your text and attachments. Nothing sends automatically. If the workspace or thread has changed, copy the draft before refreshing. Submit tasks only for folders you trust. Select **Open diff** below a completed edit to review the patch.
+On first launch, if the Stream Code data folder does not exist, the app copies the old Larp Code data and leaves the original folder intact. Close the older app first. Your browser can recover older preferences on the same origin in the same profile.
+
+Project files stay in the folders you choose. Chat history and patches are stored locally in the Stream Code folder under your local app data directory. If the server restarts with a draft open, choose **Reconnect** to check the workspace and review your text and attachments. Nothing sends automatically. If the workspace or thread has changed, copy the draft before refreshing. Submit tasks only for folders you trust. Select **Open diff** below a completed edit to review the patch.
 
 The browser launcher prints the loopback address, normally [127.0.0.1:4174](http://127.0.0.1:4174/). If that port belongs to another app it selects an available one. The desktop and browser clients can share a running workspace. Closing the window leaves the local server running. The installer keeps projects and history separate from your program files. Uninstalling keeps your projects, conversations and Codex sign-in on this computer.
 
@@ -104,13 +108,13 @@ The browser launcher prints the loopback address, normally [127.0.0.1:4174](http
 
 Click the video icon beside the paperclip to record your screen or camera, or choose a clip up to 60 seconds long. You can also drag a video into chat. Review the preview and click **Attach clip**. Type a question if you like, then send or queue it. Click the attached thumbnail to review it again.
 
-The original video stays in the browser. Codex receives up to ten sampled frames with timestamps. Camera and screen recordings request microphone audio. When offered, shared tab or system sound is mixed with your voice. Audio-capable models receive the recording’s sound. Other models receive a local transcript with the frames. The app offers the speech download if needed. Correct the transcript in the review window, or type the missing words if speech detection fails. Click **Attach clip** after reviewing. If you switch to a text-only model, review the transcript before sending. Review the frames and audio for private details before sending. Larp Code saves the clip name, length, frame count and audio indicator in your local chat. Codex manages its own thread history.
+The original video stays in the browser. Codex receives up to ten sampled frames with timestamps. Camera and screen recordings request microphone audio. When offered, shared tab or system sound is mixed with your voice. Audio-capable models receive the recording’s sound. Other models receive a local transcript with the frames. The app offers the speech download if needed. Correct the transcript in the review window, or type the missing words if speech detection fails. Click **Attach clip** after reviewing. If you switch to a text-only model, review the transcript before sending. Review the frames and audio for private details before sending. Stream Code saves the clip name, length, frame count and audio indicator in your local chat. Codex manages its own thread history.
 
 For recording, use a browser that supports the selected source, such as desktop Edge or Chrome. Allow camera, microphone or screen access only for the source you want to use. File selection also works without capture permissions.
 
 ## First sign-in
 
-Codex manages your ChatGPT sign-in. If prompted, use the account button in Larp Code and complete sign-in in your own browser. Keep credentials out of agent messages. If your CLI uses an API key, switch to ChatGPT with `codex login` and reconnect. The launcher only checks sign-in status. It sends no prompts.
+Codex manages your ChatGPT sign-in. If prompted, use the account button in Stream Code and complete sign-in in your own browser. Keep credentials out of agent messages. If your CLI uses an API key, switch to ChatGPT with `codex login` and reconnect. The launcher only checks sign-in status. It sends no prompts.
 
 ## Options
 
@@ -127,8 +131,8 @@ Append any of these options to either command.
 
 ## Troubleshooting
 
-- If Windows blocks unsigned apps, keep the security settings in place. From the source folder, use **Start Larp Code.cmd** for the Edge or Chrome workspace.
+- If Windows blocks unsigned apps, keep the security settings in place. From the source folder, use **Start Stream Code.cmd** for the Edge or Chrome workspace.
 - If the app cannot open a window, paste the printed address into your browser on the same computer.
 - If another agent started the server from a sandbox, use the desktop launcher outside that sandbox so it can discover your running workspace and existing sign-in.
 - For a custom CLI installation, set `CODEX_BIN` to the full path of the native Codex executable. On Windows, point it at `codex.exe`.
-- The local data directory is `%LOCALAPPDATA%\Larp Code` on Windows and `~/.local/share/Larp Code` elsewhere. Keep this directory private. If a different version already runs, finish any active tasks and close that server before switching versions.
+- The local data directory is `%LOCALAPPDATA%\Stream Code` on Windows and `~/.local/share/Stream Code` elsewhere. Keep this directory private. If a different version already runs, finish any active tasks and close that server before switching versions.

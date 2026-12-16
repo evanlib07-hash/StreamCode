@@ -9,7 +9,7 @@ const png={name:'C:\\ownerfolder\\icon.png',type:'image/png',data:'data:image/pn
 const txt={name:'../docs/brief\n\u202e.md',type:'text/plain',data:'Private attachment contents'}
 
 async function fixture(t,models=[{model:'test',isDefault:true}]){
- const home=mkdtempSync(join(tmpdir(),'larp-attachment-test-'))
+ const home=mkdtempSync(join(tmpdir(),'streamcode-attachment-test-'))
  const projectsDir=join(home,'scratch'),db=join(home,'chats.json')
  const starts=[],steers=[]
  let notice,ask

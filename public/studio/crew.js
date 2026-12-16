@@ -1,3 +1,4 @@
+import {originalText} from './private-text.js'
 // All labels, activity, and metrics in the agent table come from the run.
 // The six original 9×8 crew sprites, tinted with the agent's existing color.
 const faces=[
@@ -17,7 +18,7 @@ const icons={
 const icon=id=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[id]+'"/></svg>'
 const count=n=>n>=1e6?(n/1e6).toFixed(2)+'M':n>=1000?(n/1000).toFixed(1)+'k':String(n)
 const stamp=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
-const put=(el,text)=>{if(el.textContent!==text)el.textContent=text}
+const put=(el,text)=>{if(originalText(el)!==text)el.textContent=text}
 const ink=a=>/^#[a-f0-9]{6}$/i.test(a.color)?a.color:'#68c9ff'
 const label=a=>a.status==='done'?'Done':a.status==='crashed'?'Stopped':a.testing?'Testing':'Working'
 

@@ -1,4 +1,5 @@
 import {streamStats} from '../../shared/stream-stats.js'
+import {storage} from './preferences.js'
 import {sidecar} from './sidecar.js'
 
 const paths={
@@ -10,12 +11,11 @@ const paths={
 }
 export const symbol=path=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+(paths[path]||path)+'"/></svg>'
 export const stamp=seconds=>[...(seconds>=3600?[Math.floor(seconds/3600)]:[]),Math.floor(seconds/60)%60,Math.floor(seconds)%60].map(n=>String(n).padStart(2,'0')).join(':')
-const safeGet=key=>{try{return localStorage.getItem(key)}catch{}}
 
 // One preference per local browser profile. The offline replay can also run
 // with storage disabled, in which case the choice lasts for this page.
 function styleMenu(header,wrapper){
- const key='larp-visualization-v1',styles=['Terminal','Arcade','Broadcast']
+ const key='visualization-v1',styles=['Terminal','Arcade','Broadcast']
  const parent=document.createElement('div')
  parent.className='lc-styles'
  parent.innerHTML=`<button type="button" class="lc-style" aria-label="Style" aria-haspopup="menu" aria-expanded="false">
@@ -28,7 +28,7 @@ function styleMenu(header,wrapper){
   button.textContent=name
   button.onclick=()=>{
    select(name);close(true)
-   try{localStorage.setItem(key,name)}catch{}
+   storage.setItem(key,name)
   }
   menu.append(button)
   return button
@@ -60,7 +60,7 @@ function styleMenu(header,wrapper){
  document.addEventListener('pointerdown',e=>{if(!menu.hidden&&!parent.contains(e.target))close(false)},true)
  parent.addEventListener('focusout',e=>{if(!menu.hidden&&!parent.contains(e.relatedTarget))close(false)})
  header.querySelector('.lc-right').prepend(parent)
- const saved=safeGet(key)
+ const saved=storage.getItem(key)
  select(styles.includes(saved)?saved:styles[0])
 }
 
@@ -69,7 +69,7 @@ export function cast({header,stage,wrapper,preview=false,exit}){
  const offline=location.protocol==='file:'
  wrapper.dataset.scene='sidecar'
  header.classList.add('lc-header')
- header.innerHTML=`<div class="lc-logo"><i></i><b>LARP<span>CODE</span></b><em>${preview?'Replay':'Main'}</em></div>
+ header.innerHTML=`<div class="lc-logo"><i></i><b>Stream <span>Code</span></b><em>${preview?'Replay':'Main'}</em></div>
   <div class="lc-right">
    ${preview?'<button class="lc-use">'+(offline?'Full screen '+symbol('focus'):'Open app '+symbol('send'))+'</button>':
     '<button class="lc-close" title="Chat only">'+symbol('chat')+'Chat</button>'}
@@ -87,7 +87,7 @@ export function cast({header,stage,wrapper,preview=false,exit}){
   }
   if(!document.fullscreenEnabled)button.hidden=true
  }else button.onclick=()=>{
-  const recent=safeGet('recentThread')
+  const recent=storage.getItem('recentThread')
   window.open('/?stream=1'+(recent?'#'+encodeURIComponent(recent):''),'_blank','noopener')
  }
  stage.classList.add('lc-stage')

@@ -87,7 +87,7 @@ test('Codex runs without Orca session variables or Orca skills',async t=>{
   const {tmpdir}=await import('node:os')
   const {join}=await import('node:path')
   const {codexIsolation}=await import('../adapters/studio-rpc.mjs')
-  const home=mkdtempSync(join(tmpdir(),'larp-home-'))
+  const home=mkdtempSync(join(tmpdir(),'streamcode-home-'))
   t.after(()=>rmSync(home,{recursive:true,force:true}))
   for(const name of ['orca-cli','orchestration','imagegen']){
     mkdirSync(join(home,'.agents','skills',name),{recursive:true})

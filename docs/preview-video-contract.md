@@ -4,19 +4,21 @@ This supersedes preview-contract.md for the visual-preview branch. Node 22+, pla
 
 ## Object highlights
 
+New games use `window.streamcode`. Existing games keep working through the permanent `window.larp` alias, the previous demo hook and the original event names. The internal MCP server and message protocol keep their original identifiers.
+
 For DOM and SVG, use the element's selector. The default `auto` style uses a box for a compact rectangular target, an outline for a transformed or irregular element, and an edge arrow if no target is visible. Specify `box` or `outline` to override it. Active agents have separate strokes in their own colors. Reduced motion uses static strokes.
 
-Give each canvas object a stable name. Immediately before `ctx.drawImage(image,x,y,w,h)` in the draw loop, call `window.larp?.outline('coin',ctx,image,x,y,w,h)`. Use the same transform and arguments, including crop coordinates for a sprite sheet. Focus `2d:coin`. The helper paints the colored silhouette underneath the sprite only while focused.
+Give each canvas object a stable name. Immediately before `ctx.drawImage(image,x,y,w,h)` in the draw loop, call `window.streamcode?.outline('coin',ctx,image,x,y,w,h)`. Use the same transform and arguments, including crop coordinates for a sprite sheet. Focus `2d:coin`. The helper paints the colored silhouette underneath the sprite only while focused.
 
-For Three.js, call `const release = window.larp?.three?.outline(mesh,'car')` once when creating the mesh or group, then focus `3d:car`. The injected helper expands a depth-tested back-face copy in screen space. The mesh shares its geometry, skeleton and morph animation with its copy. Unfocus or removal clears the copy. Call `release?.()` to unregister the name. Custom shaders and instanced geometry use the projected ellipse fallback. For raw WebGL, call `window.larp?.mark('car',{x,y,w,h},canvas,'ellipse')` every frame.
+For Three.js, call `const release = window.streamcode?.three?.outline(mesh,'car')` once when creating the mesh or group, then focus `3d:car`. The injected helper expands a depth-tested back-face copy in screen space. The mesh shares its geometry, skeleton and morph animation with its copy. Unfocus or removal clears the copy. Call `release?.()` to unregister the name. Custom shaders and instanced geometry use the projected ellipse fallback. For raw WebGL, call `window.streamcode?.mark('car',{x,y,w,h},canvas,'ellipse')` every frame.
 
 ## 3D previews
 
-Load Three.js 0.180.0 through an import map, render a lit scene immediately, and keep a demo camera or bot running until the user takes over. Provide `window.larpDemo()` returning a cleanup function. The recorder sets `?demo=1`, waits for a painted frame and reads the composited surface. Use `preserveDrawingBuffer: true` for reliable readback. Check each clip for a visible scene.
+Load Three.js 0.180.0 through an import map, render a lit scene immediately, and keep a demo camera or bot running until the user takes over. Provide `window.streamcodeDemo()` returning a cleanup function. The recorder sets `?demo=1`, waits for a painted frame and reads the composited surface. Use `preserveDrawingBuffer: true` for reliable readback. Check each clip for a visible scene.
 
-Call `window.larp?.mark('car', {x,y,w,h}, canvas)` each frame with the projected bounds in canvas backing pixels. The canvas argument defaults to the first canvas. Use `null` for the rectangle when the object leaves the screen. Ask for `preview_focus` with `selector: "3d:car"`. Names use 1–64 letters, digits, underscores, dots or hyphens, cannot start with a dot, and are limited to 256 active marks. A mark covering the whole canvas is ignored. Ordinary 2D rectangles still use page CSS pixels.
+Call `window.streamcode?.mark('car', {x,y,w,h}, canvas)` each frame with the projected bounds in canvas backing pixels. The canvas argument defaults to the first canvas. Use `null` for the rectangle when the object leaves the screen. Ask for `preview_focus` with `selector: "3d:car"`. Names use 1–64 letters, digits, underscores, dots or hyphens, cannot start with a dot, and are limited to 256 active marks. A mark covering the whole canvas is ignored. Ordinary 2D rectangles still use page CSS pixels.
 
-Listen for `larp:viewport`. Use the bridge's `pixelRatio`, skip rendering while `visible` is false, and divide mouse movement by the current `scale` on fitted previews. Request pointer lock only from a user gesture. Escape releases it. See [the fixture](../scripts/fixtures/three/index.html).
+Listen for `streamcode:viewport`. Use the bridge's `pixelRatio`, skip rendering while `visible` is false, and divide mouse movement by the current `scale` on fitted previews. Request pointer lock only from a user gesture. Escape releases it. See [the fixture](../scripts/fixtures/three/index.html).
 
 ## MCP and storage
 
@@ -72,7 +74,7 @@ All window messages are objects {larp:type,...fields}. Main sends only to the cu
 | child → parent | input | Trusted pointer or key input. Show a warning during testing. |
 | child → parent | errors | {errors:[{message,source?,line?}]} cumulative for this document, including failed loads |
 
-Agent iframe and capture use ?demo=1. A window.larpDemo() hook can return a cleanup function. Dispatch larp:demo with detail {demo:boolean} on mode changes. User pointer input immediately stops the demo and focuses the game. A query-only demo can set window.larpDemo=true to suppress fallback input and switch URLs on takeover. Use smooth synthetic canvas inputs or gentle DOM scrolling and hover if no custom demo.
+Agent iframe and capture use ?demo=1. A window.streamcodeDemo() hook can return a cleanup function. Dispatch streamcode:demo with detail {demo:boolean} on mode changes. User pointer input immediately stops the demo and focuses the game. A query-only demo can set window.streamcodeDemo=true to suppress fallback input and switch URLs on takeover. Use smooth synthetic canvas inputs or gentle DOM scrolling and hover if no custom demo.
 
 ## Presence and UI integration
 

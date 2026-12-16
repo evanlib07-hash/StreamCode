@@ -9,9 +9,10 @@ import {delimiter,dirname,isAbsolute,join,resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {setTimeout as sleep} from 'node:timers/promises'
 import {parseArgs} from 'node:util'
+import {dataDir,dataPath,isolatedDir,migrationSource} from './adapters/data.mjs'
 
 const root=dirname(fileURLToPath(import.meta.url))
-const local=join(process.env.LOCALAPPDATA||join(homedir(),'.local','share'),'Larp Code')
+const local=dataPath()
 const tools=join(local,'tools')
 const windows=process.platform==='win32'
 const paths=(process.env.PATH||'').split(delimiter).map(p=>p.replace(/^"|"$/g,'')).filter(isAbsolute)
@@ -26,7 +27,8 @@ export function options(args,env=process.env){
   port:{type:'string'},'no-open':{type:'boolean'},'no-install':{type:'boolean'},browser:{type:'boolean'},
   check:{type:'boolean'},'dry-run':{type:'boolean'},help:{type:'boolean',short:'h'}
  }})
- const value=v.port??env.STUDIO_PORT??'4174'
+ const value=v.port??env.STUDIO_PORT??(isolatedDir(env)?null:'4174')
+ if(value===null)return {...v,port:0}
  if(!/^\d+$/.test(value)||+value<1024||+value>65535)throw Error('Choose a port from 1024 to 65535.')
  return {...v,port:+value}
 }
@@ -79,7 +81,7 @@ export function findNpm(node,dirs,win=windows){
 function installCodex(){
  const npm=findNpm(process.execPath,paths)
  if(!npm)throw Error('Install the Codex CLI or a Node.js distribution that includes npm, then retry.')
- console.log('Installing @openai/codex for Larp Code in '+tools)
+ console.log('Installing @openai/codex for Stream Code in '+tools)
  mkdirSync(tools,{recursive:true})
  const args=['install','--prefix',tools,'--no-audit','--no-fund','--no-save','--no-package-lock','--ignore-scripts','--include=optional','@openai/codex@latest']
  const [cmd,...prefix]=npm
@@ -118,7 +120,11 @@ function probe(port,path){
 
 export async function identify(port){
  const health=await probe(port,'health')
- try{if(JSON.parse(health)?.app==='larp-code')return 'studio'}catch{}
+ try{
+  const {app}=JSON.parse(health)
+  if(app==='stream-code')return 'studio'
+  return app==='larp-code'?'legacy':null
+ }catch{}
  const html=await probe(port,'')
  return html.includes('name="studio"')&&html.includes('/studio/app.js')?'legacy':null
 }
@@ -142,9 +148,11 @@ export async function existing(port,record,fallback=4174){
  const known=Number.isInteger(saved?.port)&&saved.port>=1024&&saved.port<=65535?saved.port:null
  for(const candidate of new Set([known,port,fallback])){
   if(!candidate)continue
-  if(await identify(candidate))return candidate
+  const service=await identify(candidate)
+  if(service==='studio')return candidate
+  if(service==='legacy')throw Error('An older workspace is running. Finish active tasks, save drafts and close its server before switching to Stream Code.')
  }
- if(known&&running(saved.pid))throw Error('Another Larp Code process is starting or unresponsive. Check it before launching a second copy.')
+ if(known&&running(saved.pid))throw Error('Another Stream Code process is starting or unresponsive. Check it before launching a second copy.')
  return null
 }
 
@@ -158,7 +166,7 @@ export async function start(port,bin,record,entry=join(root,'studio.mjs')){
  if(child.pid)writeFileSync(record,JSON.stringify({pid:child.pid,port}),{mode:0o600})
  for(let n=0;n<100;n++){
   if(failure||child.exitCode!==null||child.signalCode)break
-  if(await identify(port))return
+  if(await identify(port)==='studio')return
   await sleep(120)
  }
  throw Error('Studio did not start. Run node studio.mjs from this folder to see the startup error.')
@@ -189,15 +197,19 @@ async function openApp(address,browser){
 
 async function launch(opts){
  if(opts.help)return console.log('node setup.mjs [--browser] [--port 4174] [--no-open] [--no-install] [--check | --dry-run]')
- if(+process.versions.node.split('.')[0]<22)throw Error('Use Node.js 22 or newer. On Windows, run Start Larp Code.cmd.')
+ if(+process.versions.node.split('.')[0]<22)throw Error('Use Node.js 22 or newer. On Windows, run Start Stream Code.cmd.')
  for(const file of ['studio.mjs','public/studio/index.html','public/studio/app.js','public/studio/style.css','adapters/studio.mjs']){
-  if(!isFile(join(root,file)))throw Error('Missing '+file+'. Clone or extract the whole Larp Code folder and try again.')
+  if(!isFile(join(root,file)))throw Error('Missing '+file+'. Clone or extract the whole Stream Code folder and try again.')
  }
  const record=join(local,'launcher.json')
  const inspect=opts.check||opts['dry-run']
  const lock=join(local,'launch.lock')
  let held=false
  if(!inspect){
+  // Detect a previous install on a custom port before taking a snapshot.
+  const previous=migrationSource()
+  if(previous)await existing(opts.port,join(previous,'launcher.json'))
+  dataDir()
   mkdirSync(local,{recursive:true})
   for(let i=0;i<150;i++){
    try{
@@ -217,7 +229,7 @@ async function launch(opts){
  }
  let address
  try{
-  const openPort=await existing(opts.port,record)
+  const openPort=isolatedDir()?await existing(null,record,null):await existing(opts.port,record)
   const port=openPort||await freePort(opts.port)
   address=url(port)
   console.log('Node '+process.versions.node)
@@ -235,7 +247,7 @@ async function launch(opts){
    if(!bin||state==='unavailable')throw Error('Install the Codex CLI or set CODEX_BIN, then retry.')
    await start(port,bin,record)
   }
-  console.log((openPort?'Reusing Larp Code at ':'Larp Code ready at ')+address)
+  console.log((openPort?'Reusing Stream Code at ':'Stream Code ready at ')+address)
  }finally{if(held)unlinkSync(lock)}
  if(!opts['no-open'])await openApp(address,opts.browser)
 }

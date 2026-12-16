@@ -1,4 +1,5 @@
 import {fullTalk} from './full-talk.js'
+import {storage} from './preferences.js'
 import {cast,symbol,stamp} from './stream-ui.js'
 import {splitter} from './resize.js'
 import {sampleChat,sampleEvents,sampleSnippets,chapters,length} from './stream-demo.js'
@@ -6,8 +7,6 @@ const $=s=>document.querySelector(s)
 const visual=cast({header:$('#lc-bar'),stage:$('#lc-stage'),wrapper:document.body,preview:true})
 const full=fullTalk({header:$('#lc-bar'),stage:$('#lc-stage'),replay:true})
 const updateChat=sampleChat($('#lc-lines')),feed=sampleEvents()
-let storage
-try{storage=window.localStorage}catch{storage={getItem(){},setItem(){}}}
 splitter($('main'),$('#splitter'),storage,'replaySplit')
 const slider=$('#lc-controls input'),play=$('.lc-toggle'),speed=$('.lc-speed')
 const elapsed=$('.lc-clock b'),rainButton=$('[data-a=rain]'),boostButton=$('[data-a=boost]')

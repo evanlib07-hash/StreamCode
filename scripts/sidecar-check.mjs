@@ -28,7 +28,7 @@ function transport({onNotification}){
 
 mkdirSync('.tmp',{recursive:true})
 const root=mkdtempSync(resolve('.tmp/sidecar-check-'))
-const home=join(root,'Larp Code','Studio')
+const home=join(root,'Stream Code','Studio')
 const game=createServer((req,res)=>{
  res.writeHead(200,{'content-type':'text/html','cache-control':'no-store'})
  res.end('<!doctype html><title>Test game</title><button style="margin:90px;width:120px;height:60px" onclick="this.textContent=1">0</button>')

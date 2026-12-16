@@ -13,7 +13,7 @@ const output=record<0?null:resolve(process.argv[record+1]||'.tmp/three')
 if(output)mkdirSync(output,{recursive:true})
 mkdirSync('.tmp',{recursive:true})
 const root=mkdtempSync(resolve('.tmp/three-check-'))
-process.env.LARP_TEST_DIR=root
+process.env.STREAMCODE_TEST_DIR=root
 let notify,chrome,session,studio
 function transport({onNotification}){
  notify=onNotification
@@ -113,7 +113,7 @@ try{
  const canvas=frame.locator('canvas')
  await frame.locator('body[data-demo=on]').waitFor()
  const game=page.frames().find(f=>f.url().startsWith(url))
- await game.waitForFunction(()=>window.sceneState?.ratio<1.5&&window.larp.scale<1)
+ await game.waitForFunction(()=>window.sceneState?.ratio<1.5&&window.streamcode.scale<1)
  const panel=await q('.sc-media').boundingBox(),box=await canvas.boundingBox()
  assert(box.x>=panel.x-1&&box.y>=panel.y-1&&box.width<=panel.width+1&&box.height<=panel.height+1,'Fitted canvas outside pane')
  await row.click()
@@ -122,7 +122,7 @@ try{
  const first=await clip.evaluate(el=>window.sample(el))
  verify(first,true)
  await page.waitForFunction(x=>Math.abs(window.sample(document.querySelector('.sc-snapshot video')).x-x)>9,first.x)
- await game.waitForFunction(()=>!window.larp.visible)
+ await game.waitForFunction(()=>!window.streamcode.visible)
  const paused=await canvas.evaluate(()=>window.sceneState.clock)
  await page.waitForTimeout(120)
  assert.equal(await canvas.evaluate(()=>window.sceneState.clock),paused,'Covered scene still draws')
@@ -185,7 +185,7 @@ try{
  await q('body.full-talk[data-segment=build] .ft-stats').filter({hasText:'1 subagent'}).waitFor()
  await page.setViewportSize({width:1280,height:720})
  await q('.sc-layout').evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)))
- await game.waitForFunction(()=>window.sceneState.demo&&window.larp.visible&&window.larp.scale<.88)
+ await game.waitForFunction(()=>window.sceneState.demo&&window.streamcode.visible&&window.streamcode.scale<.88)
  await page.waitForFunction(()=>{
   const pane=document.querySelector('.sc-media').getBoundingClientRect()
   const game=document.querySelector('.sc-media iframe').getBoundingClientRect()

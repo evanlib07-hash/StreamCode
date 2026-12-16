@@ -1,4 +1,6 @@
-# Larp Code
+# Stream Code
+
+**Build games live. Let chat watch the agents work.**
 
 **Main** puts chat beside a live game preview. Follow each agent’s task, token usage and code changes in the cards below the game.
 
@@ -6,27 +8,24 @@
 
 ## Install and open
 
-On Windows x64, download [Larp Code Setup.exe](<install/Larp Code Setup.exe?raw=1>) and leave **Open Larp Code** checked. The installer is unsigned. It runs under the current Windows account, adds a Start menu shortcut and uses Microsoft Edge WebView2. Larp Code checks for Node.js and Codex on first launch and downloads missing tools to your local app data directory. Complete any ChatGPT sign-in yourself.
+On Windows x64, run **Start Stream Code.cmd** from the checkout. On macOS or Linux, use `sh setup.sh`. The launcher checks for Node.js and Codex. Complete ChatGPT sign-in yourself.
 
-To have a coding agent do the setup, give it access to this private repo and send this line.
+**The [bundled installer](<install/Larp Code Setup.exe?raw=1>) still installs the old Larp Code build.** To make the new installer on Windows, run `npm run release` after following the [build guide](packaging/README.md). This creates `packaging/dist/Stream Code Setup.exe` and its `.sha256` checksum. Once the pair exists, `& '.\Install.ps1'` verifies the checksum and installs the unsigned app for this account. If Windows blocks it, keep your security settings and use the source launcher.
+
+To have a coding agent do the setup, give it access to the private repo and send this line.
 
 > Set up https://github.com/evanlib07-hash/larp-code on my computer and open Main. Follow the repo’s setup instructions and leave any sign-in to me.
-
-An agent on Windows can clone the repository and run the following from its root in PowerShell. This verifies the installer against the packaged SHA-256 checksum, installs the desktop app and requests launch.
-
-```powershell
-& '.\Install.ps1'
-```
-
-If Windows blocks unsigned applications, keep your security settings in place. Use **Start Larp Code.cmd** in the source checkout for the same workspace in a standalone Edge or Chrome window. The native installer remains optional.
 
 See [SETUP.md](SETUP.md) for the browser version on other systems, project setup, video prompts and troubleshooting.
 
 ## Try Main
 
-- Watch the [Star Run build](docs/refinement/video-preview/star-run.mp4) to see three agents place live edits and ship preview clips. This branch's new features run from the source checkout. The bundled Windows installer is from the previous release.
+![Three agents build a neon racer, six agent cards update and a private prompt stays masked](marketing/intro/out/stream-code-intro.gif)
+
+Watch the 17-second intro in [landscape](marketing/intro/out/stream-code-intro-nourl.mp4?raw=1) or [portrait](marketing/intro/out/stream-code-intro-vertical-nourl.mp4?raw=1). The [edit with a URL placeholder](marketing/intro/out/stream-code-intro.mp4?raw=1) is ready to customize. The original instrumental is generated with the video. See the [render notes](marketing/intro/NOTES.md) to make 4K masters or change the end card.
+
 - In an agent preview, click the game to play and use **Watch demo** to return to automatic playback. Hover a version to watch its clip, click it for a larger view, or select **Play build** to watch the whole sequence.
-- Download [Sidecar.html](Sidecar.html?raw=1) and open it locally. This sample is simulated and uses no account or model tokens.
+- Download [Stream Code Replay.html](Stream%20Code%20Replay.html?raw=1) and open it locally. This sample is simulated and uses no account or model tokens.
 - Click **Connect** for a local game URL or choose a game window in the system picker. Window sharing is video only. The preview stays separate from prompts.
 - Drag the game badge to float the preview over the workspace. Resize from the bottom right or double-click the badge to dock. Use the diagonal arrow for a separate window with **Always on top** on Windows.
 - Drag the dividers to resize chat, game and agents. Double-click a divider to reset it. Press **F11** for full screen.
@@ -35,7 +34,8 @@ See [SETUP.md](SETUP.md) for the browser version on other systems, project setup
 - **Ideas** collects suggestions and votes from Twitch or YouTube. Add a quoted suggestion to your draft, edit it and decide whether to send it.
 - Use the microphone or **Ctrl+Shift+M** to dictate up to a minute of editable text. The first use offers a one-time download for local English recognition. Windows users can also select the installed Windows recognizer if the model is missing.
 - The shield under the prompt offers **Read only**, **Default permissions**, **Approve for me** and **Full access**. Full access permits changes outside the project without prompting and requires explicit confirmation.
-- Select **Style** for Terminal, Arcade or Broadcast. Press **Ctrl+Shift+S** for **Stream safe** before capturing the window. It hides chat and filters Studio labels. Check the game pixels yourself. Pause capture before revealing private details or approvals.
+- **Private info** covers detected keys, emails, payment details and other sensitive text by default, even with chat visible. Toggle it with **Ctrl+Shift+H** (**⌘⇧H** on Mac). Copy buttons, saved chats and sent prompts retain the originals.
+- Select **Style** for Terminal, Arcade or Broadcast. Press **Ctrl+Shift+S** for **Stream safe** before capturing the window. Stream safe hides the chat itself and filters Studio labels. Check the game pixels yourself. Pause capture before revealing private details or approvals.
 - Use the video button next to the paperclip to record a screen, use the camera or attach a clip. Review the sampled frames and sound before sending. Models without audio support receive the locally transcribed narration.
 
 ## Build and test
@@ -45,7 +45,7 @@ The [desktop build guide](packaging/README.md) covers WebView2, NSIS, dependency
 ```sh
 npm ci
 npm test
-node scripts/stream-lab.mjs
+npm run replay
 node setup.mjs --check
 ```
 

@@ -6,7 +6,7 @@ import {mkdirSync,mkdtempSync,readFileSync,writeFileSync,rmSync} from 'node:fs'
 import {serveStudio} from '../studio.mjs'
 
 async function workspace(t,chat){
- const root=mkdtempSync(join(tmpdir(),'larp-media-')),home=join(root,'home')
+ const root=mkdtempSync(join(tmpdir(),'streamcode-media-')),home=join(root,'home')
  mkdirSync(home)
  mkdirSync(join(root,'previews'))
  if(chat)writeFileSync(join(home,'chats.json'),JSON.stringify({projects:[],sessions:[chat]}))
@@ -50,11 +50,13 @@ test('operator can replay a build after a Studio restart',async t=>{
 test('the desktop package includes the preview process and all operator assets',async t=>{
  const {url}=await workspace(t)
  const manifest=readFileSync(new URL('../packaging/build.ps1',import.meta.url),'utf8').replaceAll('\\','/')
- for(const file of ['preview-mcp.mjs','preview.mjs','preview-shapes.mjs','preview-capture.mjs','live.js','live-three.js']){
+ for(const file of ['data.mjs','preview-mcp.mjs','preview.mjs','preview-shapes.mjs','preview-capture.mjs','live.js','live-three.js']){
   assert(manifest.includes("'adapters/"+file+"'"),file+' missing in package')
   assert.equal((await fetch(url+'/adapters/'+file)).status,404)
  }
- for(const file of ['sidecar.js','player.js','presence.js','presence.css','timeline.js','timeline.css']){
+ assert(manifest.includes("'shared/private.js'"))
+ assert.equal((await fetch(url+'/shared/private.js')).status,200)
+ for(const file of ['private-info.js','private-fields.js','private-fields.css','private-text.js','sidecar.js','player.js','presence.js','presence.css','timeline.js','timeline.css']){
   assert(manifest.includes("'"+file+"'"),file+' missing in package')
   assert.equal((await fetch(url+'/studio/'+file)).status,200)
  }

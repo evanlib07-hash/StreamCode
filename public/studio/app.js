@@ -1,14 +1,18 @@
 import {permissions,dictation} from './composer.js'
+import {storage} from './preferences.js'
 import {splitter} from './resize.js'
 import {studioBoard} from './board.js'
 import {cast} from './stream-ui.js'
-import {renderMessage} from './markdown.js'
+import {hasPrivate} from '../../shared/private.js'
+import {renderMessage,protectLinks} from './markdown.js'
 import {clipType,clipTitle,videoDialog} from './video.js'
 import {mountIcons,badge,designs,icon,since,filesChanged,workLog} from './ui.js'
 import {modelPicker} from './model-picker.js'
 import {ideas} from './ideas.js'
 import {fullTalk} from './full-talk.js'
 import {talk} from './talk.js'
+import {privateInfo} from './private-info.js'
+import {originalText} from './private-text.js'
 import {streamSafety,studioNode as $} from './stream-safe.js'
 const attr=(el,key,value)=>el.setAttribute(key,String(value))
 const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n}
@@ -19,7 +23,6 @@ mountIcons()
 const params=new URLSearchParams(location.search)
 const lab=document.body.hasAttribute('data-lab')||location.pathname==='/chat-styles'
 const mock=lab?(await import('./lab.js')).preview():null
-const storage=(()=>{try{return window.localStorage}catch{return {getItem(){},setItem(){}}}})()
 const initialStyle=params.get('style')||storage.getItem(lab?'labStyle':'design')
 let design=designs.find(d=>d[0]===initialStyle)?.[0]||'carbon'
 let header=document.querySelector('[name=studio]').content
@@ -42,6 +45,13 @@ ideas({header:streamHeader,box,lab})
 const queueCount=node('small','','queue-count')
 queueCount.hidden=true;document.body.append(queueCount)
 const privacy=streamSafety({header:streamHeader,lab,showMain:()=>setStreaming(true),onChange:()=>{updateStream();renderQueue();resize()}})
+const protection=privateInfo({header:streamHeader,lab})
+// Keep the same toggle available in the narrow chat-only layout.
+const privateToggle=streamHeader.querySelector('.pv-toggle')
+if(privateToggle)$('#streamMode').before(privateToggle)
+const protectTargets=()=>protectLinks($('#conversation'),protection.enabled?hasPrivate:null)
+protectTargets()
+window.addEventListener('streamcode:hide-private',protectTargets)
 const full=fullTalk({header:streamHeader,stage:streamStage,voice,lab,showMain:()=>setStreaming(true),privacy,talk})
 const progress=$('#progress'),progressText=node('span')
 progress.append(progressText)
@@ -85,6 +95,10 @@ function setStreaming(enable){
  if(!lab)history.replaceState(null,'',location.pathname+(enable?'?stream=1':'?stream=0')+location.hash)
  document.body.classList.toggle('lc-on',enable)
  streamHeader.hidden=streamStage.hidden=!enable
+ if(privateToggle){
+  if(enable)streamHeader.querySelector('.lc-right').prepend(privateToggle)
+  else $('#streamMode').before(privateToggle)
+ }
  if(enable){
   studio.classList.add('collapsed','solo')
   studio.classList.remove('panel')
@@ -115,7 +129,7 @@ $('#streamMode').onclick=()=>setStreaming(true)
 window.addEventListener('larp:open-main',()=>setStreaming(true))
 const ready=()=>data.account?.state==='ready'
 const name=()=>data.projects?.find(p=>p.id===project)
-const alertText=e=>e?.message==='Failed to fetch'?'Connection lost. Check that Larp Code is running.':e.message
+const alertText=e=>e?.message==='Failed to fetch'?'Connection lost. Check that Stream Code is running.':e.message
 // Let the shared launcher release its preview servers when the last window
 // closes. A held connection also works when the native shell exits abruptly.
 if(!lab){
@@ -177,7 +191,26 @@ async function reconnect(){
  finally{reconnecting=false;warning()}
 }
 function toast(message){clearTimeout(toastTimer);$('#toast').hidden=false;$('#toast').textContent=message;toastTimer=setTimeout(()=>$('#toast').hidden=true,3000)}
-async function copy(value){try{await navigator.clipboard.writeText(value);toast('Copied')}catch{window.prompt('Copy this text',value)}}
+async function copy(value){
+ try{await navigator.clipboard.writeText(value)}
+ catch{
+  // A native prompt bypasses every Studio mask. Supply the original to the
+  // clipboard event directly, without selecting text or displaying a dialog.
+  let written=false
+  const send=e=>{
+   if(!e.clipboardData)return
+   e.preventDefault();e.clipboardData.setData('text/plain',value);written=true
+  }
+  document.addEventListener('copy',send)
+  try{document.execCommand('copy')}catch{}finally{document.removeEventListener('copy',send)}
+  if(!written){
+   if(protection.enabled){toast('Copy failed. Allow clipboard access and try again.');return false}
+   window.prompt('Copy this text',value)
+   return
+  }
+ }
+ toast('Copied')
+}
 function openSheet(title){
  voice.cancel()
  $('#sheet strong').textContent=title;content.replaceChildren()
@@ -207,7 +240,7 @@ function accountDialog(){
  voice.settings(content)
  const a=data.account
  const label={ready:'Connected through Codex using ChatGPT '+(a?.plan||'')+'.',offline:a?.error,other:'Codex is configured for a different sign-in method. Use codex login to sign in through ChatGPT, then reconnect.',signedOut:'Sign in with your ChatGPT account to use Codex.',connecting:'Connecting to Codex…'}
- content.append(node('p',label[a?.state]||'Start the Larp Code server to connect.'))
+ content.append(node('p',label[a?.state]||'Start the Stream Code server to connect.'))
  content.append(node('p','Codex handles authentication and model requests. Studio saves chat history and patches on this computer.'))
  if(a?.state==='signedOut'){
   appendButton(content,'Sign in with ChatGPT',async e=>{
@@ -285,7 +318,7 @@ function suggestProject(){
  nudge.hidden=!p?.hasIndex||keptDraft||loading||busy||reading||voice.active
  if(nudge.hidden)return
  const question=' already has a game. Start this in a new project?'
- if(suggestion.textContent!==p.name+question)suggestion.replaceChildren(node('strong',p.name),question)
+ if(originalText(suggestion)!==p.name+question)suggestion.replaceChildren(node('strong',p.name),question)
 }
 function showBoard(show,page){
  if(streamEnabled&&!show)return
@@ -353,7 +386,8 @@ function confirmDelete(item){
    else refresh(true)
    drafts.delete(item.id)
    for(const [key,value] of queuedDrafts)if(value.id===item.id)queuedDrafts.delete(key)
-   if(storage.getItem('recentThread')===item.id)storage.removeItem?.('recentThread')
+   // An explicit empty value keeps a deleted thread from resurfacing via legacy fallback.
+   if(storage.getItem('recentThread')===item.id)storage.setItem('recentThread','')
   }catch(error){button.disabled=false;toast(alertText(error))}
  },'popup delete-thread')
 }
@@ -446,7 +480,19 @@ function renderInputs(){
  attr($('#send'),'aria-label',label);$('#send').title=label
  box.placeholder=active?'Steer Codex, or press Tab to queue…':s?'Ask for a follow-up…':'Ask anything, or drop files here…'
 }
-function resize(){box.style.height='auto';box.style.height=Math.max(48,box.scrollHeight)+'px';renderInputs()}
+function fitPrompt(){
+ box.style.height='auto'
+ box.style.height=Math.max(48,box.scrollHeight)+'px'
+}
+function resize(){fitPrompt();renderInputs()}
+// Splitting panes or switching to the narrow chat can wrap a draft without
+// firing input. Only react to width changes to avoid a resize feedback loop.
+let promptWidth=0
+new ResizeObserver(([entry])=>{
+ const width=entry.contentRect.width
+ if(width&&width!==promptWidth&&box.value)requestAnimationFrame(fitPrompt)
+ promptWidth=width
+}).observe(box)
 function files(){
  const target=$('#files');target.replaceChildren();target.hidden=!paper.length
  paper.forEach((item,index)=>{
@@ -807,7 +853,7 @@ if(!lab)matchMedia('(max-width:734px)').addEventListener('change',e=>{
 if(!lab&&params.get('stream')!=='0'&&innerWidth>=735)setStreaming(true)
 if(lab)mock.mount({designs,switchTo,showDesign:key=>{showDesign(key);layoutForDesign()},getDesign:()=>design,refresh:()=>refresh(true)})
 if(!lab)window.addEventListener('storage',e=>{
- if(e.key==='design'&&designs.some(d=>d[0]===e.newValue)){showDesign(e.newValue,false);layoutForDesign()}
+ if(e.key===storage.key('design')&&designs.some(d=>d[0]===e.newValue)){showDesign(e.newValue,false);layoutForDesign()}
 })
 document.onvisibilitychange=()=>{if(!document.hidden)refresh(true)}
 document.onkeydown=e=>{

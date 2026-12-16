@@ -12,7 +12,7 @@ const executablePath=browserPath()
 test('canvas marks map backing pixels to iframe coordinates, follow motion and leave no stale box',
  {skip:!executablePath&&'no Chrome or Edge'},async t=>{
   const {chromium}=await import('playwright-core')
-  const root=mkdtempSync(join(tmpdir(),'larp-marks-'))
+  const root=mkdtempSync(join(tmpdir(),'streamcode-marks-'))
   let browser,game
   t.after(async()=>{
    await browser?.close()
@@ -39,16 +39,25 @@ test('canvas marks map backing pixels to iframe coordinates, follow motion and l
    return page.evaluate(i=>window.boxes[i],index)
   }
   const first=await read(0)
+  assert.equal(await frame.evaluate(()=>window.streamcode===window.larp&&
+   typeof window.streamcode.outline==='function'&&typeof window.streamcode.three.outline==='function'),true)
+  await frame.evaluate(()=>{
+   window.scales=[]
+   for(const name of ['streamcode:viewport','larp:viewport'])addEventListener(name,e=>scales.push(e.detail.scale))
+  })
+  await page.evaluate(url=>frames[0].postMessage({larp:'viewport',scale:.75},url),game.url)
+  await frame.waitForFunction(()=>window.streamcode.scale===.75)
+  assert.deepEqual(await frame.evaluate(()=>window.scales),[.75,.75])
   assert.equal(first.mark,'car')
   assert.deepEqual(first.rect,{x:20,y:25,w:30,h:15})
   assert.deepEqual(await frame.evaluate(()=>[
-   window.larp.mark('bad name',{x:0,y:0,w:40,h:40}),
+   window.streamcode.mark('bad name',{x:0,y:0,w:40,h:40}),
    window.larp.mark('car',{x:NaN,y:0,w:40,h:40}),
    window.larp.mark('car',{x:80,y:80,w:120,h:60}),
-   window.larp.mark('car',{x:160,y:80,w:120,h:60})
+   window.streamcode.mark('car',{x:160,y:80,w:120,h:60})
   ]),[false,false,true,true])
   assert.deepEqual((await read(1)).rect,{x:50,y:25,w:30,h:15})
-  await frame.evaluate(()=>window.larp.mark('car',null))
+  await frame.evaluate(()=>window.streamcode.mark('car',null))
   assert.equal((await read(2)).hidden,true)
   await frame.evaluate(()=>window.larp.mark('car',{x:-40,y:80,w:120,h:60}))
   assert.deepEqual((await read(3)).rect,{x:10,y:25,w:20,h:15})

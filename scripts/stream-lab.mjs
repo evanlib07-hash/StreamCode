@@ -13,10 +13,10 @@ function css(path){
 }
 const legal=['studio/Geist.LICENSE','studio/Inter.LICENSE','stream/fonts/jetbrains-mono.LICENSE','studio/Race.LICENSE'].map(f=>read('public/'+f)).join('\n')
 const page=read('public/studio/stream.html')
- .replace('href="/studio/larp.svg"',()=> 'href="'+url('image/svg+xml',read('public/studio/larp.svg'))+'"')
+ .replace('href="/studio/stream-code.svg"',()=> 'href="'+url('image/svg+xml',read('public/studio/stream-code.svg'))+'"')
  .replace('</head>',()=>'<style>/*'+legal+'*/</style>\n</head>')
  .replace(/<link rel="stylesheet" href="\/studio\/([a-z0-9-]+\.css)">/g,(_,file)=>'<style>'+css('public/studio/'+file)+'</style>')
  .replace('<script type="module" src="/studio/preview.js"></script>',()=>'<script type="module">\n'+js('public/studio/preview.js')+'\n</script>')
 if(/(?:src|href)="\//.test(page))throw Error('External resource in preview')
-writeFileSync('Sidecar.html',page)
-console.log('Sidecar.html',Buffer.byteLength(page),'bytes')
+writeFileSync('Stream Code Replay.html',page)
+console.log('Stream Code Replay.html',Buffer.byteLength(page),'bytes')

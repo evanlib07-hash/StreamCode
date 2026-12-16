@@ -117,7 +117,13 @@
   // A renderer can pause while a clip is covering the game and avoid
   // drawing high-DPI frames at the unscaled size of a fitted iframe.
   let scale=1,visible=true,ratio=Math.min(devicePixelRatio,2)
-  window.larp={mark,outline,get visible(){return visible},get scale(){return scale},get pixelRatio(){return ratio}}
+  window.streamcode={mark,outline,get visible(){return visible},get scale(){return scale},get pixelRatio(){return ratio}}
+  // Old games share the same marks, live getters and Three.js extension.
+  window.larp=window.streamcode
+  function gameEvent(name,detail){
+    dispatchEvent(new CustomEvent('streamcode:'+name,{detail}))
+    dispatchEvent(new CustomEvent('larp:'+name,{detail}))
+  }
   function viewport(data){
     const nextScale=Number.isFinite(data.scale)&&data.scale>0&&data.scale<=1?data.scale:1
     const nextRatio=Math.max(.5,Math.min(2,devicePixelRatio)*nextScale)
@@ -125,7 +131,7 @@
     if(nextScale===scale&&nextRatio===ratio&&nextVisible===visible)return
     scale=nextScale;ratio=nextRatio;visible=nextVisible
     if(!visible&&document.pointerLockElement)document.exitPointerLock()
-    dispatchEvent(new CustomEvent('larp:viewport',{detail:{scale,visible,pixelRatio:ratio}}))
+    gameEvent('viewport',{scale,visible,pixelRatio:ratio})
     if(visible)later()
   }
   function markRect(area,elements){
@@ -503,17 +509,18 @@
     send('mode',{demo})
     if(typeof stop==='function')stop()
     stop=null
-    dispatchEvent(new CustomEvent('larp:demo',{detail:{demo}}))
+    gameEvent('demo',{demo})
     // A project with only ?demo=1 may sample the query exactly once at boot.
     // Hook-based projects stay live so the first user input reaches the game.
-    if(typeof window.larpDemo!=='function'&&demo!==queryDemo()){
+    const hook=window.streamcodeDemo??window.larpDemo
+    if(typeof hook!=='function'&&demo!==queryDemo()){
       const url=new URL(location.href)
       if(demo)url.searchParams.set('demo','1')
       else url.searchParams.delete('demo')
       location.replace(url)
-    }else if(demo&&window.larpDemo!==true){
-      // Query-driven apps opt out of synthetic input with window.larpDemo=true.
-      stop=typeof window.larpDemo==='function'?window.larpDemo():fallback()
+    }else if(demo&&hook!==true){
+      // Query-driven apps opt out of synthetic input with window.streamcodeDemo=true.
+      stop=typeof hook==='function'?hook.call(window):fallback()
     }
   }
   function takeover(event){
@@ -568,7 +575,7 @@
       }
       for(const key of marks.keys())if(key.startsWith('2d:')&&!sprites.has(key.slice(3)))marks.delete(key)
       if(!sprites.size)mask=null
-      window.larp.three?.focus(meshes)
+      window.streamcode.three?.focus(meshes)
       measure()
     }
   })

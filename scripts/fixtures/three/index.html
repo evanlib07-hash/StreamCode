@@ -22,11 +22,11 @@ const view=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})
 const canvas=view.domElement
 document.body.append(canvas)
 function resize(){
-  view.setPixelRatio(window.larp?.pixelRatio??1)
+  view.setPixelRatio(window.streamcode?.pixelRatio??1)
   view.setSize(1280,720,false)
 }
 resize()
-addEventListener('larp:viewport',resize)
+addEventListener('streamcode:viewport',resize)
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(50,16/9,.1,180)
 scene.background=new T.Color(0x241242)
 scene.fog=new T.Fog(0x98415b,12,80)
@@ -59,7 +59,7 @@ box(0,.65,1.82,1.7,.14,.1,0xffdd72,car)
 for(const x of [-.9,.9])for(const z of [-1.1,1.1])box(x,.35,z,.46,.7,.83,0x0d0e1c,car)
 scene.add(car)
 let demo=false,clock=0,yaw=0
-window.larpDemo=()=>{
+window.streamcodeDemo=()=>{
   demo=true
   document.body.dataset.demo='on'
   return ()=>{demo=false;document.body.dataset.demo='off'}
@@ -70,7 +70,7 @@ onkeyup=e=>keys.delete(e.code)
 onblur=()=>keys.clear()
 canvas.onclick=()=>canvas.requestPointerLock()
 onmousemove=e=>{
-  if(document.pointerLockElement===canvas)yaw+=e.movementX/(window.larp?.scale||1)*.003
+  if(document.pointerLockElement===canvas)yaw+=e.movementX/(window.streamcode?.scale||1)*.003
 }
 const bounds=new T.Box3(),p=new T.Vector3()
 function mark(){
@@ -83,11 +83,11 @@ function mark(){
     x=Math.min(x,u);y=Math.min(y,v);r=Math.max(r,u);b=Math.max(b,v)
   }
   const area={x,y,w:r-x,h:b-y}
-  window.larp?.mark('car',area,canvas)
+  window.streamcode?.mark('car',area,canvas)
   window.sceneState={area,demo,clock,yaw,x:car.position.x,z:car.position.z,ratio:view.getPixelRatio()}
 }
 view.setAnimationLoop(()=>{
-  if(window.larp?.visible===false||window.holdFrame)return
+  if(window.streamcode?.visible===false||window.holdFrame)return
   clock++
   if(demo)car.position.x=2.8*Math.sin(clock*.032)
   else{

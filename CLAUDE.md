@@ -1,16 +1,16 @@
+# Working on Stream Code
+
 @AGENTS.md
 
-# Working on Larp Code
-
-Larp Code (v2.3.0) is a coding chat with a live game preview, agent activity and chat in **Main**. It drives Codex under the hood.
+Stream Code (v2.3.0) is a coding chat with a live game preview, agent activity and chat in **Main**. It drives Codex under the hood.
 
 ## Commands
 
 - `npm start` / `sh setup.sh` — run the local browser version (Node >= 22)
 - `npm test` — unit tests (`node --test tests/*.test.mjs`)
-- `npm run replay` — regenerate the offline replay (`Sidecar.html`)
+- `npm run replay` — regenerate the offline replay (`Stream Code Replay.html`)
 - `npm run test:ui` — Playwright-based UI checks in `scripts/*-check.mjs`
-- `npm run release` — Windows-only: builds the installer via `packaging/build.ps1`
+- `npm run release` — Windows-only: builds Stream Code Setup.exe and its checksum via `packaging/build.ps1`
 
 ## Layout
 
@@ -24,5 +24,5 @@ Larp Code (v2.3.0) is a coding chat with a live game preview, agent activity and
 ## Notes
 
 - Setup steps in AGENTS.md are for installing the app for a user; don't run them while doing ordinary dev work unless asked.
-- If you change `install/Larp Code Setup.exe`, update its `.sha256` too.
+- If you change `packaging/dist/Stream Code Setup.exe`, update its `.sha256` too.
 - Never send prompts, start streams, or enter credentials on the user's behalf.

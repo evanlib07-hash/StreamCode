@@ -1,10 +1,10 @@
 import {createReadStream,existsSync,mkdirSync,mkdtempSync,readdirSync,readFileSync,realpathSync,statSync,unlinkSync,watch} from 'node:fs'
 import {rm} from 'node:fs/promises'
 import {createServer} from 'node:http'
-import {homedir} from 'node:os'
 import {delimiter,extname,isAbsolute,join,relative,resolve,sep} from 'node:path'
 import {randomBytes} from 'node:crypto'
 import {spawn} from 'node:child_process'
+import {dataDir} from './data.mjs'
 export {previewShip,previewScreenshot} from './preview-capture.mjs'
 
 const servers=new Map()
@@ -37,7 +37,7 @@ async function listen(server,start){
 }
 
 function forbidden(inside){
-  return isAbsolute(inside)||inside.split(sep).some(part=>/^(?:\.\.|\.git|\.larp|\.env(?:\..*)?)$/i.test(part))
+  return isAbsolute(inside)||inside.split(sep).some(part=>/^(?:\.\.|\.git|\.streamcode|\.larp|\.env(?:\..*)?)$/i.test(part))
 }
 
 // Share one recursive watcher between all live views of this folder. Nothing
@@ -162,7 +162,8 @@ export async function previewStart(dir,port=5173){
 export function closePreviews(){for(const session of sessions.values())session.close()}
 
 export function browserPath(){
-  if(process.env.LARP_PREVIEW_BROWSER)return process.env.LARP_PREVIEW_BROWSER
+  const override=process.env.STREAMCODE_PREVIEW_BROWSER||process.env.LARP_PREVIEW_BROWSER
+  if(override)return override
   const candidates=process.platform==='darwin'?['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome','/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge']:
     process.platform==='win32'?[process.env.ProgramFiles,process.env['ProgramFiles(x86)'],process.env.LOCALAPPDATA]
       .filter(root=>root&&isAbsolute(root)).flatMap(root=>[join(root,'Google/Chrome/Application/chrome.exe'),join(root,'Microsoft/Edge/Application/msedge.exe')]):
@@ -220,7 +221,6 @@ async function runBrowser(browser,args,timeout=45000){
   return stderr
 }
 
-function dataDir(){return process.env.LARP_TEST_DIR||join(process.env.LOCALAPPDATA||join(homedir(),'.local','share'),'Larp Code')}
 export function shotsDir(){const dir=join(dataDir(),'previews');mkdirSync(dir,{recursive:true});return dir}
 export function prune(dir){
   const files=readdirSync(dir).filter(file=>/^\d+-[0-9a-f]{6}\.png$/.test(file)).sort().reverse()
