@@ -13,7 +13,7 @@ $work = Join-Path $PSScriptRoot '.work'
 $stage = Join-Path $work ('build-' + [Guid]::NewGuid().ToString('N').Substring(0,10))
 $files = Join-Path $stage 'files'
 $dist = Join-Path $PSScriptRoot 'dist'
-$version = '2.3.0'
+$version = '2.3.1'
 $shellVersion = "$version.0"
 $manifest = [xml][IO.File]::ReadAllText((Join-Path $root 'desktop\StreamCode.manifest'))
 if ($manifest.assembly.assemblyIdentity.version -ne $shellVersion) {
@@ -59,7 +59,7 @@ $required = @('Start Stream Code.cmd','setup.mjs','studio.mjs','SETUP.md','Strea
     'adapters\data.mjs','adapters\studio.mjs','adapters\studio-rpc.mjs','adapters\studio-events.mjs',
     'adapters\preview.mjs','adapters\preview-mcp.mjs','adapters\preview-capture.mjs',
     'adapters\preview-shapes.mjs','adapters\live.js','adapters\live-three.js',
-    'adapters\claude-code.mjs','adapters\claude-chat.mjs',
+    'adapters\claude-code.mjs','adapters\claude-chat.mjs','adapters\updates.mjs',
     'adapters\dictation.mjs','adapters\speech-models.mjs','adapters\snippets.mjs',
     'shared\state.js','shared\chat.js','shared\safe.js','shared\stream-stats.js','shared\private.js',
     'public\stream\agents.js','public\stream\agents.css','public\stream\model.js',
