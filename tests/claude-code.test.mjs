@@ -51,24 +51,27 @@ test('Claude launcher accepts only a registered project on the protected Studio 
 
 test('Codex and Claude share a transcript, pass context when switching, and use the same approval UI',async t=>{
  const root=workspace(t),codexInputs=[]
+ const tiers=[]
+ const sonnet={id:'sonnet-test',name:'Sonnet Test',efforts:['low','high'],fast:true}
  let claudeInput,claudeAllowed,threadSettings,catalogReads=0
  const studio=createStudio({home:join(root,'Studio'),projectsDir:join(root,'Projects'),
-  async loadClaudeModels(){catalogReads++;return [{id:'sonnet-test',name:'Sonnet Test'}]},
-  async claudeChat({history,input,model,approve,onText,controller}){
-   claudeInput={history,input,model}
+  async loadClaudeModels(){catalogReads++;return [sonnet]},
+  async claudeChat({history,input,model,effort,fast,approve,onText,controller}){
+   claudeInput={history,input,model,effort,fast}
    claudeAllowed=await approve('Bash',{command:'pwd'},controller.signal)
    onText('Claude reply')
   },
   transport:({onNotification})=>({start(){},close(){},reply(){},async call(method,args){
    if(method==='account/read')return {account:{type:'chatgpt'}}
    if(method==='account/rateLimits/read')return {}
-   if(method==='model/list')return {data:[{model:'test-model',isDefault:true}]}
+   if(method==='model/list')return {data:[{model:'test-model',isDefault:true,serviceTiers:[{id:'priority'}]}]}
    if(method==='thread/start'){
     threadSettings={thread:{id:'codex-thread'},modelProvider:'openai',sandbox:{type:'workspaceWrite'},approvalPolicy:'on-request',approvalsReviewer:'user'}
     return threadSettings
    }
    if(method==='turn/start'){
     codexInputs.push(args.input)
+    tiers.push(args.serviceTierForTurn)
     const turn={id:'turn-'+codexInputs.length,status:'completed'}
     setImmediate(()=>{
      onNotification('item/completed',{threadId:args.threadId,turnId:turn.id,item:{type:'agentMessage',id:'reply-'+turn.id,text:'Codex reply'}})
@@ -81,14 +84,14 @@ test('Codex and Claude share a transcript, pass context when switching, and use 
  t.after(()=>studio.close())
  await studio.connect()
  const catalog=await studio.action('claude-models')
- assert.deepEqual(catalog.models,[{id:'sonnet-test',name:'Sonnet Test'}])
+ assert.deepEqual(catalog.models,[sonnet])
  await studio.action('claude-models')
  assert.equal(catalogReads,1)
  const [{id:project}]=(await studio.action('state')).projects
- const {id}=await studio.action('send',{project,text:'Codex first',mode:'edit'})
+ const {id}=await studio.action('send',{project,text:'Codex first',fast:true,mode:'edit'})
  await flush()
  await assert.rejects(studio.action('send',{id,provider:'claude',model:'unlisted',text:'Claude second',mode:'edit'}),/available Claude model/)
- await studio.action('send',{id,provider:'claude',model:'sonnet-test',text:'Claude second',mode:'edit'})
+ await studio.action('send',{id,provider:'claude',model:'sonnet-test',text:'Claude second',effort:'high',fast:true,mode:'edit'})
  const pending=(await studio.action('state',{id})).session
  assert.equal(pending.provider,'claude')
  assert.equal(pending.claudeModel,'sonnet-test')
@@ -97,11 +100,15 @@ test('Codex and Claude share a transcript, pass context when switching, and use 
  assert.match(claudeInput.history,/Codex reply/)
  assert.equal(claudeInput.input[0].text,'Claude second')
  assert.equal(claudeInput.model,'sonnet-test')
+ assert.equal(claudeInput.effort,'high')
+ assert.equal(claudeInput.fast,true)
+ await studio.action('queue',{id,provider:'codex',text:'Codex third',fast:false,mode:'edit'})
+ assert.equal((await studio.action('state',{id})).session.queue[0].fast,false)
  await studio.action('answer',{id,key:pending.request.key,allow:true})
  await flush()
- assert.equal(claudeAllowed,true)
- await studio.action('send',{id,provider:'codex',text:'Codex third',mode:'edit'})
  await flush()
+ assert.equal(claudeAllowed,true)
+ assert.deepEqual(tiers,['priority','default'])
  assert.match(codexInputs[1][0].text,/Claude reply/)
  assert.equal(codexInputs[1].at(-1).text,'Codex third')
  assert.deepEqual((await studio.action('state',{id})).session.messages.map(m=>m.text),

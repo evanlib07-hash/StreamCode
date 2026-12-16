@@ -15,7 +15,7 @@ const levels=['none','minimal','low','medium','high','xhigh','max','ultra']
 const labels=['None','Min','Low','Med','High','XHigh','Max','Ultra']
 const model=(name,values)=>({model:name,displayName:name,defaultReasoningEffort:values[0],
  supportedReasoningEfforts:values.map(reasoningEffort=>({reasoningEffort}))})
-const catalog=[{...model('GPT-6.2-Sol',levels),isDefault:true},model('Compact',['low','medium','high']),model('Fixed',['low']),model('Automatic',[])]
+const catalog=[{...model('GPT-6.2-Sol',levels),isDefault:true,serviceTiers:[{id:'priority'}]},model('Compact',['low','medium','high']),model('Fixed',['low']),model('Automatic',[])]
 const errors=[]
 function transport(){
  return {async start(){},close(){},async call(method){
@@ -25,7 +25,13 @@ function transport(){
   throw Error('Unexpected call '+method)
  }}
 }
-const server=await serveStudio({home:join(root,'data'),projectsDir:join(root,'projects'),transport})
+const server=await serveStudio({home:join(root,'data'),projectsDir:join(root,'projects'),transport,
+ claudeChat:async()=>{throw Error('Unexpected Claude turn')},
+ loadClaudeModels:async()=>[
+  {id:'default',name:'Default',efforts:['low','high','max'],fast:true},
+  {id:'limited',name:'Limited',efforts:['low']}
+ ]
+})
 let b
 try{
  await server.ready
@@ -67,6 +73,24 @@ try{
   }
   assert.equal(colors.size,levels.length)
   assert.equal(triggerColors.size,levels.length)
+  const fast=el('.mp-fast')
+  await fast.click()
+  assert.equal(await fast.getAttribute('aria-pressed'),'true')
+  const switcher=el('.mp-rail')
+  await switcher.getByRole('button',{name:'Claude Code'}).click()
+  await slider.waitFor()
+  assert.equal(await fast.getAttribute('aria-pressed'),'false')
+  await slider.press('End')
+  assert.equal(await el('#effort').inputValue(),'max')
+  await fast.click()
+  await el('.mp-row').filter({hasText:'Limited'}).click()
+  assert.equal(await trigger.getAttribute('aria-expanded'),'true')
+  await fast.waitFor({state:'hidden'})
+  await slider.press('End')
+  assert.equal(await el('#effort').inputValue(),'low')
+  await switcher.getByRole('button',{name:'Codex'}).click()
+  assert.equal(await fast.getAttribute('aria-pressed'),'true')
+  assert.equal(await el('#effort').inputValue(),'ultra')
   await p.emulateMedia({reducedMotion:'reduce'})
   assert.equal(await el('.mp-fill').evaluate(e=>getComputedStyle(e).animationName),'none')
   await slider.press('Home')
@@ -85,7 +109,7 @@ try{
   assert.equal(await el('#effort').inputValue(),'ultra')
   for(const choice of catalog.slice(1)){
    await el('.mp-row').filter({hasText:choice.displayName}).click()
-   await trigger.click()
+   assert.equal(await trigger.getAttribute('aria-expanded'),'true')
    const count=choice.supportedReasoningEfforts.length
    assert.equal(await slider.isVisible(),!!count)
    assert.equal(await el('.mp-level').isVisible(),!!count)
@@ -95,6 +119,8 @@ try{
     assert.equal(await el('#effort').inputValue(),choice.supportedReasoningEfforts.at(-1).reasoningEffort)
    }
   }
+  await p.keyboard.press('Escape')
+  await el('.model-pop').waitFor({state:'hidden'})
   await p.close()
  }
  assert.deepEqual(errors,[])

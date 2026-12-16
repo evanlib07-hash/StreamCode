@@ -18,7 +18,7 @@ function projectInfo(p){
 const msg=error=>redact(error?.message||'Could not complete the request.').slice(0,800)
 const limited=limits=>limits?{primary:limits.primary,secondary:limits.secondary}:null
 const field=(s,n=200)=>typeof s==='string'?s.trim().slice(0,n):''
-const summary=({id,project,title,status,updatedAt,model,mode,effort,provider,claudeModel})=>({id,project,title,status,updatedAt,model,mode,effort,provider,claudeModel})
+const summary=({id,project,title,status,updatedAt,model,mode,effort,provider,claudeModel,claudeEffort,fast})=>({id,project,title,status,updatedAt,model,mode,effort,provider,claudeModel,claudeEffort,fast})
 function transcript(messages){
  const lines=[]
  let size=0
@@ -328,8 +328,8 @@ export function createStudio({home,projectsDir,transport=codexRPC,launchClaude,c
   for(const [thread,owner] of owners)if(owner===s)owners.delete(thread)
   runtime.delete(s.id)
  }
- function card({key,model,effort,mode,provider,prompt}){
-  return {key,model,effort,mode,provider,text:prompt.text,attachments:prompt.labels}
+ function card({key,model,effort,fast,mode,provider,prompt}){
+  return {key,model,effort,fast,mode,provider,text:prompt.text,attachments:prompt.labels}
  }
  function draftCard(item){
   const {mode,...draft}=card(item)
@@ -370,7 +370,11 @@ export function createStudio({home,projectsDir,transport=codexRPC,launchClaude,c
   }
   const list=await client.call('model/list',{includeHidden:false,limit:100})
   if(client!==rpc)return
-  models=list.data.filter(m=>!m.hidden&&m.model).map(m=>({id:m.model,name:m.displayName||m.model,default:!!m.isDefault,audio:!!m.inputModalities?.includes('audio'),effort:m.defaultReasoningEffort,efforts:(m.supportedReasoningEfforts||[]).map(x=>x.reasoningEffort)}))
+  models=list.data.filter(m=>!m.hidden&&m.model).map(m=>({
+   id:m.model,name:m.displayName||m.model,default:!!m.isDefault,audio:!!m.inputModalities?.includes('audio'),
+   effort:m.defaultReasoningEffort,efforts:(m.supportedReasoningEfforts||[]).map(x=>x.reasoningEffort),
+   fast:m.serviceTiers?.find(t=>t.id==='fast'||t.id==='priority')?.id||(m.additionalSpeedTiers?.includes('fast')?'priority':undefined)
+  }))
   account={state:'ready',plan:result.account.planType||'ChatGPT'}
   version++
   client.call('account/rateLimits/read',{},10000).then(r=>{if(rpc===client){limits=limited(r.rateLimits);version++}}).catch(()=>{})
@@ -553,9 +557,8 @@ export function createStudio({home,projectsDir,transport=codexRPC,launchClaude,c
   if(provider==='claude'){
    requireThat(claudeChat,'Install Claude Code and connect your Claude subscription to continue.')
    requireThat(!prompt.labels.some(file=>file.audio),'Claude accepts the clip frames and a transcript. Reopen the clip to transcribe it locally.')
-   if(!model)return
-   const choice=claudeModels.find(entry=>entry.id===model)
-   requireThat(choice,'Choose an available Claude model.')
+   const choice=claudeModels.find(entry=>entry.id===(model||'default'))
+   requireThat(!model||choice,'Choose an available Claude model.')
    return choice
   }
   return chooseModel(model,prompt)
@@ -572,8 +575,11 @@ export function createStudio({home,projectsDir,transport=codexRPC,launchClaude,c
   const choice=chooseProvider(provider,model,prompt)
   const {text,labels,input}=prompt
   const s=previous||{id:randomUUID(),project:p.id,title:(text||labels[0].name).replace(/\s+/g,' ').slice(0,64),createdAt:Date.now(),messages:[],events:[],threadId:null}
-  if(provider==='claude')s.claudeModel=choice?.id||''
-  else if(choice){s.model=choice.id;s.effort=choice.efforts.includes(effort)?effort:choice.effort}
+  if(provider==='claude'){
+   s.claudeModel=choice?.id==='default'?'':choice?.id||''
+   s.claudeEffort=choice?.efforts?.includes(effort)?effort:undefined
+  }else if(choice){s.model=choice.id;s.effort=choice.efforts.includes(effort)?effort:choice.effort}
+  s.fast=choice?.fast&&typeof request.fast==='boolean'?request.fast:undefined
   s.mode=mode;s.provider=provider
   const unseen=s.messages.slice(s.codexHistoryOffset||0)
   const history=provider==='claude'?transcript(s.messages):unseen.some(m=>m.provider==='claude')?transcript(unseen):''
@@ -607,7 +613,7 @@ export function createStudio({home,projectsDir,transport=codexRPC,launchClaude,c
   })
   let error
   try{
-   await claudeChat({cwd:p.path,history,input,mode:s.mode,model:s.claudeModel,controller,approve,onText:text=>{
+   await claudeChat({cwd:p.path,history,input,mode:s.mode,model:s.claudeModel,effort:s.claudeEffort,fast:s.fast,controller,approve,onText:text=>{
     if(controller.signal.aborted||claudeRuns.get(s.id)!==controller)return
     if(!reply){reply={role:'assistant',provider:'claude',text:''};s.messages.push(reply)}
     reply.text=text;changed(s)
@@ -639,6 +645,8 @@ export function createStudio({home,projectsDir,transport=codexRPC,launchClaude,c
   if(s.status==='stopping'){finishTurn(s);holdQueue(s);s.status='idle';s.messages.push({role:'notice',text:'Stopped before sending.'});changed(s);return}
   rt.replies=new Map();rt.cwd=p.path;rt.applied=new Set();rt.hasDiff=false;rt.tracker.resetTurn()
   const params={threadId:s.threadId,input,cwd:p.path,model:s.model,effort:s.effort,...access.turn}
+  const fastTier=models.find(m=>m.id===s.model)?.fast
+  if(fastTier&&typeof s.fast==='boolean')params.serviceTierForTurn=s.fast?fastTier:'default'
   const result=await client.call('turn/start',params,60000)
   if(running(s)&&!rt.turnId&&!rt.completed.has(result.turn.id)){rt.turnId=result.turn.id;version++;if(s.status==='stopping')await interrupt(s)}
  }
@@ -711,9 +719,10 @@ export function createStudio({home,projectsDir,transport=codexRPC,launchClaude,c
    if(!item){
     const mode=permissionMode(body,s),prompt=preparePrompt(body),provider=body.provider==='claude'?'claude':'codex'
     const choice=chooseProvider(provider,model,prompt)
-    item={key:randomUUID(),id,model:choice?.id,effort,mode,provider,confirmFullAccess:mode==='full',prompt}
+    item={key:randomUUID(),id,model:choice?.id==='default'?'':choice?.id,effort,fast:choice?.fast&&typeof body.fast==='boolean'?body.fast:undefined,mode,provider,confirmFullAccess:mode==='full',prompt}
    }
-   if(method==='steer'&&s.provider!=='claude'&&item.provider!=='claude'){
+   const changesSpeed=item.fast!==undefined&&item.fast!==!!s.fast
+   if(method==='steer'&&s.provider!=='claude'&&item.provider!=='claude'&&!changesSpeed){
     requireThat(item.mode===s.mode,'Match the running permissions to steer, or queue for later.')
     chooseModel(s.model,item.prompt)
     requireThat(![...requests.values()].some(r=>r.s===s),'Resolve the pending request before steering.')
@@ -745,7 +754,7 @@ export function createStudio({home,projectsDir,transport=codexRPC,launchClaude,c
    }
    changed(s);save();dispatch(s)
    if(held.has(s))return {id,key:item.key,notice:'Turn stopped, saved as unsent'}
-   return {id,key:item.key,notice:method==='steer'?'Turn finished, queued instead':undefined}
+   return {id,key:item.key,notice:method==='steer'?(changesSpeed?'Queued with the selected speed.':'Turn finished, queued instead'):undefined}
   }
   if(method==='answer'){resolveRequest(body);return {}}
   if(method==='stop'){

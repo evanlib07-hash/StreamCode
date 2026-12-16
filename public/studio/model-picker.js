@@ -12,7 +12,7 @@ const effortColor=value=>colors[value]||'#a4adbe'
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n}
 let serial=0
 
-export function modelPicker({trigger,model,effort,agents}){
+export function modelPicker({trigger,model,effort,agents,speed}){
  const uid='mp'+(++serial)
  const name=el('span','mp-name'),level=el('span','mp-level')
  trigger.querySelector('.mp-label')?.replaceChildren(name,level)
@@ -24,33 +24,36 @@ export function modelPicker({trigger,model,effort,agents}){
  input.type='text';input.placeholder='Search models…';input.spellcheck=false;input.autocomplete='off'
  input.setAttribute('aria-label','Search models');input.setAttribute('aria-controls',uid+'-list')
  search.append(icon('search'),input)
- const services=el('div','mp-services')
- services.setAttribute('role','group');services.setAttribute('aria-label','Coding agent')
+ const body=el('div','mp-body'),rail=el('div','mp-rail')
+ rail.setAttribute('role','group');rail.setAttribute('aria-label','Coding agent')
  const agentButtons=['Codex','Claude Code'].map((label,index)=>{
-  const button=el('button','',label),value=index?'claude':'codex'
+  const button=el('button','mp-provider'),value=index?'claude':'codex'
   button.type='button';button.dataset.agent=value
+  button.title=label;button.setAttribute('aria-label',label);button.append(icon(value))
   button.onclick=()=>{
    input.value=''
    agents.select(value);sync()
    input.focus({preventScroll:true})
   }
-  services.append(button)
+  rail.append(button)
   return button
  })
- const body=el('div','mp-body'),rail=el('div','mp-rail'),provider=el('span','mp-provider')
- provider.title='Codex';provider.setAttribute('aria-label','Codex');provider.setAttribute('role','img');provider.append(icon('codex'))
- rail.append(provider)
  const list=el('div','mp-list');list.id=uid+'-list';list.setAttribute('role','listbox');list.setAttribute('aria-label','Models')
  const empty=el('p','mp-empty','No matching models')
  const status=el('p','mp-empty')
  status.setAttribute('role','status')
- body.append(rail,list)
+ const models=el('div','mp-models')
+ models.append(status,list);body.append(rail,models)
  const foot=el('div','mp-foot'),current=el('span','mp-current')
  const slider=el('div','mp-slider'),track=el('div','mp-track'),fill=el('i','mp-fill'),knob=el('i','mp-knob')
  slider.tabIndex=0;slider.setAttribute('role','slider');slider.setAttribute('aria-label','Reasoning effort')
  track.append(knob);slider.append(fill,track)
- foot.append(current,slider)
- pop.append(services,search,status,body,foot)
+ const fast=el('button','mp-fast')
+ fast.type='button';fast.title='Fast mode may use more of your provider’s allowance'
+ fast.append(icon('fast'),document.createTextNode('Fast'))
+ fast.onclick=()=>{speed.toggle();renderSpeed()}
+ foot.append(current,slider,fast)
+ pop.append(search,body,foot)
  document.body.append(pop)
 
  let rows=[],active=-1
@@ -61,11 +64,19 @@ export function modelPicker({trigger,model,effort,agents}){
  function label(){
   const m=model.selectedOptions[0]
   name.textContent=claude()?(options().find(o=>o.value===selectedValue())?.label||'Claude Code'):m?.textContent||'Codex'
-  const e=!claude()&&levels().length?effort.value:''
+  const e=levels().length?effort.value:''
   level.textContent=effortLabel(e);level.hidden=!e
   level.style.setProperty('--mp-color',effortColor(e))
-  trigger.title=[name.textContent,e&&effortLabel(e)].filter(Boolean).join(' · ')
+  trigger.title=[name.textContent,e&&effortLabel(e),speed.enabled()&&'Fast'].filter(Boolean).join(' · ')
   trigger.setAttribute('aria-label','Model and reasoning, '+trigger.title)
+  trigger.classList.toggle('mp-fast-on',speed.enabled())
+ }
+ const levelText=value=>value?effortLabel(value):'Auto'
+ function renderSpeed(){
+  fast.hidden=!speed.available()
+  fast.setAttribute('aria-pressed',String(speed.enabled()))
+  foot.hidden=fast.hidden&&slider.hidden
+  label()
  }
  function setActive(i,scroll){
   active=rows.length?Math.max(0,Math.min(rows.length-1,i)):-1
@@ -94,9 +105,9 @@ export function modelPicker({trigger,model,effort,agents}){
  }
  function renderEffort(){
   const all=levels(),i=all.indexOf(effort.value)
-  foot.hidden=!all.length
+  slider.hidden=current.hidden=!all.length
   if(!all.length)return
-  const text=effortLabel(effort.value)
+  const text=levelText(effort.value)
   if(current.textContent!==text)current.replaceChildren(el('span','',text))
   foot.style.setProperty('--mp-color',effortColor(effort.value))
   track.querySelectorAll('.mp-dot').forEach(d=>d.remove())
@@ -106,7 +117,7 @@ export function modelPicker({trigger,model,effort,agents}){
   fill.classList.toggle('peak',all.length>1&&i===all.length-1)
   all.forEach((value,k)=>{
    const dot=el('button','mp-dot');dot.type='button';dot.tabIndex=-1
-   dot.style.left=(k*step)+'%';dot.setAttribute('aria-label',effortLabel(value))
+   dot.style.left=(k*step)+'%';dot.setAttribute('aria-label',levelText(value))
    dot.style.setProperty('--mp-stop',ramp[k])
    dot.classList.toggle('on',k<=i)
    dot.onclick=e=>{e.stopPropagation();setEffort(k)}
@@ -117,7 +128,7 @@ export function modelPicker({trigger,model,effort,agents}){
   slider.style.setProperty('--mp-progress',pos/100)
   slider.style.setProperty('--mp-glow',(4+pos*.12)+'px')
   slider.setAttribute('aria-valuemin','0');slider.setAttribute('aria-valuemax',String(all.length-1))
-  slider.setAttribute('aria-valuenow',String(Math.max(0,i)));slider.setAttribute('aria-valuetext',effortLabel(effort.value))
+  slider.setAttribute('aria-valuenow',String(Math.max(0,i)));slider.setAttribute('aria-valuetext',text)
  }
  function setEffort(k){
   const all=levels()
@@ -131,7 +142,8 @@ export function modelPicker({trigger,model,effort,agents}){
  function choose(value){
   if(claude())agents.chooseModel(value)
   else if(value!==model.value){model.value=value;model.dispatchEvent(new Event('change',{bubbles:true}))}
-  close(true)
+  sync()
+  input.focus({preventScroll:true})
  }
  function place(){
   const r=trigger.getBoundingClientRect(),pad=8,vw=innerWidth,vh=innerHeight
@@ -147,12 +159,11 @@ export function modelPicker({trigger,model,effort,agents}){
  }
  function sync(){
   label()
-  services.hidden=!agents?.available()
+  agentButtons[1].hidden=!agents?.available()
   for(const button of agentButtons)button.setAttribute('aria-pressed',String(button.dataset.agent===(claude()?'claude':'codex')))
-  provider.title=claude()?'Claude Code':'Codex';provider.setAttribute('aria-label',provider.title)
   status.textContent=claude()?agents.modelStatus():''
   status.hidden=!status.textContent
-  if(!pop.hidden){renderList();if(claude())foot.hidden=true;else renderEffort()}
+  if(!pop.hidden){renderList();renderEffort();renderSpeed()}
  }
  function open(){
   if(!pop.hidden||trigger.disabled)return
@@ -174,10 +185,10 @@ export function modelPicker({trigger,model,effort,agents}){
  pop.addEventListener('keydown',e=>{
   const typing=e.target===input&&input.value
   if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close(true)}
-  else if(agentButtons.includes(e.target)&&['ArrowLeft','ArrowRight'].includes(e.key)){
+  else if(agentButtons.includes(e.target)&&['ArrowUp','ArrowDown'].includes(e.key)){
    e.preventDefault();agentButtons[e.target===agentButtons[0]?1:0].focus()
   }
-  else if(agentButtons.includes(e.target)&&e.key!=='Tab')return
+  else if((agentButtons.includes(e.target)||e.target===fast)&&e.key!=='Tab')return
   else if(e.target===slider&&['Home','End','ArrowUp','ArrowDown'].includes(e.key)){
    e.preventDefault()
    if(e.key==='Home'||e.key==='End')setEffort(e.key==='Home'?0:levels().length-1)
@@ -188,7 +199,7 @@ export function modelPicker({trigger,model,effort,agents}){
   else if(e.key==='Enter'&&e.target!==slider&&!e.isComposing){e.preventDefault();if(rows[active])choose(rows[active].dataset.value)}
   else if((e.key==='ArrowLeft'||e.key==='ArrowRight')&&!typing){e.preventDefault();stepEffort(e.key==='ArrowLeft'?-1:1)}
   else if(e.key==='Tab'){
-   const stops=[input,...(foot.hidden?[]:[slider]),...(services.hidden?[]:agentButtons)],at=stops.indexOf(document.activeElement)
+   const stops=[input,slider,fast,...agentButtons].filter(el=>!el.hidden),at=stops.indexOf(document.activeElement)
    e.preventDefault();stops[(at+(e.shiftKey?-1:1)+stops.length)%stops.length].focus()
   }
  })

@@ -18,14 +18,16 @@ export async function listClaudeModels(cwd){
   persistSession:false,tools:[],settingSources:[],strictMcpConfig:true
  }})
  try{
-  return (await session.supportedModels()).filter(m=>m.value&&m.value!=='default')
-   .map(m=>({id:m.value,name:m.displayName||m.value}))
+  return (await session.supportedModels()).filter(m=>m.value).map(m=>({
+   id:m.value,name:m.displayName||m.value,
+   efforts:m.supportedEffortLevels||[],fast:!!m.supportsFastMode
+  }))
  }finally{
   controller.abort();session.close();clearTimeout(timer)
  }
 }
 
-export async function runClaudeChat({cwd,history,input,controller,mode,model,approve,onText}){
+export async function runClaudeChat({cwd,history,input,controller,mode,model,effort,fast,approve,onText}){
  const binary=claudeBinary()
  await claudeSubscription(binary)
  if(controller.signal.aborted)return
@@ -47,6 +49,7 @@ export async function runClaudeChat({cwd,history,input,controller,mode,model,app
  let full='',partial='',finished=false
  const messages=query({prompt:prompt(),options:{
   pathToClaudeCodeExecutable:binary,cwd,abortController:controller,model:model||undefined,
+  effort:effort||undefined,settings:{fastMode:fast===true},
   persistSession:false,includePartialMessages:true,settingSources:[],strictMcpConfig:true,
   tools,allowedTools:readTools,permissionMode:'default',
   hooks:{PreToolUse:[{timeout:300,hooks:[async(event,id,{signal})=>{

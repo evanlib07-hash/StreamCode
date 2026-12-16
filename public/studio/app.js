@@ -128,7 +128,8 @@ $('#streamMode').onclick=()=>setStreaming(true)
 window.addEventListener('larp:open-main',()=>setStreaming(true))
 const ready=()=>data.account?.state==='ready'
 const name=()=>data.projects?.find(p=>p.id===project)
-const alertText=e=>e?.message==='Failed to fetch'?'Connection lost. Check that Stream Code is running.':e.message
+const offlineMessage='Can’t reach the local Stream Code server.'
+const alertText=e=>e?.message||'Something went wrong. Try again.'
 // Let the shared launcher release its preview servers when the last window
 // closes. A held connection also works when the native shell exits abruptly.
 if(!lab){
@@ -151,7 +152,12 @@ async function api(method,body={}){
  if(lab)return mock.action(method,body)
  if(stale)throw Error(err)
  const token=header
- const r=await fetch('/api/'+method,{method:'POST',redirect:'error',headers:{'content-type':'application/json','x-studio':token},body:JSON.stringify(body)})
+ let r
+ try{
+  r=await fetch('/api/'+method,{method:'POST',redirect:'error',headers:{'content-type':'application/json','x-studio':token},body:JSON.stringify(body)})
+ }catch{
+  throw Error(offlineMessage)
+ }
  if(token!==header)throw Error('Connection changed. Review your draft.')
  if(r.status===403){
   const hasDraft=box.value.trim()||paper.length||[...drafts.values()].some(d=>d.text.trim()||d.files.length)
@@ -274,7 +280,7 @@ function loadClaudeModels(){
   claudeModelsAt=Date.now()
   if(!models.some(model=>model.id===claudeModel))claudeModel=''
  }).catch(error=>{claudeModelsError=alertText(error)}).finally(()=>{
-  claudeModelsPending=null;picker.sync()
+  claudeModelsPending=null;efforts();picker.sync();renderInputs()
  })
  picker.sync()
 }
@@ -283,7 +289,7 @@ function selectAgent(agent){
  agentOwner=id||project
  if(codingAgent==='claude'&&access.params().mode==='auto')access.restore('edit')
  if(codingAgent==='claude')loadClaudeModels()
- picker.sync();renderInputs()
+ efforts();picker.sync();renderInputs()
 }
 function projectDialog(createOnly=false){
  openSheet(createOnly?'New project':'Project folder')
@@ -389,7 +395,7 @@ function switchTo(chat,pid,moveDraft=false){
  agentOwner=draft?id||project:null;codingAgent=draft?.provider==='claude'&&canUseClaude()?'claude':'codex'
  claudeModel=draft?.claudeModel??storage.getItem(preference('claude-model'))??''
  if(codingAgent==='claude')loadClaudeModels()
- picker.sync()
+ efforts();picker.sync()
  keptDraft=!moveDraft&&!!draft?.keptDraft
  box.value=draft?.text||'';paper=draft?.files||[];files();resize()
  $('#conversation').replaceChildren();$('#patches')?.remove();$('#decision').hidden=true;$('#pending').hidden=true;queueCount.hidden=true;queueView=null
@@ -474,18 +480,29 @@ function selectOptions(el,list,want){
  if(list.some(x=>x.value===want))el.value=want
 }
 function efforts(effort){
- const m=data.models?.find(m=>m.id===$('#model').value)
- selectOptions($('#effort'),(m?.efforts||[]).map(value=>({value,label:value[0].toUpperCase()+value.slice(1)})),effort||m?.effort)
+ const m=selectedModel(),levels=m?.efforts||[]
+ const options=levels.map(value=>({value,label:value[0].toUpperCase()+value.slice(1)}))
+ if(codingAgent==='claude'&&levels.length)options.unshift({value:'',label:'Auto'})
+ const saved=storage.getItem(modelPreference('effort'))
+ const previous=codingAgent==='claude'?(s?.claudeModel===claudeModel?s.claudeEffort:undefined):(s?.model===m?.id?s?.effort:undefined)
+ selectOptions($('#effort'),options,effort??saved??previous??m?.effort)
 }
-const selectedModel=()=>codingAgent==='claude'?{audio:false}:data.models?.find(m=>m.id===$('#model').value)
+const selectedModel=()=>codingAgent==='claude'?claudeModels.find(m=>m.id===(claudeModel||'default')):data.models?.find(m=>m.id===$('#model').value)
+const modelPreference=key=>preference(codingAgent+':'+(selectedModel()?.id||'default')+':'+key)
+const fastSetting=()=>selectedModel()?.fast?storage.getItem(modelPreference('fast'))==='true':undefined
+const canSteer=()=>codingAgent==='codex'&&s?.provider!=='claude'&&(fastSetting()===undefined||fastSetting()===!!s?.fast)
 const picker=modelPicker({trigger:$('#modelPick'),model:$('#model'),effort:$('#effort'),
+ speed:{available:()=>!!selectedModel()?.fast,enabled:()=>fastSetting()===true,toggle:()=>{
+  storage.setItem(modelPreference('fast'),String(!fastSetting()))
+  renderInputs();renderQueue()
+ }},
  agents:{available:canUseClaude,current:()=>codingAgent,select:selectAgent,
-  models:()=>[{value:'',label:'Claude default'},...claudeModels.map(m=>({value:m.id,label:m.name}))],
-  model:()=>claudeModel,chooseModel:value=>{claudeModel=value;storage.setItem(preference('claude-model'),value);picker.sync()},
+  models:()=>[{value:'',label:'Claude default'},...claudeModels.filter(m=>m.id!=='default').map(m=>({value:m.id,label:m.name}))],
+  model:()=>claudeModel,chooseModel:value=>{claudeModel=value;storage.setItem(preference('claude-model'),value);efforts();picker.sync();renderInputs();renderQueue()},
   modelStatus:()=>claudeModelsPending?'Loading Claude models…':claudeModelsError,
   refreshModels:loadClaudeModels}})
 $('#model').onchange=()=>{storage.setItem(preference('model'),$('#model').value);efforts();renderInputs();renderQueue()}
-$('#effort').addEventListener('change',renderQueue)
+$('#effort').addEventListener('change',()=>{storage.setItem(modelPreference('effort'),$('#effort').value);renderQueue()})
 function controls(){
  const current=id||project
  if(modeOwner!==current){access.restore(s?.mode);modeOwner=current}
@@ -494,22 +511,22 @@ function controls(){
   claudeModel=s?.claudeModel??storage.getItem(preference('claude-model'))??''
   if(codingAgent==='claude'&&access.params().mode==='auto')access.restore('edit')
   if(codingAgent==='claude')loadClaudeModels()
-  picker.sync()
+  efforts();picker.sync()
  }
  const list=data.models
- const key=JSON.stringify([id,list.map(m=>m.id)])
+ const key=JSON.stringify([id,list])
  if(lastChoice===key)return
  lastChoice=key
  const selected=s?.model||storage.getItem(preference('model'))||list.find(m=>m.default)?.id
  selectOptions($('#model'),list.map(m=>({label:m.name,value:m.id})),selected)
  if(!list.length)$('#model').append(new Option('Codex',''))
- efforts(s?.effort)
+ efforts()
 }
 sheet.addEventListener('close',renderInputs)
 function renderInputs(){
  suggestProject()
  const active=isActive()
- const steering=active&&codingAgent!=='claude'&&s?.provider!=='claude'
+ const steering=active&&canSteer()
  const providerReady=codingAgent==='claude'?canUseClaude():ready()
  swarm.hidden=!swarmTarget()
  swarm.disabled=busy
@@ -625,7 +642,7 @@ $('#compose').onsubmit=async e=>{
  // review the local transcript before committing a prompt or queue entry.
  const pending=sending.find(item=>item.audio&&!allowAudio&&!item.transcript)
  if(pending)return openClip(undefined,pending)
- const args={id,project,text,attachments:[],provider:codingAgent,model,effort:$('#effort').value,...access.params()}
+ const args={id,project,text,attachments:[],provider:codingAgent,model,effort:$('#effort').value,fast:fastSetting(),...access.params()}
  busy=true;renderInputs()
  try{
   for(const item of sending){
@@ -634,7 +651,7 @@ $('#compose').onsubmit=async e=>{
    else if(item.transcript)attachment.transcript=item.transcript
    args.attachments.push(attachment)
   }
-  const queueOnly=e.submitter?.id==='queue'||args.provider==='claude'||s?.provider==='claude'
+  const queueOnly=e.submitter?.id==='queue'||!canSteer()
   const reply=await api(queueing?(queueOnly?'queue':'steer'):'send',args)
   if(reply.notice)toast(reply.notice)
   if(reply.key&&sending.length)queuedDrafts.set(reply.key,{id:initial,text,files:sending})
@@ -781,16 +798,18 @@ function updateJump(){
 }
 $('#chat').onscroll=updateJump
 $('#latest').onclick=()=>$('#chat').scrollTo({top:$('#chat').scrollHeight,behavior:'smooth'})
+let warningView
 function warning(){
  const target=$('#warning')
- target.replaceChildren()
  const message=err||data.storageError||(data.account?.state==='connecting'?'Connecting to Codex…':!ready()?'Connect ChatGPT to start coding.':'')
+ const action=stale?(reconnecting?'Reconnecting…':'Reconnect'):err===offlineMessage?'Retry':
+  !err&&!ready()&&data.account?.state!=='connecting'?'Account':''
+ const view=JSON.stringify([message,action])
+ if(view===warningView)return
+ warningView=view
+ target.replaceChildren(node('span',message))
  target.hidden=!message
- if(message){
-  target.append(message)
-  if(stale)appendButton(target,reconnecting?'Reconnecting…':'Reconnect',reconnect,'').disabled=reconnecting
-  else if(!err&&!ready()&&data.account?.state!=='connecting')appendButton(target,'Account',accountDialog,'')
- }
+ if(message&&action)appendButton(target,action,stale?reconnect:err===offlineMessage?()=>refresh(true):accountDialog,'').disabled=reconnecting
 }
 let queueView=null
 const expanded=new Set()
@@ -799,7 +818,7 @@ function renderQueue(){
  queueCount.hidden=!queue.length
  queueCount.textContent=queue.length+' queued'
  // Keep focus and scroll position through unrelated streaming updates.
- const view=JSON.stringify([owner,privacy.enabled,s?.status,s?.mode,!!s?.request,$('#model').value,$('#effort').value,queue,unsent])
+ const view=JSON.stringify([owner,privacy.enabled,s?.status,s?.mode,s?.fast,!!s?.request,codingAgent,selectedModel()?.id,$('#effort').value,fastSetting(),queue,unsent])
  if(queueView===view)return
  queueView=view
  root.replaceChildren()
@@ -808,9 +827,9 @@ function renderQueue(){
  for(const [key,value] of queuedDrafts)if(value.id===owner&&!keys.has(key))queuedDrafts.delete(key)
  if(root.hidden)return
  function draw(item,i,draft){
-  const {key,text,attachments,mode,model,effort}=item
+  const {key,text,attachments,mode,model,effort,fast,provider}=item
   const card=node('div','','queued-card'),bar=node('div','','queued-bar')
-  const meta=[draft?'Unsent':'Queued '+(i+1),mode&&access.label(mode),model!==$('#model').value&&model,effort!==$('#effort').value&&effort]
+  const meta=[draft?'Unsent':'Queued '+(i+1),mode&&access.label(mode),provider==='claude'?'Claude':null,model!==selectedModel()?.id&&model,effort!==$('#effort').value&&effort,fast&&'Fast']
   bar.append(node('span',meta.filter(Boolean).join(' · ')))
   card.append(bar);root.append(card)
   async function act(method,edit=false,up=false){
@@ -821,8 +840,13 @@ function renderQueue(){
     const result=await api(method,{id,key,draft,up})
     if(result.notice)toast(result.notice)
     if(edit&&owner===id){
-     if(!box.value&&!paper.length&&data.models.some(m=>m.id===model)){
-      $('#model').value=model;efforts(effort)
+     const useClaude=provider==='claude'
+     if(!box.value&&!paper.length&&(useClaude?canUseClaude():data.models.some(m=>m.id===model))){
+      selectAgent(useClaude?'claude':'codex')
+      if(useClaude)claudeModel=model||''
+      else $('#model').value=model
+      if(typeof fast==='boolean'&&selectedModel()?.fast)storage.setItem(modelPreference('fast'),String(fast))
+      efforts(effort);picker.sync()
       if(mode&&mode!=='full')access.restore(mode)
      }
      box.value=[box.value,prev?.text??text].filter(Boolean).join('\n')
@@ -838,7 +862,7 @@ function renderQueue(){
    if(i>0)attr(appendButton(bar,'↑',()=>act('move',false,true),''),'aria-label','Move up')
    if(i<queue.length-1)attr(appendButton(bar,'↓',()=>act('move'),''),'aria-label','Move down')
    const steer=appendButton(bar,'Steer now',()=>act('steer'),'')
-   steer.disabled=!!s.request||mode!==s.mode||s.status!=='running'
+   steer.disabled=!!s.request||mode!==s.mode||s.status!=='running'||provider==='claude'||s.provider==='claude'||(fast!==undefined&&fast!==!!s.fast)
    if(steer.disabled)steer.title=s.request?'Resolve the request before steering':'Steering requires matching running permissions'
   }
   appendButton(bar,draft?'Restore':'Edit',()=>act('unqueue',true),'')

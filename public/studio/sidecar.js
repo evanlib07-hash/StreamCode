@@ -176,35 +176,52 @@ export function sidecar(stage,choose,preview,redraw){
  }
  if(!preview){
   const dialog=document.createElement('dialog')
-  dialog.className='sc-sources';dialog.setAttribute('aria-label','Game source')
-  dialog.innerHTML=`<form><header><strong>Game preview</strong><button type="button" data-act="close" aria-label="Close">×</button></header>
-   <button type="button" data-act="agent" hidden>Use agent preview</button>
-   <label>Local game URL<input type="text" placeholder="http://127.0.0.1:5173" aria-label="Local game URL" autocomplete="off" spellcheck="false"></label>
-   <div><button class="sc-link" type="submit">Load preview</button><button type="button" data-act="refresh">Reload</button></div>
-   <p>Use a running local server. Some games block embedded views or module loading.<span> If the preview is blank, share the game window.</span></p>
-   <button type="button" data-act="window">Share a game window…</button>
-   <p>Choose a game or simulator in the system picker. Only the picture appears here. No audio is captured.</p>
-   <button type="button" data-act="demo">Show Harbor City demo</button>
-   <p role="alert" hidden></p></form>`
+  dialog.className='sc-sources';dialog.setAttribute('aria-labelledby','sc-source-title')
+  dialog.innerHTML=`<form>
+   <header><h2 id="sc-source-title">Connect preview</h2><button type="button" data-act="close" aria-label="Close">${icon('M6 6l12 12M18 6L6 18')}</button></header>
+   <div class="sc-local-source">
+    <label for="sc-local-url">Local game URL</label>
+    <div class="sc-source-input">
+     <input id="sc-local-url" type="text" inputmode="url" placeholder="http://127.0.0.1:5173" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="sc-source-help">
+     <button class="sc-link" type="submit">Load preview</button>
+    </div>
+    <p id="sc-source-help">Enter the address of your running game server.</p>
+    <p class="sc-source-error" role="alert" hidden></p>
+   </div>
+   <div class="sc-source-options">
+    <button type="button" data-act="refresh">${icon('M20 5v5h-5M20 10a8 8 0 1 0 0 5')}<span>Reload current preview</span></button>
+    <button type="button" data-act="agent">${icon('M5 7l5 5-5 5m8 0h6')}<span>Use agent preview</span></button>
+    <button type="button" data-act="window">${icon('M3 4h18v16H3zM3 8h18')}<span>Share a game window<small>Video only. Use this if the game won’t embed.</small></span></button>
+    <button type="button" data-act="demo">${icon('M8 5l12 7-12 7z')}<span>Show Harbor City demo</span></button>
+   </div></form>`
   document.body.append(dialog)
   const action=n=>dialog.querySelector('[data-act='+n+']'),input=dialog.querySelector('input'),error=dialog.querySelector('[role=alert]')
+  const clearError=()=>{error.hidden=true;error.textContent='';input.removeAttribute('aria-invalid');input.removeAttribute('aria-errormessage')}
   const showError=message=>{error.hidden=false;error.textContent=message}
-  if(!navigator.mediaDevices?.getDisplayMedia){
-   action('window').hidden=action('window').nextElementSibling.hidden=true
-   dialog.querySelector('p span').hidden=true
-  }
+  error.id='sc-source-error'
+  input.oninput=clearError
+  action('window').hidden=!navigator.mediaDevices?.getDisplayMedia
   sourceButton.onclick=()=>{
-   error.hidden=true;input.value=spec.url||''
+   clearError();input.value=spec.url||''
+   dialog.querySelector('h2').textContent=['waiting','demo'].includes(spec.kind)?'Connect preview':'Preview source'
    action('refresh').hidden=spec.kind!=='url'
-   action('demo').textContent=stream?'Stop sharing':'Show Harbor City demo'
+   action('demo').querySelector('span').textContent=stream?'Stop sharing':'Show Harbor City demo'
    action('demo').hidden=spec.kind==='demo'
    action('agent').hidden=!agentPreview
    dialog.showModal();input.focus()
   }
   dialog.querySelector('form').onsubmit=e=>{
    e.preventDefault()
-   try{const url=localURL(input.value);manualSource=true;show({kind:'url',url});dialog.close()}
-   catch{showError('Use http://127.0.0.1 with your game’s port, such as 5173.')}
+   let url
+   try{url=localURL(input.value)}
+   catch{
+    input.setAttribute('aria-invalid','true')
+    input.setAttribute('aria-errormessage',error.id)
+    showError('Enter a local address with a port, like http://127.0.0.1:5173.')
+    input.focus()
+    return
+   }
+   manualSource=true;show({kind:'url',url});dialog.close()
   }
   dialog.onclose=redraw
   action('close').onclick=()=>dialog.close()
@@ -212,7 +229,7 @@ export function sidecar(stage,choose,preview,redraw){
   action('agent').onclick=()=>{if(agentPreview){manualSource=false;show(agentPreview);dialog.close()}}
   action('refresh').onclick=()=>{show(spec);dialog.close()}
   action('window').onclick=async()=>{
-   if(!navigator.mediaDevices?.getDisplayMedia)return showError('Window sharing is unavailable in this browser.')
+   clearError()
    const owner=scope
    action('window').disabled=true
    try{

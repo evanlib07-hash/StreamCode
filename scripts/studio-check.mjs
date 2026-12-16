@@ -159,10 +159,24 @@ try{
  await p.locator('#prompt').fill(draft)
  await p.locator('#file').setInputFiles({name:'pending.txt',mimeType:'text/plain',buffer:Buffer.from('unsent')})
  await show('#files .file-tag')
+ // WebKit reports a disconnected fetch as "Load failed".
+ await p.evaluate(()=>{
+  const fetch=window.fetch
+  window.fetch=(url,...args)=>url==='/api/state'?Promise.reject(new TypeError('Load failed')):fetch(url,...args)
+  window.restoreFetch=()=>{window.fetch=fetch}
+ })
+ const retry=p.locator('#warning').getByRole('button',{name:'Retry',exact:true})
+ await retry.waitFor()
+ assert.match(await p.locator('#warning').innerText(),/reach the local Stream Code server/)
+ await p.evaluate(()=>window.restoreFetch())
+ await retry.click()
+ await p.locator('#warning').waitFor({state:'hidden'})
+ assert.equal(await p.locator('#prompt').inputValue(),draft)
+ await show('#files .file-tag')
  testingRestart=true
  await server.close()
  server=await serveStudio({port,home:join(root,'other'),projectsDir:join(root,'other-projects'),transport});await server.ready
- await show('#warning button')
+ await p.locator('#warning').getByRole('button',{name:'Reconnect',exact:true}).waitFor()
  await p.keyboard.press('Control+Shift+s')
  assert.equal(await p.locator('#prompt,#warning').count(),0)
  await p.locator('.lc-safe').click()

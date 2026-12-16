@@ -62,14 +62,15 @@ async function chooseFolder(){
  }catch{throw Error('Could not open the folder picker. Paste a project path instead.')}
 }
 export async function serveStudio({port=0,home,projectsDir,transport,launchClaude=process.platform==='darwin'?openClaudeCode:null,
- claudeChat=existsSync(join(root,'node_modules','@anthropic-ai','claude-agent-sdk','sdk.mjs'))?runClaudeChat:null}={}){
+ claudeChat=existsSync(join(root,'node_modules','@anthropic-ai','claude-agent-sdk','sdk.mjs'))?runClaudeChat:null,
+ loadClaudeModels=claudeChat?listClaudeModels:null}={}){
  // Explicit fixture paths must never trigger migration of the user's data.
  const installed=process.env.STREAMCODE_PORTABLE==='1'||existsSync(join(root,'StreamCode.exe'))
  home??=join(dataDir(),'Studio')
  const instance=studioInstance(root,home)
  projectsDir??=isolatedDir()?join(isolatedDir(),'Projects'):
   process.env.LARP_PROJECTS_DIR||join(installed?dataDir():root,'Projects')
- const studio=createStudio({home,projectsDir,transport,launchClaude,claudeChat,loadClaudeModels:claudeChat?listClaudeModels:null})
+ const studio=createStudio({home,projectsDir,transport,launchClaude,claudeChat,loadClaudeModels})
  const speech=createSpeech(join(home,'..','speech-models'))
  const nonce=key()
  // The desktop launchers can share a detached Studio. Track workspace
