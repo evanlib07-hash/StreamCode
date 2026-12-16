@@ -4,6 +4,8 @@ The installer includes the native app, Main game preview and a standalone sample
 
 Use the [bundled Windows preview](<../install/Stream Code Setup.exe?raw=1>) or build a fresh installer as described below. Run `Start Stream Code.cmd` from the checkout for the browser version.
 
+Desktop update checks read [the release feed](../landing/releases.json) on the landing site. Publish each platform's version in the same deployment as its tested installer.
+
 ## Build
 
 Run these commands from the project root in PowerShell on Windows x64. Use Node 22 or newer. Install optional dependencies to include the Windows x64 speech runtime.
