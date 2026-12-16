@@ -25,7 +25,7 @@ const files = new Set([
   '/docs/stack.png',
   '/install/Stream Code Setup.exe',
   '/SETUP.md',
-  '/Sidecar.html',
+  '/Stream Code Replay.html',
 ])
 const types = {
   '.css': 'text/css; charset=utf-8',

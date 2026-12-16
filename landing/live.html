@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#0b0c0b">
   <meta name="description" content="Stream Code is a local workspace for building games with coding agents. Play builds live, review agent changes, and share your workspace on stream.">
@@ -90,11 +90,11 @@
                     <span id="preview-status" data-replay-status>Replay</span>
                   </header>
                   <video class="game-render" aria-label="Star Run build recording" src="./star-run-preview.mp4" poster="./star-run-poster.jpg" muted loop playsinline controls preload="metadata"></video>
-                  <iframe class="game-render" src="./star-run.html" title="Play Star Run" hidden></iframe>
+                  <iframe class="game-render" src="./star-run.html" title="Play Star Run" loading="lazy" hidden></iframe>
                 </section>
                 <footer class="studio-footer target build-component" id="studio-footer">
                   <button class="game-toggle" type="button" hidden>Play Star Run</button>
-                  <a href="../Sidecar.html">Open offline replay ↗</a>
+                  <a href="../Stream%20Code%20Replay.html">Open offline replay ↗</a>
                 </footer>
               </div>
             </div>
@@ -186,7 +186,7 @@
             <h3>Share your build</h3>
             <p>Stream safe hides chat and filters labels before you capture in OBS.</p>
           </div>
-          <a href="../Sidecar.html">Try the offline replay <span aria-hidden="true">↗</span></a>
+          <a href="../Stream%20Code%20Replay.html">Try the offline replay <span aria-hidden="true">↗</span></a>
         </div>
       </div>
     </section>

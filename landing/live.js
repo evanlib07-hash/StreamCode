@@ -30,6 +30,7 @@ const crew = [
 ]
 
 const duration = 13
+const scrollFinishSeconds = 0.35
 const gameReadyAt = 6.8
 const layers = ['Starfield', 'Flight', 'Moons', 'Scoring']
 const sceneStarts = [1.65, 2.9, 4.4, 5.55]
@@ -52,7 +53,9 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
 const game = document.querySelector('iframe.game-render')
 const recording = document.querySelector('video.game-render')
 const gameToggle = document.querySelector('.game-toggle')
-const autoReplay = !reducedMotion && !location.hash
+const phoneLayout = matchMedia('(max-width: 820px)')
+let autoReplay = !reducedMotion && !location.hash && window.scrollY === 0
+let replaySpeed = 1
 
 let time = autoReplay ? 0 : duration
 let playing = false
@@ -131,6 +134,8 @@ for (const agent of crew) {
   agent.jobs.forEach(job => {
     job.element = document.getElementById(job.target)
     job.typesText = job.element.classList.contains('build-component')
+    job.belowHero = Boolean(job.element.closest('#workspace, #setup'))
+    job.phoneEssential = Boolean(job.element.closest('.masthead, .hero-copy, #game-preview, #studio-header, #studio-footer'))
     const layer = document.createElement('div')
     layer.className = 'sc-presence work-overlay'
     layer.setAttribute('aria-hidden', 'true')
@@ -244,6 +249,7 @@ function render() {
     if (entry.lastElementChild.textContent !== state) entry.lastElementChild.textContent = state
   })
 
+  const revealPage = autoReplay && replaySpeed > 1
   for (const agent of crew) {
     let activeJob
     for (const job of agent.jobs) {
@@ -251,11 +257,15 @@ function render() {
       if (state === 'working') activeJob = job
       if (job.state !== state) {
         job.state = state
-        job.element.dataset.build = state
-        if (job.typesText) job.element.inert = state !== 'done'
         job.overlay.hidden = state !== 'working'
       }
-      if (job.typesText && state === 'working' && !reducedMotion) typeComponent(job)
+      const keepVisible = autoReplay && (revealPage || job.belowHero || (phoneLayout.matches && job.phoneEssential))
+      const buildState = keepVisible ? 'done' : state
+      if (job.element.dataset.build !== buildState) {
+        job.element.dataset.build = buildState
+        if (job.typesText) job.element.inert = buildState !== 'done'
+      }
+      if (job.typesText && buildState === 'working' && !reducedMotion) typeComponent(job)
       else if (job.typing) restoreComponentText(job)
       job.overlay.classList.toggle('selected-overlay', job === selected)
     }
@@ -276,7 +286,7 @@ function render() {
 }
 
 function tick(timestamp) {
-  if (previousTick !== undefined) time = Math.min(time + (timestamp - previousTick) / 1000, duration)
+  if (previousTick !== undefined) time = Math.min(time + replaySpeed * (timestamp - previousTick) / 1000, duration)
   previousTick = timestamp
   if (time >= duration) {
     setPlaying(false)
@@ -284,6 +294,14 @@ function tick(timestamp) {
   }
   render()
   frame = requestAnimationFrame(tick)
+}
+
+function accelerateIntro() {
+  if (!autoReplay || !playing || window.scrollY <= 0 || replaySpeed > 1) return
+  const remaining = duration - time
+  if (remaining <= scrollFinishSeconds) return
+  replaySpeed = remaining / scrollFinishSeconds
+  setPlaying(true)
 }
 
 function setPlaying(value) {
@@ -298,12 +316,16 @@ function setPlaying(value) {
 }
 
 function seek(value) {
+  autoReplay = false
+  replaySpeed = 1
   time = value
   slider.value = value
   setPlaying(false)
 }
 
 play.addEventListener('click', () => {
+  autoReplay = false
+  replaySpeed = 1
   selected = null
   if (time === duration) {
     time = 0
@@ -331,7 +353,7 @@ slider.addEventListener('input', () => {
 
 skip.addEventListener('click', () => {
   seek(duration)
-  document.querySelector('.nav-replay').focus()
+  document.querySelector('.nav-replay').focus({preventScroll: true})
 })
 
 boxes.addEventListener('click', () => {
@@ -356,6 +378,7 @@ for (const button of modes.querySelectorAll('button')) {
 }
 
 dock.hidden = false
+window.addEventListener('scroll', accelerateIntro, {passive: true})
 for (const link of document.querySelectorAll('a[href="#workspace"], a[href="#downloads"], a[href="#setup"], a[href="#mac-setup"]')) {
   link.addEventListener('click', () => seek(duration))
 }
