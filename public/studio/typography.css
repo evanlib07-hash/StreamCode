@@ -1,0 +1,9 @@
+@font-face{
+ font-family:'Instrument Sans';font-style:normal;font-weight:400 700;font-display:swap;
+ src:url('./instrument.ttf') format('truetype')
+}
+:root{
+ --sans:'Instrument Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;
+ --text-caption:12px;--text-control:13px;--text-body:14px;--text-message:15px;
+ --weight-body:400;--weight-control:500;--weight-heading:600
+}

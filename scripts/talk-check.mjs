@@ -86,7 +86,7 @@ try{
  await p.keyboard.press('End')
  await p.waitForTimeout(200)
  await shot('typed')
- await p.keyboard.press('F8')
+ await p.keyboard.press('Meta+e')
  await visible('#useVoice:enabled')
  await p.keyboard.press('Escape')
  await visible('#prompt')

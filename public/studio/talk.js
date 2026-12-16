@@ -1,4 +1,5 @@
 import {originalText} from './private-text.js'
+import {dictationShortcut,dictationKeys} from './composer.js'
 // Full talk reuses the original composer. Switching modes never copies, sends
 // or loses a draft. In Stream safe that entire subtree lives off-document.
 export function talk({header,voice,privacy,showTalk,step,resume}){
@@ -93,7 +94,7 @@ export function talk({header,voice,privacy,showTalk,step,resume}){
  window.addEventListener('keydown',e=>{
   if(!enabled||e.defaultPrevented||e.isComposing||document.pointerLockElement||$('dialog[open],.model-pop:not([hidden]),[role=menu]:not([hidden])'))return
   const key=e.key
-  const shortcut=(e.ctrlKey||e.metaKey)&&e.shiftKey&&key.toLowerCase()==='m'
+  const shortcut=dictationShortcut(e)
   if(!shortcut&&(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey))return
   if(key==='F8'||shortcut){
    e.preventDefault();e.stopImmediatePropagation()
@@ -132,8 +133,8 @@ export function talk({header,voice,privacy,showTalk,step,resume}){
   interrupt.disabled=stop.disabled
   if(enabled===state.enabled)return
   enabled=state.enabled
-  mic.title=enabled?'Talk · Tap F8 to toggle or hold to speak':title
-  mic.setAttribute('aria-keyshortcuts',enabled?'F8 Control+Shift+M':'Control+Shift+M')
+  mic.title=enabled?'Talk · '+(/Mac/.test(navigator.platform)?'⌘E or F8 to toggle · Hold F8 to speak':'F8 to toggle or hold to speak'):title
+  mic.setAttribute('aria-keyshortcuts',enabled?'F8 '+dictationKeys:dictationKeys)
   if(!enabled){
    held=null
    voice.cancel()

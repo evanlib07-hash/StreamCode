@@ -6,7 +6,7 @@
 }
 [data-visualization=broadcast] :is(.sc-layout,.sc-game){
  --tm-bg:#09111b;--tm-line:#2b394b;--tm-sel:#243449;--tm-ink:#f9fbff;--tm-dim:#aebed3;--tm-add:#73e8be;--tm-del:#ff9e9e;
- --tm-font:GeistLC,Geist,system-ui,sans-serif
+ --tm-font:var(--sans)
 }
 :is([data-visualization=arcade],[data-visualization=broadcast]){
  .sc-game{--sc-head:34px;font-size:13px}

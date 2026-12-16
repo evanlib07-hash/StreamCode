@@ -6,7 +6,7 @@ For this preview, use [the source launcher](#source-checkout). The bundled insta
 
 ## macOS desktop
 
-For a direct download, open [Stream Code for macOS](<install/Stream Code for macOS.dmg>) and drag **Stream Code** to **Applications**. The preview disk image includes the workspace for Apple silicon and Intel Macs and requires macOS 13 or later. The app is locally signed and isn’t notarized. To rebuild the disk image on a Mac with Xcode Command Line Tools, run `npm ci` followed by `sh packaging/build-mac.sh`.
+For a direct download, open [Stream Code for macOS](<install/Stream Code for macOS.dmg>) and drag **Stream Code** to **Applications**. The preview disk image includes the workspace and local speech runtime for Apple silicon and Intel Macs and requires macOS 13 or later. Dictation downloads its verified speech models in the background on first use. The app is locally signed and isn’t notarized. To rebuild the disk image on a Mac with Xcode Command Line Tools, run `npm ci` followed by `sh packaging/build-mac.sh`. Packaging fetches any missing Intel or Apple silicon speech prebuilds from their locked npm archives and verifies their integrity.
 
 To build an app tied to your source checkout, use macOS 13 or later with Xcode Command Line Tools installed. Run `xcode-select --install` first if you need the tools. Quit any older Stream Code window after saving drafts, then run these commands from the repository root.
 
@@ -39,9 +39,9 @@ Drag the handle between chat and the game. Double-click it to reset the split. W
 
 ## Dictate a prompt
 
-Select the microphone or press **Ctrl+Shift+M**. Speak for up to a minute, then click the checkmark or press the shortcut again to turn speech into editable text. **Escape** discards the recording. Dictation inserts at the cursor or replaces a selection. Check the text and press **Enter** to send or queue it.
+Select the microphone or press **Command+E** on Mac or **Ctrl+Shift+M** on Windows and Linux. Speak for up to a minute, then click the checkmark or press the shortcut again to turn speech into editable text. **Escape** discards the recording. Dictation inserts at the cursor or replaces a selection. Check the text and press **Enter** to send or queue it.
 
-For a source checkout, run `npm ci` with optional packages enabled. English dictation uses `transcribe-cpp` 0.4.1. The first download installs Parakeet and Silero VAD (733 MB total) under `speech-models` in the [local data directory](#troubleshooting). Studio checks each file’s size and SHA-256 before use. Close the download sheet to keep working. After a network interruption, try again to restart the unfinished file. Remove the models in account settings. Dictation audio stays local. Review the text before sending it.
+For a source checkout, run `npm ci` with optional packages enabled. English dictation uses `transcribe-cpp` 0.4.1. The first download installs Parakeet and Silero VAD (733 MB total) under `speech-models` in the [local data directory](#troubleshooting). Studio checks each file’s size and SHA-256 before use. Choose **Download in background** to keep working. A progress indicator shows when dictation is ready. After a network interruption, try again to restart the unfinished file. Remove the models in account settings. Dictation audio stays local. Review the text before sending it.
 
 The Windows x64 runtime requires the [Visual C++ 2015–2022 x64 Redistributable](https://aka.ms/vs/17/release/vc_redist.x64.exe) 14.40 or newer. If the model is missing you can explicitly choose Windows speech with an installed recognizer. If system policy blocks the native package, leave the policy in place. You can always type your prompt.
 

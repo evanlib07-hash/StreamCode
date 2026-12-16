@@ -5,3 +5,6 @@
 .speech-settings{display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--line);padding:9px 0;font-size:13px}
 .speech-settings .popup{margin:0}
 .speech-sheet [hidden],.speech-settings [hidden]{display:none!important}
+.speech-download{position:fixed;right:16px;bottom:16px;z-index:80;max-width:calc(100vw - 32px);padding:9px 12px;border:1px solid var(--edge);border-radius:var(--pane-radius);background:var(--panel);color:var(--fg);font:12px/1.4 var(--sans);box-shadow:0 6px 24px #0005}
+.speech-download:disabled{opacity:1;cursor:default}
+body.stream-safe .speech-download{display:none}

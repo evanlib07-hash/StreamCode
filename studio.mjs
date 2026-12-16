@@ -13,8 +13,8 @@ import {createSpeech} from './adapters/dictation.mjs'
 import {redact} from './shared/safe.js'
 
 const root=fileURLToPath(new URL('.',import.meta.url))
-const content={'.js':'text/javascript; charset=utf-8','.css':'text/css','.html':'text/html; charset=utf-8','.woff2':'font/woff2','.svg':'image/svg+xml'}
-const assets=/^\/(?:studio\/(?:(?:inter|geist|race)\.woff2|(?:app|model-picker|full-talk|talk|composer|speech|stream-safe|visualizations|resize|board|markdown|ui|lab|style|mark|index|video|frames|audio|private-info|private-text|private-fields|preferences|stream-code|cast|stream|stream-ui|stream-demo|preview|crew|sidecar|timeline|presence|player|float|race|replay)\.(?:html|js|css|svg))|stream\/(?:agents\.(?:js|css)|model\.js|fonts\/(?:figtree|jetbrains-mono)-[4-9]00\.woff2)|shared\/(?:state|chat|stream-stats|safe|private)\.js)$/
+const content={'.js':'text/javascript; charset=utf-8','.css':'text/css','.html':'text/html; charset=utf-8','.woff2':'font/woff2','.ttf':'font/ttf','.svg':'image/svg+xml'}
+const assets=/^\/(?:studio\/(?:(?:inter|geist|race)\.woff2|instrument\.ttf|(?:typography|app|model-picker|full-talk|talk|composer|speech|stream-safe|visualizations|resize|board|markdown|ui|lab|style|mark|index|video|frames|audio|private-info|private-text|private-fields|preferences|stream-code|cast|stream|stream-ui|stream-demo|preview|crew|sidecar|timeline|presence|player|float|race|replay)\.(?:html|js|css|svg))|stream\/(?:agents\.(?:js|css)|model\.js|fonts\/(?:figtree|jetbrains-mono)-[4-9]00\.woff2)|shared\/(?:state|chat|stream-stats|safe|private)\.js)$/
 // WebKit uses range requests even to start a short clip. Stream only the
 // requested bytes so hovering a chip never buffers every clip on the server.
 function serveClip(req,res,file,size){

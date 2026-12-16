@@ -1,7 +1,7 @@
 import {createReadStream,existsSync,mkdirSync,mkdtempSync,readdirSync,readFileSync,realpathSync,statSync,unlinkSync,watch} from 'node:fs'
 import {rm} from 'node:fs/promises'
 import {createServer} from 'node:http'
-import {delimiter,extname,isAbsolute,join,relative,resolve,sep} from 'node:path'
+import {basename,delimiter,extname,isAbsolute,join,relative,resolve,sep} from 'node:path'
 import {randomBytes} from 'node:crypto'
 import {spawn} from 'node:child_process'
 import {dataDir} from './data.mjs'
@@ -53,9 +53,12 @@ function updates(root){
     }
     pending.clear()
   }
-  function change(_,file){
+  function change(event,file){
     const path=file||''
     if(forbidden(path)||path.split(sep).includes('node_modules')||/(?:~|\.tmp|\.swp)$/i.test(path))return
+    // macOS also reports the watched directory's own metadata by its basename.
+    // A child with that name still produces normal edit and rename events.
+    if(event==='change'&&path===basename(root)&&!existsSync(join(root,path)))return
     // On Windows a nested write also updates its enclosing directory.
     try{if(path&&statSync(join(root,path),{throwIfNoEntry:false})?.isDirectory())return}
     catch{} // A file may still be locked while the editor is saving it.

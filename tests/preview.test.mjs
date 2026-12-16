@@ -3,9 +3,9 @@ import {Server} from 'node:http'
 import {EventEmitter} from 'node:events'
 import {PassThrough} from 'node:stream'
 import {strict as assert} from 'node:assert'
-import {existsSync,mkdirSync,mkdtempSync,writeFileSync,rmSync} from 'node:fs'
+import {existsSync,mkdirSync,mkdtempSync,writeFileSync,rmSync,unlinkSync} from 'node:fs'
 import {tmpdir} from 'node:os'
-import {join} from 'node:path'
+import {basename,join} from 'node:path'
 import {browserLifetime,browserPath,previewStart,previewErrors,previewScreenshot,previewReload,localUrl,prune} from '../adapters/preview.mjs'
 
 // A Windows profile can remain locked during browser shutdown. A throwing
@@ -123,6 +123,14 @@ test('live feed debounces styles separately from scripts with relative paths',as
   assert.deepEqual(await event(),{type:'css',path:'assets/main.css'})
   writeFileSync(join(dir,'app.js'),'console.log(1)')
   assert.deepEqual(await event(),{type:'reload',path:'app.js'})
+  // A real child can have the same name as the watched directory.
+  const name=basename(dir)
+  writeFileSync(join(dir,name),'first')
+  assert.deepEqual(await event(),{type:'reload',path:name})
+  writeFileSync(join(dir,name),'edited')
+  assert.deepEqual(await event(),{type:'reload',path:name})
+  unlinkSync(join(dir,name))
+  assert.deepEqual(await event(),{type:'reload',path:name})
   await reader.cancel()
 })
 

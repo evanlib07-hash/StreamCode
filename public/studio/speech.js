@@ -16,6 +16,27 @@ function button(text,click,cls=''){
 export function speechModel(api){
  let windows=false,pending,dialog
  const request=action=>api('speech',{action})
+ const progress=button('',()=>{progress.hidden=true},'speech-download')
+ progress.hidden=true
+ progress.setAttribute('aria-live','polite')
+ document.body.append(progress)
+ let timer
+ function background(s){
+  clearTimeout(timer)
+  const running=s.state==='downloading'
+  progress.hidden=false
+  progress.disabled=running
+  progress.textContent=running?'Downloading dictation · '+Math.round(100*s.bytes/s.total)+'%':
+   s.state==='ready'?'Dictation ready · Dismiss':(s.error||'Dictation download paused')+' · Retry'
+  progress.onclick=()=>{
+   if(s.state==='ready')progress.hidden=true
+   else void request('download').then(background).catch(e=>background({state:'error',error:e.message}))
+  }
+  if(running)timer=setTimeout(()=>request('status').then(background).catch(e=>background({state:'error',error:e.message})),1000)
+ }
+ // Rejoin an existing server download after a workspace reload.
+ void request('status').then(s=>{if(s.state==='downloading')background(s)}).catch(()=>{})
+ window.addEventListener('pagehide',()=>clearTimeout(timer))
  function prompt(initial){
   const sheet=dialog=element('dialog',null,'speech-sheet')
   sheet.setAttribute('aria-label','Local dictation')
@@ -23,7 +44,7 @@ export function speechModel(api){
   const intro=element('p','Local dictation needs a one-time 730 MB download. Audio never leaves this computer.')
   const bar=element('progress'),status=element('p',null,'speech-status')
   status.setAttribute('role','status')
-  const download=button('Download',()=>update('download'),'primary')
+  const download=button('Download in background',()=>update('download'),'primary')
   const cancel=button('Cancel',()=>sheet.close())
   const fallback=button('Use Windows speech',()=>{windows=true;sheet.close('ready')})
   fallback.hidden=!initial.windows
@@ -37,7 +58,7 @@ export function speechModel(api){
    bar.hidden=!running
    bar.max=s.total;bar.value=s.bytes
    download.hidden=running;download.disabled=false
-   download.textContent=s.error?'Retry download':'Download'
+   download.textContent=s.error?'Retry download':'Download in background'
    cancel.textContent=running?'Close':'Cancel'
    status.textContent=running?mb(s.bytes)+' / '+mb(s.total)+' MB · '+mb(s.speed)+' MB/s':s.error||''
    status.hidden=!status.textContent
@@ -48,7 +69,13 @@ export function speechModel(api){
   }
   async function update(action){
    download.disabled=true
-   try{render(await request(action))}
+   try{
+    const s=await request(action)
+    if(action==='download'&&s.state!=='ready'){
+     background(s);sheet.close();return
+    }
+    render(s)
+   }
    catch(e){render({...initial,state:'error',error:e.message})}
   }
   return new Promise(resolve=>{
@@ -63,6 +90,7 @@ export function speechModel(api){
   const state=await request('status')
   if(state.state==='ready'){windows=false;return true}
   if(windows&&state.windows)return true
+  if(state.state==='downloading'){background(state);return false}
   return prompt(state)
  }
  function ensureReady(){
@@ -75,7 +103,11 @@ export function speechModel(api){
    action.disabled=true
    try{
     if(action.dataset.ready)await request('remove')
-    else await prompt(await request('status'))
+    else{
+     const s=await request('status')
+     if(s.state==='downloading')background(s)
+     else await prompt(s)
+    }
     await refresh()
    }catch(e){label.textContent=e.message}
    finally{action.disabled=false}

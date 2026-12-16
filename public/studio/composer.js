@@ -1,5 +1,11 @@
 import {clipAudio} from './audio.js'
 import {speechModel} from './speech.js'
+
+export const dictationKeys='Meta+E Control+Shift+M Meta+Shift+M'
+export function dictationShortcut(e){
+ return !e.altKey&&((e.metaKey&&!e.ctrlKey&&!e.shiftKey&&e.key.toLowerCase()==='e')||
+  (e.ctrlKey||e.metaKey)&&e.shiftKey&&e.key.toLowerCase()==='m')
+}
 import {icon} from './ui.js'
 
 import {studioNode as $} from './stream-safe.js'
@@ -178,13 +184,14 @@ export function dictation({box,api,resize,lab}){
  }
  const cancel=(focus=false)=>{if(current){speech.cancel();close(current,'',focus)}}
  mic.onclick=start;done.onclick=finish;discard.onclick=()=>cancel(true)
- mic.title='Dictate locally · Ctrl+Shift+M'
+ mic.title='Dictate locally · '+(/Mac/.test(navigator.platform)?'⌘E':'Ctrl+Shift+M')
+ mic.setAttribute('aria-keyshortcuts',dictationKeys)
  window.addEventListener('pagehide',()=>cancel())
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&current&&!current.finishing)cancel()})
  document.addEventListener('keydown',e=>{
   if(e.defaultPrevented||document.querySelector('dialog[open]'))return
   if(current&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();cancel(true)}
-  if((e.ctrlKey||e.metaKey)&&e.shiftKey&&e.key.toLowerCase()==='m'&&box.offsetWidth){
+  if(!e.isComposing&&dictationShortcut(e)&&box.offsetWidth){
    e.preventDefault();if(!e.repeat)current?finish():start()
   }
  },true)

@@ -44,6 +44,16 @@ if [ "$portable" = true ]; then
   fi
   mkdir -p "$runtime/node_modules/@anthropic-ai"
   cp -R "$sdk" "$runtime/node_modules/@anthropic-ai/"
+  node "$REPO/packaging/stage-mac-speech.mjs" "$runtime/node_modules"
+  find "$runtime/node_modules" -type f \( -name '*.dylib' -o -name '*.node' \) -exec codesign --force --sign - {} \;
+  # Load the copied package from the app, independently of checkout modules.
+  node --input-type=module - "$runtime/node_modules/transcribe-cpp/dist/index.js" <<'JS'
+import {pathToFileURL} from 'node:url'
+const speech=await import(pathToFileURL(process.argv[2]))
+const backends=await speech.getAvailableBackendsAsync()
+if(!backends.length)throw Error('Packaged speech runtime has no available backend.')
+console.log('Packaged speech runtime loaded successfully.')
+JS
 else
   compile "$(uname -m)" "$BUNDLE/Contents/MacOS/StreamCode"
   printf '%s\n' "$REPO" > "$BUNDLE/Contents/Resources/checkout"

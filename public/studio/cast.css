@@ -1,3 +1,4 @@
+@import url('./typography.css');
 @import url("./crew.css");
 @import url("./sidecar.css");
 @import url("./timeline.css");
@@ -7,7 +8,7 @@
 @import url("./full-talk.css");
 @font-face{font-family:GeistLC;src:url('./geist.woff2') format('woff2');font-weight:100 900;font-display:swap}
 @font-face{font-family:JetLC;src:url('../stream/fonts/jetbrains-mono-400.woff2') format('woff2');font-display:swap}
-#lc-lab,.lc-on{--acid:#baff53;--lc-fg:#f5f7f7;--lc-sub:#9298a0;--lc-line:#25282b;--lc-base:#0b0c0d;--pane:#0b0c0d;--hair:#25282b;--hair-strong:#3a3e43;--pane-radius:6px;--ctl-radius:5px;--focus-ring:1px solid var(--hair-strong);--sans:GeistLC,"Inter Variable",system-ui,sans-serif;--mono:JetLC,monospace;--lc-head:clamp(58px,7.9dvh,74px);background:#080a0c;color:var(--lc-fg);font-family:var(--sans);color-scheme:dark}
+#lc-lab,.lc-on{--acid:#baff53;--lc-fg:#f5f7f7;--lc-sub:#9298a0;--lc-line:#25282b;--lc-base:#0b0c0d;--pane:#0b0c0d;--hair:#25282b;--hair-strong:#3a3e43;--pane-radius:6px;--ctl-radius:5px;--focus-ring:1px solid var(--hair-strong);--mono:JetLC,monospace;--lc-head:clamp(58px,7.9dvh,74px);background:#080a0c;color:var(--lc-fg);font-family:var(--sans);color-scheme:dark}
 #lc-lab [hidden],.lc-on [hidden]{display:none!important}
 :where(#lc-lab,.lc-on .lc-header,.lc-on .lc-stage) *{min-width:0;box-sizing:border-box}
 #lc-lab{height:100dvh;display:grid;grid-template-rows:var(--lc-head) minmax(0,1fr) 54px;overflow:hidden;margin:0}
@@ -20,7 +21,7 @@
 .lc-header{height:var(--lc-head);padding-inline:clamp(14px,1.8vw,32px);border-bottom:1px solid var(--lc-line);background:var(--lc-base);gap:18px;justify-content:space-between;font-family:var(--sans)}
 .lc-logo,.lc-right{gap:10px;flex:1;white-space:nowrap}
 .lc-logo i{display:block;width:31px;height:31px;flex:none;background:center / contain no-repeat url('./stream-code.svg')}
-.lc-logo b{font-size:clamp(16px,1.48vw,24px);font-weight:900;text-transform:uppercase;letter-spacing:-.05em;background:center / contain no-repeat url('./mark.svg');color:transparent}
+.lc-logo b{font-family:var(--sans);font-size:clamp(16px,1.48vw,24px);font-weight:600;text-transform:lowercase;letter-spacing:-.045em;color:var(--lc-fg);line-height:1;font-style:normal}
 @media(forced-colors:active){.lc-logo b{background:none;color:CanvasText}}
 .lc-logo em{font:600 12px var(--mono);letter-spacing:.13em;color:#b9bec6;border-left:1px solid #3d424b;padding:3px 0 3px 17px;margin-left:8px}
 .lc-right{justify-content:flex-end;flex:0 0 auto}

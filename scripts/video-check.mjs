@@ -150,7 +150,7 @@ try{
   await p.screenshot({path:join(out,'clip-local-speech.png')})
   await button('Cancel').click();await seen('.clip-status.notice')
   assert.equal(dictated.length,0)
-  await button('Attach clip').click();await button('Download').click()
+  await button('Attach clip').click();await button('Download in background').click()
   await editor.waitFor()
   assert.equal(await editor.inputValue(),transcript)
   assert.equal(turnCount,1)

@@ -9,9 +9,9 @@ function js(path){
 function css(path){
  return read(path)
  .replace(/@import\s+(?:url\(\s*)?['"]([^'"]+\.css)['"]\s*\)?\s*;/g,(_,file)=>css(resolve(dirname(path),file)))
- .replace(/url\(\s*['"]?(?!data:)([^'")\s]+\.(woff2|svg))['"]?\s*\)/g,(_,file,kind)=>'url("'+url(kind==='svg'?'image/svg+xml':'font/woff2',readFileSync(resolve(dirname(path),file)))+'")')
+ .replace(/url\(\s*['"]?(?!data:)([^'")\s]+\.(woff2|ttf|svg))['"]?\s*\)/g,(_,file,kind)=>'url("'+url(kind==='svg'?'image/svg+xml':'font/'+kind,readFileSync(resolve(dirname(path),file)))+'")')
 }
-const legal=['studio/Geist.LICENSE','studio/Inter.LICENSE','stream/fonts/jetbrains-mono.LICENSE','studio/Race.LICENSE'].map(f=>read('public/'+f)).join('\n')
+const legal=['studio/Geist.LICENSE','studio/Inter.LICENSE','studio/instrument.LICENSE','stream/fonts/jetbrains-mono.LICENSE','studio/Race.LICENSE'].map(f=>read('public/'+f).replace(/[ \t]+$/gm,'')).join('\n')
 const page=read('public/studio/stream.html')
  .replace('href="/studio/stream-code.svg"',()=> 'href="'+url('image/svg+xml',read('public/studio/stream-code.svg'))+'"')
  .replace('</head>',()=>'<style>/*'+legal+'*/</style>\n</head>')

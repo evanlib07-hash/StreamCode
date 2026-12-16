@@ -65,7 +65,7 @@ $required = @('Start Stream Code.cmd','setup.mjs','studio.mjs','SETUP.md','Strea
     'public\stream\fonts\jetbrains-mono-400.woff2','public\stream\fonts\jetbrains-mono.LICENSE')
 # Keep experimental layouts and the comparison gallery in the development tree.
 $studio = @('app.js','audio.js','board.css','board.js','cast.css','composer.js','crew.css','crew.js',
-    'float.js','frames.js','index.html','Geist.LICENSE','geist.woff2','Inter.LICENSE','inter.woff2','lab.js','stream-code.ico','stream-code.svg',
+    'float.js','frames.js','index.html','Geist.LICENSE','geist.woff2','Inter.LICENSE','inter.woff2','instrument.ttf','instrument.LICENSE','typography.css','lab.js','stream-code.ico','stream-code.svg',
     'mark.svg','markdown.css','markdown.js','model-picker.js','player.html','player.js','preview.js',
     'private-info.js','private-fields.js','private-fields.css','private-text.js',
     'preferences.js','presence.js','presence.css','timeline.css',

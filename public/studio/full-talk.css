@@ -1,4 +1,10 @@
 .lc-header .ft-switch{display:flex;flex:none;padding:3px;gap:2px;border:1px solid var(--hair);border-radius:999px;background:#101214}
+@media(min-width:1100px){
+ #lc-bar:has(.ft-switch){display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
+ #lc-bar:has(.ft-switch) .lc-logo{grid-column:1;grid-row:1}
+ #lc-bar .ft-switch{grid-column:2;grid-row:1;justify-self:center}
+ #lc-bar:has(.ft-switch) .lc-right{grid-column:3;grid-row:1;justify-self:end}
+}
 .lc-header .ft-switch button{padding:0 14px;height:28px;border-radius:999px;color:#afb4b9;font:550 13px var(--sans);white-space:nowrap}
 .lc-header .ft-switch button[aria-pressed=true]{color:#fff;background:#292c2f;box-shadow:0 1px 2px #0005}
 .lc-header .ft-full[aria-pressed=true]::before{content:"";display:block;width:6px;height:6px;border-radius:50%;background:var(--acid);margin-right:5px}
