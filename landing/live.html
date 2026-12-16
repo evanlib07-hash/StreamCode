@@ -7,65 +7,69 @@
   <meta name="theme-color" content="#0b0c0b">
   <meta name="description" content="Stream Code is a local workspace for building games with coding agents. Play builds live, review agent changes, and share your workspace on stream.">
   <title>Stream Code — Stream your vibecode</title>
-  <link rel="icon" href="../public/studio/larp.svg" type="image/svg+xml">
+  <link rel="icon" href="../public/studio/stream-code.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../public/studio/presence.css">
   <link rel="stylesheet" href="./live.css">
-  <script>
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      document.documentElement.classList.add('replay-boot')
-      document.addEventListener('DOMContentLoaded', () => document.documentElement.classList.remove('replay-boot'))
-    }
-  </script>
   <script src="./live.js" defer></script>
 </head>
 <body>
-  <header class="shell masthead target" id="layout">
-    <a class="brand" href="./live.html" data-appear="0.08">
-      <img src="../public/studio/larp.svg" width="28" height="28" alt=""> <span>Stream<strong>Code</strong></span>
-    </a>
+  <header class="shell masthead">
+    <div class="target build-component" id="site-brand">
+      <a class="brand" href="./live.html">
+        <img src="../public/studio/stream-code.svg" width="28" height="28" alt=""> <span>Stream<strong>Code</strong></span>
+      </a>
+    </div>
     <nav aria-label="Main navigation">
-      <a href="#workspace" data-appear="0.16">Workspace</a>
-      <a class="nav-replay" href="#setup" data-appear="0.24">Get Stream Code ↗</a>
+      <span class="workspace-nav target build-component" id="workspace-navigation"><a href="#workspace">Workspace</a></span>
+      <span class="target" id="skip-build-control">
+        <button class="finish" type="button" hidden>Skip build</button>
+      </span>
+      <span class="target build-component" id="setup-navigation">
+        <a class="nav-replay" href="#downloads"><span>Get Stream Code ↗</span></a>
+      </span>
     </nav>
   </header>
 
   <main>
-    <div class="build-runway">
     <section class="shell hero target" id="hero" aria-labelledby="headline">
       <div class="hero-copy">
-        <div class="target" id="intro">
-          <p class="kicker"><span aria-hidden="true"></span> THE LIVE CODING WORKSPACE</p>
-          <h1 id="headline" aria-label="Stream your vibecode">
-            <span class="headline-full" aria-hidden="true"><span>Stream your</span><br><span>vibecode</span></span>
-            <span class="headline-typing" aria-hidden="true"><span></span><br><span></span></span>
-          </h1>
-          <p class="lede">Build games with coding agents in one local workspace. Give them a task, play the game as it changes, and share the build on stream.</p>
+        <div class="target build-component" id="intro">
+          <h1 id="headline" aria-label="Stream your vibecode">Stream your<br>vibecode</h1>
         </div>
-        <div class="actions target" id="actions">
-          <a class="primary" href="#setup">Get Stream Code <span aria-hidden="true">↗</span></a>
-          <a class="secondary" href="#studio">Try Star Run <span aria-hidden="true">↓</span></a>
+        <div class="target build-component" id="hero-description">
+          <p class="lede">Build games with coding agents. Play changes live and share the build on stream.</p>
         </div>
-        <p class="scroll-cue" hidden>↓ Scroll to build</p>
+        <div class="install-grid" id="downloads" role="group" aria-label="Desktop downloads">
+          <article class="target build-component" id="install-mac">
+            <p>macOS 13+ · Apple silicon and Intel</p>
+            <a class="download" href="../install/Stream%20Code%20for%20macOS.dmg" download><span>Download for macOS</span><span aria-hidden="true">↓</span></a>
+          </article>
+          <article class="target build-component" id="install-windows">
+            <p>Windows x64 · Legacy Larp Code installer</p>
+            <a class="download" href="../install/Larp%20Code%20Setup.exe" download><span>Download for Windows</span><span aria-hidden="true">↓</span></a>
+            <a class="install-help" href="#setup">Current Windows setup ↗</a>
+          </article>
+        </div>
       </div>
 
       <div class="studio-demo">
         <section class="target" id="studio" aria-label="Interactive example workspace">
-          <div class="studio-window" data-appear="0.14" data-replay-controls>
-            <header class="studio-bar">
-              <div class="studio-project"><img src="../public/studio/larp.svg" width="19" height="19" alt=""> Star Run <span>/</span> Main</div>
+          <div class="studio-window">
+            <header class="studio-bar target build-component" id="studio-header">
+              <div class="studio-project"><img src="../public/studio/stream-code.svg" width="19" height="19" alt=""> <span>Star Run</span> <span class="studio-project-separator">/</span> <span>Main</span></div>
               <div class="studio-modes" role="group" aria-label="Workspace layout" hidden>
                 <button type="button" data-mode="main" aria-pressed="true">Main</button>
                 <button type="button" data-mode="preview" aria-pressed="false">Preview</button>
               </div>
             </header>
             <div class="studio-split">
-              <section class="studio-chat" aria-label="Build chat" id="build-chat">
-                <header class="studio-pane-title"><span aria-hidden="true">›_</span> Chat</header>
-                <p class="prompt" data-appear="0.18">Build Star Run, an orbital game where the ship collects starlight.</p>
-                <p class="response" data-appear="0.34"><b>Codex</b><span>Flight, scenery, and scoring are split across the crew.</span></p>
-                <details class="build-log" data-appear="0.4" open>
-                  <summary><span aria-hidden="true">›</span> Agent activity</summary>
-                  <ol id="studio-log">
+              <section class="studio-chat target build-component" aria-label="Build chat" id="build-chat">
+                <header class="studio-pane-title"><span aria-hidden="true">›_</span> <span>Chat</span></header>
+                <p class="prompt">Build this landing page with a playable demo.</p>
+                <p class="response"><b>Codex</b><span>Splitting up layout, copy, demo, and setup.</span></p>
+                <details class="build-log" open>
+                  <summary><span aria-hidden="true">›</span> Game build</summary>
+                  <ol id="studio-log" data-replay-status>
                     <li data-layer="0">Relay · Starfield</li>
                     <li data-layer="1">Nova · Flight</li>
                     <li data-layer="2">Atlas · Moons</li>
@@ -74,29 +78,27 @@
                 </details>
               </section>
               <div class="studio-stage">
-                <section class="studio-preview" aria-label="Game preview">
+                <section class="studio-preview target build-component" id="game-preview" aria-label="Game preview">
                   <header class="studio-pane-title">
                     <span class="preview-dot" aria-hidden="true"></span>
                     <span>agent preview</span>
-                    <span class="preview-build">Build 01</span>
-                    <span id="preview-status">Replay</span>
+                    <span class="preview-build" data-replay-status>Build 01</span>
+                    <span id="preview-status" data-replay-status>Replay</span>
                   </header>
-                  <video class="game-render" aria-label="Star Run build recording" src="../docs/refinement/video-preview/star-run.mp4" poster="../docs/refinement/video-preview/placing.png" muted loop playsinline controls preload="metadata"></video>
+                  <video class="game-render" aria-label="Star Run build recording" src="./star-run-preview.mp4" poster="./star-run-poster.jpg" muted loop playsinline controls preload="metadata"></video>
                   <iframe class="game-render" src="./star-run.html" title="Play Star Run" hidden></iframe>
                 </section>
-                <footer class="studio-footer target" id="studio-footer">
-                  <button class="game-toggle" type="button" hidden>Live build</button>
+                <footer class="studio-footer target build-component" id="studio-footer">
+                  <button class="game-toggle" type="button" hidden>Play Star Run</button>
                   <a href="../Sidecar.html">Open offline replay ↗</a>
                 </footer>
               </div>
             </div>
-            <aside class="dock" aria-label="Landing page build replay" data-appear="0.26" data-replay-controls hidden>
+            <aside class="dock" aria-label="Landing page build replay" hidden>
               <div class="dock-bar">
                 <div class="agent-strip" aria-label="Agent status"></div>
-                <span id="build-status">· Replay</span>
+                <span id="build-status">Page build replay</span>
                 <button class="boxes-toggle" type="button" aria-pressed="true">overlay shown</button>
-                <button class="finish" type="button">finish build ↗</button>
-                <button class="follow-scroll" type="button" hidden>follow scroll</button>
               </div>
               <div class="terminal-panes">
                 <section class="terminal-pane" aria-labelledby="terminal-log-title">
@@ -131,53 +133,54 @@
         </section>
       </div>
     </section>
-    </div>
     <section class="shell features" id="workspace" aria-labelledby="workspace-title">
-      <div class="target" id="features">
-        <h2 id="workspace-title">From prompt to playtest.</h2>
-        <p class="workspace-summary">Main puts chat, a playable game preview, and agent activity in the same window. Give agents a direction and see where their work lands while the build is still running.</p>
+      <div>
+        <div class="target build-component" id="workspace-intro">
+          <h2 id="workspace-title">From prompt to playtest.</h2>
+          <p class="workspace-summary">Chat, game previews, and agent activity in one workspace.</p>
+        </div>
         <div class="feature-grid">
-          <article class="feature-main">
+          <article class="feature-main target build-component" id="feature-agent-activity">
             <div class="feature-copy">
-              <h3>See where agents are working.</h3>
-              <p>Start with a prompt in chat. Colored boxes mark what agents are working on in the preview, and agent details show the task, files, and recent code changes.</p>
+              <h3>Follow agent edits</h3>
+              <p>Colored boxes show where agents are working.</p>
             </div>
             <figure>
               <a href="../docs/refinement/video-preview/placing.png" aria-label="View the full Star Run workspace screenshot">
                 <img src="../docs/refinement/video-preview/placing.png" width="1600" height="1000" loading="lazy" decoding="async" fetchpriority="low" alt="Star Run in Main, with a chat thread on the left and colored agent boxes around the score counter and moons.">
               </a>
-              <figcaption>Star Run · agents editing different parts of the game</figcaption>
+              <figcaption>Star Run</figcaption>
             </figure>
           </article>
-          <article>
+          <article class="target build-component" id="feature-playtest">
             <div class="feature-copy">
-              <h3>Play the build as it changes.</h3>
-              <p>Connect a local game URL or share a game window. Jump in to play an agent preview, or use the version history to revisit an earlier build.</p>
+              <h3>Play as you build</h3>
+              <p>Connect a local game or revisit an earlier build.</p>
             </div>
             <figure>
               <a href="../docs/sidecar.png" aria-label="View the full Harbor City workspace screenshot">
                 <img src="../docs/sidecar.png" width="1440" height="900" loading="lazy" decoding="async" fetchpriority="low" alt="A neon arcade racer in the Harbor City replay, with chat on the left and a build timeline below.">
               </a>
-              <figcaption>Harbor City · game preview and build timeline</figcaption>
+              <figcaption>Harbor City</figcaption>
             </figure>
           </article>
-          <article>
+          <article class="target build-component" id="feature-stack">
             <div class="feature-copy">
-              <h3>Inspect what each agent shipped.</h3>
-              <p>Switch to Stack to see agent tasks, token usage, and file activity side by side. Open an agent to inspect its recent work and diffs.</p>
+              <h3>Inspect agent work</h3>
+              <p>Review tasks, token usage, and diffs in Stack.</p>
             </div>
             <figure>
               <a href="../docs/stack.png" aria-label="View the full Stack workspace screenshot">
                 <img src="../docs/stack.png" width="1440" height="900" loading="lazy" decoding="async" fetchpriority="low" alt="Stack view with six agent panels showing file changes, tasks, and token usage.">
               </a>
-              <figcaption>Stack · agent activity and code changes</figcaption>
+              <figcaption>Stack</figcaption>
             </figure>
           </article>
         </div>
-        <div class="stream-panel">
+        <div class="stream-panel target build-component" id="stream-panel">
           <div>
-            <h3>Bring your audience into the build.</h3>
-            <p>Use Stream safe before capturing the workspace in OBS to hide chat and filter labels. Collect suggestions and votes from Twitch or YouTube, then choose which ideas to add to your next prompt.</p>
+            <h3>Share your build</h3>
+            <p>Stream safe hides chat and filters labels before you capture in OBS.</p>
           </div>
           <a href="../Sidecar.html">Try the offline replay <span aria-hidden="true">↗</span></a>
         </div>
@@ -185,28 +188,20 @@
     </section>
 
     <section class="shell install" id="setup" aria-labelledby="setup-title">
-      <div class="target" id="install-options">
-        <h2 id="setup-title">Get Stream Code.</h2>
-        <div class="install-grid">
-          <article>
-            <h3>macOS</h3>
-            <p>macOS 13+ · Apple silicon and Intel</p>
-            <a class="download" href="../install/Stream%20Code%20for%20macOS.dmg" download>Download for macOS <span aria-hidden="true">↓</span></a>
-          </article>
-          <article>
-            <h3>Windows</h3>
-            <p>Windows x64 · Desktop installer</p>
-            <a class="download" href="../install/Larp%20Code%20Setup.exe" download>Download for Windows <span aria-hidden="true">↓</span></a>
-          </article>
+      <div>
+        <div class="target build-component" id="install-heading">
+          <h2 id="setup-title">Setup</h2>
         </div>
-        <p class="install-note">Preview downloads. The macOS app isn’t notarized, and the Windows installer is unsigned.</p>
-        <div class="git-install">
-          <h3>Get it with Git</h3>
-          <p>Requires access to the private repository.</p>
-          <code>git clone https://github.com/evanlib07-hash/larp-code.git</code>
-          <p>From the checkout, run <code>sh setup.sh</code> on macOS or Linux, or <code>&amp; '.\Install.ps1'</code> in PowerShell on Windows.</p>
+        <div class="target build-component" id="source-setup">
+          <p class="install-note">Unnotarized macOS preview. Unsigned legacy Windows installer.</p>
+          <div class="git-install">
+            <h3>Get it with Git</h3>
+            <p>Private repo access required.</p>
+            <code>git clone https://github.com/evanlib07-hash/larp-code.git</code>
+            <p>In the checkout, run <code>sh setup.sh</code> on macOS or Linux. On Windows, open <code>Start Stream Code.cmd</code> for the current version.</p>
+          </div>
+          <a href="../SETUP.md">Read the setup guide ↗</a>
         </div>
-        <a href="../SETUP.md">Read the setup guide ↗</a>
       </div>
     </section>
   </main>

@@ -59,6 +59,7 @@ $required = @('Start Stream Code.cmd','setup.mjs','studio.mjs','SETUP.md','Strea
     'adapters\data.mjs','adapters\studio.mjs','adapters\studio-rpc.mjs','adapters\studio-events.mjs',
     'adapters\preview.mjs','adapters\preview-mcp.mjs','adapters\preview-capture.mjs',
     'adapters\preview-shapes.mjs','adapters\live.js','adapters\live-three.js',
+    'adapters\claude-code.mjs','adapters\claude-chat.mjs',
     'adapters\dictation.mjs','adapters\speech-models.mjs','adapters\snippets.mjs',
     'shared\state.js','shared\chat.js','shared\safe.js','shared\stream-stats.js','shared\private.js',
     'public\stream\agents.js','public\stream\agents.css','public\stream\model.js',
@@ -70,7 +71,7 @@ $studio = @('app.js','audio.js','board.css','board.js','cast.css','composer.js',
     'private-info.js','private-fields.js','private-fields.css','private-text.js',
     'preferences.js','presence.js','presence.css','timeline.css',
     'race.js','Race.LICENSE','race.woff2','replay.css','resize.js','sidecar.css','sidecar.js',
-    'full-talk.js','full-talk.css','talk.js','talk.css','ideas.js','ideas.css',
+    'full-talk.js','full-talk.css','talk.js','talk.css',
     'speech.js','speech.css','stream-safe.js','stream-safe.css','visualizations.css','stream-demo.js','stream-ui.js',
     'stream.html','style.css','T3-Code.LICENSE','timeline.js','ui.js','video.js')
 foreach ($name in $studio) { $required += "public\studio\$name" }
