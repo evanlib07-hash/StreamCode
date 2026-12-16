@@ -8,13 +8,13 @@
 
 ## Install and open
 
-On Windows x64, run **Start Stream Code.cmd** from the checkout. On macOS or Linux, use `sh setup.sh`. The launcher checks for Node.js and Codex. Complete ChatGPT sign-in yourself.
+On Windows x64, run **Start Stream Code.cmd** from the checkout. On macOS or Linux, [clone the preview branch](SETUP.md#macos-desktop) and run `sh setup.sh`. The launcher checks for Node.js and Codex. Complete ChatGPT sign-in yourself.
 
-Download the [Windows x64 installer](<install/Stream Code Setup.exe?raw=1>) or the [macOS disk image](<install/Stream Code for macOS.dmg?raw=1>). From a Windows checkout, `& '.\Install.ps1'` verifies the included checksum and installs the preview. If Windows blocks the unsigned installer, keep your security settings and use the source launcher.
+Download the [Windows x64 installer](<install/Stream Code Setup.exe?raw=1>). From a Windows checkout, `& '.\Install.ps1'` verifies the included checksum and installs the preview. If Windows blocks the unsigned installer, keep your security settings and use the source launcher.
 
 To have a coding agent do the setup, give it access to the private repo and send this line.
 
-> Set up https://github.com/evanlib07-hash/larp-code on my computer and open Main. Follow the repo’s setup instructions and leave any sign-in to me.
+> Set up Stream Code from the `stream-code-preview` branch of https://github.com/evanlib07-hash/larp-code. Follow AGENTS.md, open Main in my desktop session, and leave any sign-in to me.
 
 See [SETUP.md](SETUP.md) for the browser version on other systems, project setup, video prompts and troubleshooting.
 

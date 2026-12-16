@@ -39,10 +39,14 @@
         <div class="target build-component" id="hero-description">
           <p class="lede">Build games with coding agents. Play changes live and share the build on stream.</p>
         </div>
-        <div class="install-grid" id="downloads" role="group" aria-label="Desktop downloads">
+        <div class="install-grid" id="downloads" role="group" aria-label="Get Stream Code">
           <article class="target build-component" id="install-mac">
-            <p>macOS 13+ · Apple silicon and Intel</p>
-            <a class="download" href="../install/Stream%20Code%20for%20macOS.dmg" download><span>Download for macOS</span><span aria-hidden="true">↓</span></a>
+            <p>macOS · Git checkout</p>
+            <button class="download" id="copy-mac-setup" type="button" hidden><span>Copy setup prompt</span></button>
+            <div class="install-help-row">
+              <a class="install-help" href="#mac-setup">Mac setup ↗</a>
+              <span id="copy-mac-status" role="status" data-replay-status></span>
+            </div>
           </article>
           <article class="target build-component" id="install-windows">
             <p>Windows x64 · Desktop installer</p>
@@ -193,13 +197,19 @@
           <h2 id="setup-title">Setup</h2>
         </div>
         <div class="target build-component" id="source-setup">
-          <p class="install-note">Unnotarized macOS preview. Unsigned Windows installer.</p>
-          <div class="git-install">
-            <h3>Get it with Git</h3>
+          <div class="git-install" id="mac-setup">
+            <h3>Set up on Mac</h3>
             <p>Private repo access required.</p>
-            <code>git clone https://github.com/evanlib07-hash/larp-code.git</code>
-            <p>In the checkout, run <code>sh setup.sh</code> on macOS or Linux. On Windows, use <code>Install.ps1</code> to verify and install the app, or <code>Start Stream Code.cmd</code> to open the browser version.</p>
+            <pre><code>git clone --depth 1 --branch stream-code-preview https://github.com/evanlib07-hash/larp-code.git Stream-Code
+cd Stream-Code
+sh setup.sh</code></pre>
+            <p>Main opens in your browser.</p>
+            <details id="mac-prompt-details" data-replay-status>
+              <summary>View agent setup prompt</summary>
+              <textarea id="mac-setup-prompt" aria-label="Agent setup prompt" readonly rows="5">Set up Stream Code on my Mac from https://github.com/evanlib07-hash/larp-code.git. Shallow-clone the stream-code-preview branch into a stable folder. Follow AGENTS.md, run sh setup.sh in my desktop session, and verify Main opens in my browser. Leave sign-in to me and preserve my projects, drafts, and security settings.</textarea>
+            </details>
           </div>
+          <p class="install-note">The Windows installer is unsigned. From a checkout, use <code>Install.ps1</code> to verify and install it or <code>Start Stream Code.cmd</code> to open the browser version.</p>
           <a href="../SETUP.md">Read the setup guide ↗</a>
         </div>
       </div>

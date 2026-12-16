@@ -21,7 +21,7 @@ const crew = [
   ]},
   {name: 'Scout', color: '#dfb4ff', face: '000010000 001111100 011111110 110111011 111010111 111111111 001111100 001000100', jobs: [
     {start: 0, end: 0.8, target: 'skip-build-control', task: 'Style the skip button', diff: '+ Skip build'},
-    {start: 0.8, end: 1.6, target: 'install-mac', task: 'Add the macOS download', diff: '+ Apple silicon · Intel'},
+    {start: 0.8, end: 1.6, target: 'install-mac', task: 'Add Mac source setup', diff: '+ Copy setup prompt'},
     {start: 1.6, end: 2.45, target: 'install-windows', task: 'Add the Windows download', diff: '+ Windows x64 · Setup guide'},
     {start: 4.25, end: 5.4, target: 'workspace-intro', task: 'Introduce the workspace', diff: '+ From prompt to playtest'},
     {start: 6.8, end: 7.8, target: 'install-heading', task: 'Open the setup section', diff: '+ Setup'},
@@ -356,8 +356,23 @@ for (const button of modes.querySelectorAll('button')) {
 }
 
 dock.hidden = false
-for (const link of document.querySelectorAll('a[href="#workspace"], a[href="#downloads"], a[href="#setup"]')) {
+for (const link of document.querySelectorAll('a[href="#workspace"], a[href="#downloads"], a[href="#setup"], a[href="#mac-setup"]')) {
   link.addEventListener('click', () => seek(duration))
 }
+const copyMacSetup = document.querySelector('#copy-mac-setup')
+const macPrompt = document.querySelector('#mac-setup-prompt')
+const copyMacStatus = document.querySelector('#copy-mac-status')
+copyMacSetup.hidden = false
+copyMacSetup.addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(macPrompt.value)
+    copyMacStatus.textContent = 'Copied'
+  } catch {
+    seek(duration)
+    document.querySelector('#mac-prompt-details').open = true
+    macPrompt.focus()
+    macPrompt.select()
+  }
+})
 if (autoReplay || location.hash === '#studio') showGame(true)
 setPlaying(autoReplay)

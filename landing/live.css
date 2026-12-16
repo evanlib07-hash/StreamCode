@@ -27,7 +27,7 @@ body { margin: 0; color: var(--ink); background: var(--bg); font: 15px/1.5 Geist
 a { color: inherit; text-decoration: none; }
 button, input { font: inherit; }
 button { color: inherit; cursor: pointer; }
-a:focus-visible, button:focus-visible, input:focus-visible { outline: 1px solid #86ceff; outline-offset: 3px; }
+a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 1px solid #86ceff; outline-offset: 3px; }
 h1, h2, h3, p, figure { margin: 0; }
 [hidden] { display: none !important; }
 .shell { width: min(1240px, calc(100% - 96px)); margin-inline: auto; }
@@ -212,12 +212,16 @@ video.game-render { height: auto; object-fit: contain; }
   background: #151d15;
   color: var(--lime);
   font: 11px/1.35 var(--mono);
+  text-align: left;
 }
 .install-grid .download:hover { background: #202b21; }
 .install-help { color: var(--muted); font-size: 11px; }
 .install-help:hover { text-decoration: underline; }
+.install-help-row { display: flex; flex-wrap: wrap; gap: 0 6px; }
+#copy-mac-status { color: var(--lime); font-size: 11px; }
 .git-install { margin-block: 17px 10px; }
-.git-install > code {
+#mac-setup { scroll-margin-block: 24px; }
+.git-install pre, #mac-setup-prompt {
   display: block;
   width: fit-content;
   max-width: 100%;
@@ -226,8 +230,12 @@ video.game-render { height: auto; object-fit: contain; }
   background: var(--surface);
   border: 1px solid var(--line);
   overflow-wrap: anywhere;
+  white-space: pre-wrap;
   user-select: all;
 }
+#mac-prompt-details { margin-top: 8px; }
+#mac-prompt-details summary { cursor: pointer; font-size: 13px; }
+#mac-setup-prompt { width: min(100%, 620px); resize: vertical; color: var(--ink); font: inherit; }
 
 .target[data-build="queued"] > :not(.work-overlay),
 .build-component[data-build="working"] :is(img, video, iframe, [data-replay-status]) { visibility: hidden; }

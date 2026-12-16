@@ -23,7 +23,6 @@ const files = new Set([
   '/docs/refinement/video-preview/placing.png',
   '/docs/sidecar.png',
   '/docs/stack.png',
-  '/install/Stream Code for macOS.dmg',
   '/install/Stream Code Setup.exe',
   '/SETUP.md',
   '/Sidecar.html',
@@ -52,6 +51,10 @@ const server = createServer(async (req, res) => {
     let path = decodeURIComponent(req.url.split('?')[0])
     if (path === '/' || ['/landing', '/landing/', '/landing/index.html'].includes(path)) {
       res.writeHead(302, {Location: '/landing/live.html'}).end()
+      return
+    }
+    if (path === '/install/Stream Code for macOS.dmg') {
+      res.writeHead(302, {Location: '/landing/live.html#downloads'}).end()
       return
     }
     if (!files.has(path)) {
