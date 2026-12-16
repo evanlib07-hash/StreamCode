@@ -21,11 +21,11 @@ const crew = [
   ]},
   {name: 'Scout', color: '#dfb4ff', face: '000010000 001111100 011111110 110111011 111010111 111111111 001111100 001000100', jobs: [
     {start: 0, end: 0.8, target: 'skip-build-control', task: 'Style the skip button', diff: '+ Skip build'},
-    {start: 0.8, end: 1.6, target: 'install-mac', task: 'Add Mac desktop download', diff: '+ Download for macOS'},
+    {start: 0.8, end: 1.6, target: 'install-mac', task: 'Add Mac setup options', diff: '+ Set up for MacBook'},
     {start: 1.6, end: 2.45, target: 'install-windows', task: 'Add the Windows download', diff: '+ Windows x64 · Setup guide'},
     {start: 4.25, end: 5.4, target: 'workspace-intro', task: 'Introduce the workspace', diff: '+ From prompt to playtest'},
     {start: 6.8, end: 7.8, target: 'install-heading', task: 'Open the setup section', diff: '+ Setup'},
-    {start: 10.3, end: 12.1, target: 'source-setup', task: 'Add the source setup guide', diff: '+ sh setup.sh · Setup guide'},
+    {start: 10.3, end: 12.1, target: 'source-setup', task: 'Add the Mac setup guide', diff: '+ Mac setup options'},
   ]},
 ]
 
@@ -397,5 +397,29 @@ copyMacSetup.addEventListener('click', async () => {
     macPrompt.select()
   }
 })
+const waitlist = document.querySelector('#mac-waitlist')
+const waitlistStatus = document.querySelector('#mac-waitlist-status')
+waitlist.addEventListener('submit', async event => {
+  event.preventDefault()
+  const button = waitlist.querySelector('button')
+  button.disabled = true
+  waitlistStatus.textContent = 'Joining…'
+  try {
+    const response = await fetch(waitlist.action, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({email: new FormData(waitlist).get('email')}),
+    })
+    const result = await response.json()
+    if (!response.ok || result.ok !== true) throw new Error(result.error)
+    waitlist.reset()
+    waitlistStatus.textContent = 'You’re on the waitlist.'
+  } catch {
+    waitlistStatus.textContent = 'Couldn’t join the waitlist. Please try again.'
+  } finally {
+    button.disabled = false
+  }
+})
+
 if (autoReplay || location.hash === '#studio') showGame(true)
 setPlaying(autoReplay)

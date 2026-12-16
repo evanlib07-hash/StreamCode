@@ -207,8 +207,8 @@ video.game-render { height: auto; object-fit: contain; }
 }
 .install-grid p { color: var(--muted); font-size: 11px; }
 .install a { text-decoration: underline; text-underline-offset: 3px; }
-.install-note, .git-install p { font-size: 13px; }
-.install-grid .download {
+.install-note, .mac-options p { font-size: 13px; }
+.install-grid .download, .mac-options .download {
   display: inline-flex;
   align-items: center;
   justify-content: space-between;
@@ -220,14 +220,39 @@ video.game-render { height: auto; object-fit: contain; }
   font: 11px/1.35 var(--mono);
   text-align: left;
 }
-.install-grid .download:hover { background: #202b21; }
+.install-grid .download:hover, .mac-options .download:hover { background: #202b21; }
 .install-help { color: var(--muted); font-size: 11px; }
 .install-help:hover { text-decoration: underline; }
-.install-help-row { display: flex; flex-wrap: wrap; gap: 0 6px; }
 #copy-mac-status { color: var(--lime); font-size: 11px; }
-.git-install { margin-block: 17px 10px; }
-#mac-setup { scroll-margin-block: 24px; }
-.git-install pre, #mac-setup-prompt {
+#mac-setup { margin-block: 17px; scroll-margin-block: 24px; }
+.mac-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+.mac-options article {
+  padding: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.mac-options p { margin-block: 6px 10px; }
+.mac-options .download { text-decoration: none; cursor: pointer; }
+.mac-options .download[hidden] { display: none; }
+#mac-waitlist { display: grid; gap: 6px; justify-items: start; }
+#mac-waitlist label { font-size: 13px; }
+#mac-waitlist input {
+  width: 100%;
+  min-height: 34px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+#mac-waitlist-status { margin: 0; }
+#mac-waitlist-status:empty { display: none; }
+#mac-setup-prompt {
   display: block;
   width: fit-content;
   max-width: 100%;
@@ -385,7 +410,7 @@ video.game-render { height: auto; object-fit: contain; }
   h1 { font-size: clamp(42px, 11vw, 78px); }
   a, button, summary { touch-action: manipulation; }
   .brand, .masthead nav a, .masthead .finish, .studio-modes button,
-  .studio-footer :is(a, button), .stream-panel a, .install-grid .download {
+  .studio-footer :is(a, button), .stream-panel a, .install-grid .download, .mac-options .download {
     display: inline-flex;
     align-items: center;
     min-height: 44px;

@@ -41,11 +41,8 @@
         </div>
         <div class="install-grid" id="downloads" role="group" aria-label="Get Stream Code">
           <article class="target build-component" id="install-mac">
-            <p>macOS · Desktop app</p>
-            <a class="download" href="../install/Stream%20Code%20for%20macOS.dmg" download><span>Download for macOS</span><span aria-hidden="true">↓</span></a>
-            <div class="install-help-row">
-              <a class="install-help" href="#mac-setup">Mac setup ↗</a>
-            </div>
+            <p>macOS</p>
+            <a class="download" href="#mac-setup"><span>Set up for MacBook</span><span aria-hidden="true">↓</span></a>
           </article>
           <article class="target build-component" id="install-windows">
             <p>Windows x64 · Desktop installer</p>
@@ -196,20 +193,35 @@
           <h2 id="setup-title">Setup</h2>
         </div>
         <div class="target build-component" id="source-setup">
-          <div class="git-install" id="mac-setup">
-            <h3>Set up on Mac</h3>
-            <p>Open the downloaded disk image and drag Stream Code into Applications. Open Stream Code from Applications.</p>
-            <h4>Run from source</h4>
-            <pre><code>git clone --depth 1 --branch stream-code-preview https://github.com/evanlib07-hash/StreamCode.git Stream-Code
-cd Stream-Code
-sh setup.sh</code></pre>
-            <p>Main opens in your browser.</p>
-            <details id="mac-prompt-details" data-replay-status>
-              <summary>View source setup prompt for your agent</summary>
-              <button id="copy-mac-setup" type="button" hidden>Copy setup prompt</button>
-              <span id="copy-mac-status" role="status" data-replay-status></span>
-              <textarea id="mac-setup-prompt" aria-label="Agent setup prompt" readonly rows="5">Set up Stream Code on my Mac from https://github.com/evanlib07-hash/StreamCode.git. Shallow-clone the stream-code-preview branch into a stable folder. Follow AGENTS.md, run sh setup.sh in my local Mac desktop session, and verify Main opens in my browser. Leave sign-in to me and preserve my projects, drafts, and security settings.</textarea>
-            </details>
+          <div id="mac-setup">
+            <h3>Set up for MacBook</h3>
+            <div class="mac-options">
+              <article>
+                <h4>Try it locally with your agent</h4>
+                <p>Paste the setup prompt into an agent running on your Mac. It will open Stream Code in your browser.</p>
+                <button class="download" id="copy-mac-setup" type="button" hidden>Copy setup prompt</button>
+                <span id="copy-mac-status" role="status" data-replay-status></span>
+                <details id="mac-prompt-details">
+                  <summary>View setup prompt</summary>
+                  <textarea id="mac-setup-prompt" aria-label="Agent setup prompt" readonly rows="5">Set up Stream Code on my Mac from https://github.com/evanlib07-hash/StreamCode.git. Shallow-clone the stream-code-preview branch into a stable folder. Follow AGENTS.md, run sh setup.sh in my local Mac desktop session, and verify Main opens in my browser. Leave sign-in to me and preserve my projects, drafts, and security settings.</textarea>
+                </details>
+              </article>
+              <article>
+                <h4>Install the desktop app</h4>
+                <p>Open the disk image and drag Stream Code into Applications. This preview isn’t notarized. If macOS blocks the first launch, review the warning in System Settings → Privacy &amp; Security. Choose Open Anyway if you trust the download.</p>
+                <a class="download" href="../install/Stream%20Code%20for%20macOS.dmg" download>Download native app</a>
+              </article>
+              <article>
+                <h4>Prefer to wait?</h4>
+                <p>Get an email when the next Mac beta is ready.</p>
+                <form id="mac-waitlist" method="post" action="/api/waitlist">
+                  <label for="mac-waitlist-email">Email address</label>
+                  <input id="mac-waitlist-email" name="email" type="email" autocomplete="email" maxlength="254" required>
+                  <button class="download" type="submit">Join the waitlist</button>
+                  <p id="mac-waitlist-status" role="status" data-replay-status></p>
+                </form>
+              </article>
+            </div>
           </div>
           <p class="install-note">The Windows installer is unsigned. From a checkout, use <code>Install.ps1</code> to verify and install it or <code>Start Stream Code.cmd</code> to open the browser version.</p>
           <a href="../SETUP.md">Read the setup guide ↗</a>
