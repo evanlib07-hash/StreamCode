@@ -12,9 +12,9 @@ On Windows x64, run **Start Stream Code.cmd** from the checkout. On macOS or Lin
 
 Download the [Windows x64 installer](<install/Stream Code Setup.exe?raw=1>). From a Windows checkout, `& '.\Install.ps1'` verifies the included checksum and installs the preview. If Windows blocks the unsigned installer, keep your security settings and use the source launcher.
 
-To have a coding agent do the setup, give it access to the private repo and send this line.
+To have a coding agent do the setup, send this prompt from a session running on your Mac.
 
-> Set up Stream Code from the `stream-code-preview` branch of https://github.com/evanlib07-hash/larp-code. Follow AGENTS.md, open Main in my desktop session, and leave any sign-in to me.
+> Set up Stream Code from the `stream-code-preview` branch of https://github.com/evanlib07-hash/StreamCode. Follow AGENTS.md, open Main in my desktop session, and leave any sign-in to me.
 
 See [SETUP.md](SETUP.md) for the browser version on other systems, project setup, video prompts and troubleshooting.
 

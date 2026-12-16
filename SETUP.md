@@ -6,10 +6,10 @@ Open [Stream Code Setup.exe](<install/Stream Code Setup.exe?raw=1>) on Windows x
 
 ## macOS desktop
 
-On Mac, clone the private preview branch and open Main with the source launcher. Your GitHub account or coding agent needs access to the repository.
+On Mac, clone the preview branch and open Main with the source launcher.
 
 ```sh
-git clone --depth 1 --branch stream-code-preview https://github.com/evanlib07-hash/larp-code.git Stream-Code
+git clone --depth 1 --branch stream-code-preview https://github.com/evanlib07-hash/StreamCode.git Stream-Code
 cd Stream-Code
 sh setup.sh
 ```
