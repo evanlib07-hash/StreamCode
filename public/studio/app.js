@@ -252,6 +252,10 @@ function accountDialog(){
  }
  appendButton(content,'Reconnect',async()=>{try{await api('connect');sheet.close();refresh(true)}catch(e){content.append(node('p',alertText(e),'notice'))}})
  if(data.claudeCode&&name()){
+  if(data.claudeTerminal){
+   appendButton(content,'Open Claude Code',showClaude)
+   return
+  }
   content.append(node('p','Use your Claude subscription in Claude Code. Terminal opens in the current project.'))
   const status=node('p','','notice');status.setAttribute('role','status');status.hidden=true
   const launch=appendButton(content,'Open Claude Code',async()=>{
@@ -264,6 +268,20 @@ function accountDialog(){
  }
 }
 $('#connection').onclick=$('#account').onclick=accountDialog
+let claude
+const claudeButton=appendButton(streamHeader.querySelector('.lc-right'),'Claude Code',showClaude,'lc-claude')
+claudeButton.hidden=true
+async function showClaude(){
+ if(lab||privacy.enabled||!name())return
+ const selected=project
+ if(sheet.open)sheet.close()
+ try{
+  claude??=import('/terminal/panel.js').then(({claudePanel})=>claudePanel({api,report:toast,connect:(id,signal)=>
+   fetch('/api/claude-terminal-stream',{method:'POST',headers:{'content-type':'application/json','x-studio':header},body:JSON.stringify({id}),signal})}))
+  const panel=await claude
+  if(selected===project)await panel.open(selected)
+ }catch(error){claude=null;toast(alertText(error))}
+}
 function projectDialog(createOnly=false){
  openSheet(createOnly?'New project':'Project folder')
  if(!createOnly&&name())content.append(node('p','Working in '+name().name),node('code',name().path))
@@ -834,6 +852,7 @@ function render(){
  $('#connection').hidden=false;$('#connection').title=ready()?'ChatGPT connected':'Connect ChatGPT'
  $('#connection').textContent=lab?'Preview':ready()?'ChatGPT':a.state==='connecting'?'Connecting…':'Sign in'
  $('#connection').classList.toggle('ready',ready())
+ claudeButton.hidden=lab||!data.claudeTerminal||privacy.enabled
  if(!streamEnabled)updateProgress(s?.events?.at(-1)?.task)
  renderQueue()
  warning();decision(s?.request);messages()

@@ -6,7 +6,7 @@ For this preview, use [the source launcher](#source-checkout). The bundled insta
 
 ## macOS desktop
 
-For a direct download, open [Stream Code for macOS](<install/Stream Code for macOS.dmg>) and drag **Stream Code** to **Applications**. The preview disk image includes the workspace for Apple silicon and Intel Macs and requires macOS 13 or later. The app is locally signed and isn’t notarized. To rebuild the disk image on a Mac with Xcode Command Line Tools, run `sh packaging/build-mac.sh`.
+For a direct download, open [Stream Code for macOS](<install/Stream Code for macOS.dmg>) and drag **Stream Code** to **Applications**. The preview disk image includes the workspace for Apple silicon and Intel Macs and requires macOS 13 or later. The app is locally signed and isn’t notarized. To rebuild the disk image on a Mac with Xcode Command Line Tools, run `npm ci` followed by `sh packaging/build-mac.sh`.
 
 To build an app tied to your source checkout, use macOS 13 or later with Xcode Command Line Tools installed. Run `xcode-select --install` first if you need the tools. Quit any older Stream Code window after saving drafts, then run these commands from the repository root.
 
@@ -110,7 +110,7 @@ For recording, use a browser that supports the selected source, such as desktop 
 
 Codex manages your ChatGPT sign-in. If prompted, use the account button in Stream Code and complete sign-in in your own browser. Keep credentials out of agent messages. If your CLI uses an API key, switch to ChatGPT with `codex login` and reconnect. The launcher only checks sign-in status. It sends no prompts.
 
-On macOS, install [Claude Code](https://code.claude.com/docs/en/setup), select a project, then choose **Account and settings → Open Claude Code**. The official CLI opens in Terminal in that project folder. Choose your Claude subscription when Claude Code asks you to sign in. Enter prompts and review approvals in Terminal.
+On macOS, install [Claude Code](https://code.claude.com/docs/en/setup), select a project, then choose **Claude Code** in Main. The official CLI opens in a terminal inside Stream Code. Use Claude Code's own sign-in to connect your subscription. From a source checkout, run `npm ci` to enable the in-app terminal. The account menu can open Claude Code in macOS Terminal when the in-app terminal is unavailable.
 
 ## Options
 

@@ -7,8 +7,7 @@ import {promisify} from 'node:util'
 const run=promisify(execFile)
 const quote=value=>"'"+value.replaceAll("'","'\"'\"'")+"'"
 
-export async function openClaudeCode(project,{env=process.env,userHome=homedir(),open=script=>
- run('/usr/bin/open',['-b','com.apple.Terminal',script],{timeout:10000})}={}){
+export function claudeBinary(env=process.env,userHome=homedir()){
  const folders=[join(userHome,'.local','bin'),...(env.PATH||'').split(delimiter)]
  const binary=folders.filter(isAbsolute).map(folder=>join(folder,'claude')).find(file=>{
   try{
@@ -17,6 +16,12 @@ export async function openClaudeCode(project,{env=process.env,userHome=homedir()
   }catch{return false}
  })
  if(!binary)throw Error('Install the Claude Code CLI from Anthropic, then try again.')
+ return binary
+}
+
+export async function openClaudeCode(project,{env=process.env,userHome=homedir(),open=script=>
+ run('/usr/bin/open',['-b','com.apple.Terminal',script],{timeout:10000})}={}){
+ const binary=claudeBinary(env,userHome)
  const directory=mkdtempSync(join(tmpdir(),'stream-code-claude-'))
  const script=join(directory,'Claude Code.command')
  try{

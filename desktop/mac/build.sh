@@ -37,6 +37,26 @@ if [ "$portable" = true ]; then
       mkdir -p "$runtime/$(dirname "$file")"
       cp "$REPO/$file" "$runtime/$file"
     done
+  deps="$REPO/node_modules"
+  if [ ! -f "$deps/node-pty/prebuilds/darwin-arm64/pty.node" ] || [ ! -f "$deps/node-pty/prebuilds/darwin-x64/pty.node" ] ||
+     [ ! -f "$deps/@xterm/xterm/lib/xterm.mjs" ] || [ ! -f "$deps/@xterm/addon-fit/lib/addon-fit.mjs" ]; then
+    echo "Run npm ci before building the macOS disk image." >&2
+    exit 1
+  fi
+  modules="$runtime/node_modules"
+  mkdir -p "$modules/node-pty/prebuilds" "$modules/@xterm/xterm/lib" "$modules/@xterm/xterm/css" "$modules/@xterm/addon-fit/lib"
+  cp -R "$deps/node-pty/lib" "$deps/node-pty/package.json" "$deps/node-pty/LICENSE" "$modules/node-pty/"
+  cp -R "$deps/node-pty/prebuilds/darwin-arm64" "$deps/node-pty/prebuilds/darwin-x64" "$modules/node-pty/prebuilds/"
+  cp "$deps/@xterm/xterm/lib/xterm.mjs" "$modules/@xterm/xterm/lib/"
+  cp "$deps/@xterm/xterm/css/xterm.css" "$modules/@xterm/xterm/css/"
+  cp "$deps/@xterm/xterm/LICENSE" "$modules/@xterm/xterm/"
+  cp "$deps/@xterm/addon-fit/lib/addon-fit.mjs" "$modules/@xterm/addon-fit/lib/"
+  cp "$deps/@xterm/addon-fit/LICENSE" "$modules/@xterm/addon-fit/"
+  for arch in darwin-arm64 darwin-x64; do
+    native="$modules/node-pty/prebuilds/$arch"
+    chmod +x "$native/spawn-helper"
+    codesign --force --sign - "$native/spawn-helper" "$native/pty.node"
+  done
 else
   compile "$(uname -m)" "$BUNDLE/Contents/MacOS/StreamCode"
   printf '%s\n' "$REPO" > "$BUNDLE/Contents/Resources/checkout"

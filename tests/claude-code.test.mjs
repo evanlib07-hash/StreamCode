@@ -5,7 +5,9 @@ import {existsSync,mkdirSync,mkdtempSync,realpathSync,rmSync,writeFileSync} from
 import {tmpdir} from 'node:os'
 import {dirname,join} from 'node:path'
 import {openClaudeCode} from '../adapters/claude-code.mjs'
+import {createClaudeTerminals} from '../adapters/claude-terminal.mjs'
 import {serveStudio} from '../studio.mjs'
+import {EventEmitter} from 'node:events'
 
 function workspace(t){
  const root=mkdtempSync(join(tmpdir(),'stream-code-claude-test-'))
@@ -45,4 +47,41 @@ test('Claude launcher accepts only a registered project on the protected Studio 
  assert.deepEqual(launches,[])
  assert.equal((await send('claude-code',{project:project.id,path:root})).status,200)
  assert.deepEqual(launches,[project.path])
+})
+
+test('in-app Claude terminal forwards input, resizes and cleans up on disconnect',t=>{
+ const project=workspace(t),writes=[],events=[]
+ let output,killed=false
+ const terminals=createClaudeTerminals((binary,args,options)=>{
+  assert.equal(binary,'/official/claude')
+  assert.deepEqual(args,[])
+  assert.equal(options.cwd,project)
+  assert.equal(options.cols,90)
+  return {
+   write(input){events.push(input)},
+   resize(cols,rows){events.push([cols,rows])},
+   onData(listener){output=listener},
+   onExit(){},
+   kill(){killed=true}
+  }
+ },()=>'/official/claude')
+ t.after(()=>terminals.close())
+ const {id}=terminals.start(project,{cols:90,rows:25})
+ output('ready')
+ const stream=Object.assign(new EventEmitter(),{
+  writeHead(status){assert.equal(status,200)},
+  flushHeaders(){},
+  write(line){writes.push(JSON.parse(line))},
+  end(){},
+  writableLength:0
+ })
+ terminals.attach(id,stream)
+ terminals.action({id,input:'\u0003'})
+ terminals.action({id,cols:111,rows:32})
+ output('next')
+ assert.deepEqual(writes,[{text:'ready'},{text:'next'}])
+ assert.deepEqual(events,['\u0003',[111,32]])
+ stream.emit('close')
+ assert.equal(killed,true)
+ assert.throws(()=>terminals.action({id,input:'anything'}),/ended/)
 })

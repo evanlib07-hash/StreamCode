@@ -150,6 +150,8 @@ summary::-webkit-details-marker{display:none}
 #controls #send:enabled:hover{filter:brightness(1.1)}
 #controls #stop{color:var(--fg);background:var(--active)}
 #stop svg{fill:currentColor}
+.stream-safe .lc-claude,.full-talk .lc-claude{display:none}
+@media(max-width:734px){.lc-claude{display:none}}
 .model-trigger,.mp-label,.model-trigger i,.mp-search,.mp-row,.mp-foot{display:flex;align-items:center}
 #controls .model-trigger{width:auto;min-width:0;padding:6px 8px;gap:6px;border-radius:var(--ctl-radius);font-size:13px}
 .model-trigger:hover,.model-trigger[aria-expanded=true]{background:#ffffff0d}
