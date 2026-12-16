@@ -20,9 +20,9 @@ See [SETUP.md](SETUP.md) for the browser version on other systems, project setup
 
 ## Try Main
 
-![Six active agent cards, a neon racer, a masked prompt and live usage counters](marketing/intro/out/stream-code-intro.gif)
+![Three agents build a neon racer, six agent cards update and a private prompt stays masked](marketing/intro/out/stream-code-intro.gif)
 
-Watch the 15-second intro in [landscape](marketing/intro/out/stream-code-intro-nourl.mp4?raw=1) or [portrait](marketing/intro/out/stream-code-intro-vertical-nourl.mp4?raw=1). The [edit with a URL placeholder](marketing/intro/out/stream-code-intro.mp4?raw=1) is ready to customize. The private cut uses “Vintage Vuitton” by earfzilla. Check music permissions before publishing. See the [render notes](marketing/intro/NOTES.md) to replace the track or change the end card.
+Watch the 17-second intro in [landscape](marketing/intro/out/stream-code-intro-nourl.mp4?raw=1) or [portrait](marketing/intro/out/stream-code-intro-vertical-nourl.mp4?raw=1). The [edit with a URL placeholder](marketing/intro/out/stream-code-intro.mp4?raw=1) is ready to customize. The original instrumental is generated with the video. See the [render notes](marketing/intro/NOTES.md) to make 4K masters or change the end card.
 
 - In an agent preview, click the game to play and use **Watch demo** to return to automatic playback. Hover a version to watch its clip, click it for a larger view, or select **Play build** to watch the whole sequence.
 - Download [Stream Code Replay.html](Stream%20Code%20Replay.html?raw=1) and open it locally. This sample is simulated and uses no account or model tokens.
