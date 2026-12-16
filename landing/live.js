@@ -437,29 +437,31 @@ for (const platform of ['mac', 'windows']) {
     }
   })
 }
-const waitlist = document.querySelector('#mac-waitlist')
-const waitlistStatus = document.querySelector('#mac-waitlist-status')
-waitlist.addEventListener('submit', async event => {
-  event.preventDefault()
-  const button = waitlist.querySelector('button')
-  button.disabled = true
-  waitlistStatus.textContent = 'Joining…'
-  try {
-    const response = await fetch(waitlist.action, {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({email: new FormData(waitlist).get('email')}),
-    })
-    const result = await response.json()
-    if (!response.ok || result.ok !== true) throw new Error(result.error)
-    waitlist.reset()
-    waitlistStatus.textContent = 'You’re on the waitlist.'
-  } catch {
-    waitlistStatus.textContent = 'Couldn’t join the waitlist. Please try again.'
-  } finally {
-    button.disabled = false
-  }
-})
+for (const platform of ['mac', 'windows']) {
+  const waitlist = document.querySelector(`#${platform}-waitlist`)
+  const waitlistStatus = document.querySelector(`#${platform}-waitlist-status`)
+  waitlist.addEventListener('submit', async event => {
+    event.preventDefault()
+    const button = waitlist.querySelector('button')
+    button.disabled = true
+    waitlistStatus.textContent = 'Joining…'
+    try {
+      const response = await fetch(waitlist.action, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({email: new FormData(waitlist).get('email'), platform}),
+      })
+      const result = await response.json()
+      if (!response.ok || result.ok !== true) throw new Error(result.error)
+      waitlist.reset()
+      waitlistStatus.textContent = 'You’re on the waitlist.'
+    } catch {
+      waitlistStatus.textContent = 'Couldn’t join the waitlist. Please try again.'
+    } finally {
+      button.disabled = false
+    }
+  })
+}
 
 if (autoReplay || location.hash === '#studio') showGame(true)
 setPlaying(autoReplay)

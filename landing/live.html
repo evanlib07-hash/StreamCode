@@ -278,6 +278,24 @@
                   <div class="command"><code>&amp; '.\Start Stream Code.cmd' --browser</code></div>
                 </div>
               </section>
+              <section class="mac-option" aria-labelledby="windows-waitlist-title">
+                <div>
+                  <h4 id="windows-waitlist-title">Prefer to wait for the official app?</h4>
+                  <p class="mac-description">Leave your email for the next Windows beta.</p>
+                  <form id="windows-waitlist" method="post" action="/api/waitlist">
+                    <div class="mac-field">
+                      <label for="windows-waitlist-email">Email address</label>
+                      <input id="windows-waitlist-email" name="email" type="email" autocomplete="email" maxlength="254" placeholder="you@example.com" required>
+                    </div>
+                    <div class="mac-controls"><button class="mac-primary" type="submit">Join the waitlist</button></div>
+                    <p id="windows-waitlist-status" class="mac-status" role="status"></p>
+                  </form>
+                </div>
+                <div class="mac-visual">
+                  <div class="window-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="window-name">Stream Code beta</span></div>
+                  <div class="mail-flow"><strong>Windows beta invitation</strong><span>Look for an email when the next build is ready.</span></div>
+                </div>
+              </section>
             </div>
           </div>
           <a href="../SETUP.md">Read the setup guide ↗</a>
