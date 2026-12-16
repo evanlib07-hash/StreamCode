@@ -166,9 +166,7 @@ h1 { position: relative; margin: 17px 0; font: 650 clamp(47px, 4.55vw, 74px)/.98
 video.game-render { height: auto; object-fit: contain; }
 
 .features { padding-bottom: 30px; }
-.features h2 { margin-bottom: 9px; font-size: clamp(32px, 4vw, 50px); letter-spacing: -.055em; line-height: 1.05; }
-.workspace-summary { max-width: 620px; margin-bottom: 19px; }
-.workspace-summary, .feature-copy p { color: var(--muted); }
+.feature-copy p { color: var(--muted); }
 .feature-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
 .feature-grid article { display: grid; grid-template-rows: auto 1fr; background: var(--surface); border: 1px solid var(--line); }
 .feature-copy { padding: 20px; }
