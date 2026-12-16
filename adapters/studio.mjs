@@ -18,7 +18,7 @@ function projectInfo(p){
 const msg=error=>redact(error?.message||'Could not complete the request.').slice(0,800)
 const limited=limits=>limits?{primary:limits.primary,secondary:limits.secondary}:null
 const field=(s,n=200)=>typeof s==='string'?s.trim().slice(0,n):''
-const summary=({id,project,title,status,updatedAt,model,mode,effort,provider})=>({id,project,title,status,updatedAt,model,mode,effort,provider})
+const summary=({id,project,title,status,updatedAt,model,mode,effort,provider,claudeModel})=>({id,project,title,status,updatedAt,model,mode,effort,provider,claudeModel})
 function transcript(messages){
  const lines=[]
  let size=0
@@ -205,13 +205,22 @@ const PREVIEW_GUIDE=[
  'Around every test pass call preview_test with action "start" and a short note like “Testing the double jump”, then action "stop" as soon as you finish, including after errors. The lead checks preview_errors, fixes issues, ships the integration and inspects the result.'
 ].join('\n')
 
-export function createStudio({home,projectsDir,transport=codexRPC,launchClaude,claudeChat}){
+export function createStudio({home,projectsDir,transport=codexRPC,launchClaude,claudeChat,loadClaudeModels}){
  mkdirSync(home,{recursive:true})
  const db=join(home,'chats.json')
  let disk=existsSync(db)?JSON.parse(readFileSync(db,'utf8')):{projects:[],sessions:[]}
  const projects=disk.projects,sessions=new Map(disk.sessions.map(s=>[s.id,s]))
  const runtime=new Map(),owners=new Map(),requests=new Map(),queues=new Map(),steering=new Set(),held=new WeakSet()
  const claudeRuns=new Map()
+ let claudeModels=[],claudeModelsAt=0,loadingClaudeModels
+ async function claudeCatalog(){
+  requireThat(loadClaudeModels,'Claude model discovery is unavailable.')
+  if(Date.now()-claudeModelsAt<300000)return {models:claudeModels}
+  loadingClaudeModels??=Promise.resolve().then(()=>loadClaudeModels(home)).then(models=>{
+   claudeModels=models;claudeModelsAt=Date.now();return {models}
+  }).finally(()=>{loadingClaudeModels=null})
+  return loadingClaudeModels
+ }
  // Preview processes can be shared by several chats. Their stop keys never
  // leave this map for chat history, UI state or the broadcast feed.
  const previews=new Map()
@@ -544,7 +553,10 @@ export function createStudio({home,projectsDir,transport=codexRPC,launchClaude,c
   if(provider==='claude'){
    requireThat(claudeChat,'Install Claude Code and connect your Claude subscription to continue.')
    requireThat(!prompt.labels.some(file=>file.audio),'Claude accepts the clip frames and a transcript. Reopen the clip to transcribe it locally.')
-   return
+   if(!model)return
+   const choice=claudeModels.find(entry=>entry.id===model)
+   requireThat(choice,'Choose an available Claude model.')
+   return choice
   }
   return chooseModel(model,prompt)
  }
@@ -560,7 +572,8 @@ export function createStudio({home,projectsDir,transport=codexRPC,launchClaude,c
   const choice=chooseProvider(provider,model,prompt)
   const {text,labels,input}=prompt
   const s=previous||{id:randomUUID(),project:p.id,title:(text||labels[0].name).replace(/\s+/g,' ').slice(0,64),createdAt:Date.now(),messages:[],events:[],threadId:null}
-  if(choice){s.model=choice.id;s.effort=choice.efforts.includes(effort)?effort:choice.effort}
+  if(provider==='claude')s.claudeModel=choice?.id||''
+  else if(choice){s.model=choice.id;s.effort=choice.efforts.includes(effort)?effort:choice.effort}
   s.mode=mode;s.provider=provider
   const unseen=s.messages.slice(s.codexHistoryOffset||0)
   const history=provider==='claude'?transcript(s.messages):unseen.some(m=>m.provider==='claude')?transcript(unseen):''
@@ -594,7 +607,7 @@ export function createStudio({home,projectsDir,transport=codexRPC,launchClaude,c
   })
   let error
   try{
-   await claudeChat({cwd:p.path,history,input,mode:s.mode,controller,approve,onText:text=>{
+   await claudeChat({cwd:p.path,history,input,mode:s.mode,model:s.claudeModel,controller,approve,onText:text=>{
     if(controller.signal.aborted||claudeRuns.get(s.id)!==controller)return
     if(!reply){reply={role:'assistant',provider:'claude',text:''};s.messages.push(reply)}
     reply.text=text;changed(s)
@@ -655,6 +668,7 @@ export function createStudio({home,projectsDir,transport=codexRPC,launchClaude,c
  }
  async function action(method,body={}){
   if(method==='state')return state(body)
+  if(method==='claude-models')return claudeCatalog()
   if(method==='project')return project(body)
   if(method==='claude-code'){
    requireThat(launchClaude,'The Claude Code launcher is available on macOS.')

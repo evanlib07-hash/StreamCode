@@ -8,7 +8,7 @@ import {execFile} from 'node:child_process'
 import {promisify} from 'node:util'
 import {createStudio} from './adapters/studio.mjs'
 import {openClaudeCode} from './adapters/claude-code.mjs'
-import {runClaudeChat} from './adapters/claude-chat.mjs'
+import {listClaudeModels,runClaudeChat} from './adapters/claude-chat.mjs'
 import {createSpeech} from './adapters/dictation.mjs'
 import {redact} from './shared/safe.js'
 
@@ -69,7 +69,7 @@ export async function serveStudio({port=0,home,projectsDir,transport,launchClaud
  const instance=studioInstance(root,home)
  projectsDir??=isolatedDir()?join(isolatedDir(),'Projects'):
   process.env.LARP_PROJECTS_DIR||join(installed?dataDir():root,'Projects')
- const studio=createStudio({home,projectsDir,transport,launchClaude,claudeChat})
+ const studio=createStudio({home,projectsDir,transport,launchClaude,claudeChat,loadClaudeModels:claudeChat?listClaudeModels:null})
  const speech=createSpeech(join(home,'..','speech-models'))
  const nonce=key()
  // The desktop launchers can share a detached Studio. Track workspace

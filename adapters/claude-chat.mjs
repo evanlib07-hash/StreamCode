@@ -4,7 +4,28 @@ const readTools=['Read','Glob','Grep']
 const writeTools=['Edit','Write','Bash']
 const notice='Use the preceding transcript as conversation context. Answer the final user request.'
 
-export async function runClaudeChat({cwd,history,input,controller,mode,approve,onText}){
+export async function listClaudeModels(cwd){
+ const binary=claudeBinary()
+ await claudeSubscription(binary)
+ const {query}=await import('@anthropic-ai/claude-agent-sdk')
+ const controller=new AbortController()
+ const timer=setTimeout(()=>controller.abort(),10000)
+ async function* noPrompt(){
+  if(!controller.signal.aborted)await new Promise(resolve=>controller.signal.addEventListener('abort',resolve,{once:true}))
+ }
+ const session=query({prompt:noPrompt(),options:{
+  cwd,pathToClaudeCodeExecutable:binary,abortController:controller,
+  persistSession:false,tools:[],settingSources:[],strictMcpConfig:true
+ }})
+ try{
+  return (await session.supportedModels()).filter(m=>m.value&&m.value!=='default')
+   .map(m=>({id:m.value,name:m.displayName||m.value}))
+ }finally{
+  controller.abort();session.close();clearTimeout(timer)
+ }
+}
+
+export async function runClaudeChat({cwd,history,input,controller,mode,model,approve,onText}){
  const binary=claudeBinary()
  await claudeSubscription(binary)
  if(controller.signal.aborted)return
@@ -25,7 +46,7 @@ export async function runClaudeChat({cwd,history,input,controller,mode,approve,o
  }
  let full='',partial='',finished=false
  const messages=query({prompt:prompt(),options:{
-  pathToClaudeCodeExecutable:binary,cwd,abortController:controller,
+  pathToClaudeCodeExecutable:binary,cwd,abortController:controller,model:model||undefined,
   persistSession:false,includePartialMessages:true,settingSources:[],strictMcpConfig:true,
   tools,allowedTools:readTools,permissionMode:'default',
   hooks:{PreToolUse:[{timeout:300,hooks:[async(event,id,{signal})=>{

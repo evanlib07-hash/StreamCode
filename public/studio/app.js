@@ -28,7 +28,7 @@ let header=document.querySelector('[name=studio]').content
 let stale=false,reconnecting=false,reopenWorkspace
 const board=studioBoard($('#board')),studio=$('#studio'),box=$('#prompt'),sheet=$('#sheet'),content=$('#sheetBody')
 let id=lab?mock.initial:location.hash.slice(1),project=lab?'harbor':storage.getItem('project'),data={},s=null,revision=0,epoch=0,busy=false,toastTimer,pollTimer,err='',lastPrompt='',lastDecision,lastNav,lastChoice
-let codingAgent='codex',agentOwner
+let codingAgent='codex',agentOwner,claudeModel='',claudeModels=[],claudeModelsAt=0,claudeModelsPending,claudeModelsError=''
 const isActive=()=>['running','stopping'].includes(s?.status)
 const tablet=matchMedia('(max-width:1010px)'),small=matchMedia('(max-width:850px)')
 const drafts=new Map(),queuedDrafts=new Map(),closed=new Set()
@@ -266,11 +266,24 @@ function accountDialog(){
 }
 $('#connection').onclick=$('#account').onclick=accountDialog
 const canUseClaude=()=>!lab&&!!data.claudeChat
+function loadClaudeModels(){
+ if(!canUseClaude()||claudeModelsPending||Date.now()-claudeModelsAt<300000)return
+ claudeModelsError=''
+ claudeModelsPending=api('claude-models').then(({models})=>{
+  claudeModels=models
+  claudeModelsAt=Date.now()
+  if(!models.some(model=>model.id===claudeModel))claudeModel=''
+ }).catch(error=>{claudeModelsError=alertText(error)}).finally(()=>{
+  claudeModelsPending=null;picker.sync()
+ })
+ picker.sync()
+}
 function selectAgent(agent){
  codingAgent=agent==='claude'&&canUseClaude()?'claude':'codex'
  agentOwner=id||project
  if(codingAgent==='claude'&&access.params().mode==='auto')access.restore('edit')
- picker.sync();renderInputs();box.focus()
+ if(codingAgent==='claude')loadClaudeModels()
+ picker.sync();renderInputs()
 }
 function projectDialog(createOnly=false){
  openSheet(createOnly?'New project':'Project folder')
@@ -366,14 +379,17 @@ $('#usage').onclick=()=>lab?showBoard(true,'activity'):setStreaming(true)
 $('#new').onclick=$('#quickNew').onclick=()=>switchTo('',project)
 function switchTo(chat,pid,moveDraft=false){
  voice.clear();access.restore('auto')
- const current={text:box.value,files:paper,keptDraft,provider:codingAgent}
+ const current={text:box.value,files:paper,keptDraft,provider:codingAgent,claudeModel}
  if(moveDraft)drafts.delete(id||project)
  else drafts.set(id||project,current)
  id=chat;project=pid;revision=0;s=null;lastChoice=null;lastDecision=null;lastNav=null;loading=true;modeOwner=null
  updateStream()
  if(!lab)history.replaceState(null,'',location.pathname+(streamEnabled?'?stream=1':'?stream=0')+(id?'#'+id:''))
  const draft=moveDraft?current:drafts.get(id||project)
- agentOwner=draft?id||project:null;codingAgent=draft?.provider==='claude'&&canUseClaude()?'claude':'codex';picker.sync()
+ agentOwner=draft?id||project:null;codingAgent=draft?.provider==='claude'&&canUseClaude()?'claude':'codex'
+ claudeModel=draft?.claudeModel??storage.getItem(preference('claude-model'))??''
+ if(codingAgent==='claude')loadClaudeModels()
+ picker.sync()
  keptDraft=!moveDraft&&!!draft?.keptDraft
  box.value=draft?.text||'';paper=draft?.files||[];files();resize()
  $('#conversation').replaceChildren();$('#patches')?.remove();$('#decision').hidden=true;$('#pending').hidden=true;queueCount.hidden=true;queueView=null
@@ -463,7 +479,11 @@ function efforts(effort){
 }
 const selectedModel=()=>codingAgent==='claude'?{audio:false}:data.models?.find(m=>m.id===$('#model').value)
 const picker=modelPicker({trigger:$('#modelPick'),model:$('#model'),effort:$('#effort'),
- agents:{available:canUseClaude,current:()=>codingAgent,select:selectAgent}})
+ agents:{available:canUseClaude,current:()=>codingAgent,select:selectAgent,
+  models:()=>[{value:'',label:'Claude default'},...claudeModels.map(m=>({value:m.id,label:m.name}))],
+  model:()=>claudeModel,chooseModel:value=>{claudeModel=value;storage.setItem(preference('claude-model'),value);picker.sync()},
+  modelStatus:()=>claudeModelsPending?'Loading Claude models…':claudeModelsError,
+  refreshModels:loadClaudeModels}})
 $('#model').onchange=()=>{storage.setItem(preference('model'),$('#model').value);efforts();renderInputs();renderQueue()}
 $('#effort').addEventListener('change',renderQueue)
 function controls(){
@@ -471,7 +491,9 @@ function controls(){
  if(modeOwner!==current){access.restore(s?.mode);modeOwner=current}
  if(agentOwner!==current){
   agentOwner=current;codingAgent=s?.provider==='claude'&&canUseClaude()?'claude':'codex'
+  claudeModel=s?.claudeModel??storage.getItem(preference('claude-model'))??''
   if(codingAgent==='claude'&&access.params().mode==='auto')access.restore('edit')
+  if(codingAgent==='claude')loadClaudeModels()
   picker.sync()
  }
  const list=data.models
@@ -598,7 +620,7 @@ $('#compose').onsubmit=async e=>{
  if((e.submitter||$('#send')).disabled)return
  const text=box.value,initial=id,initialProject=project
  const queueing=isActive(),sending=paper
- const model=$('#model').value,allowAudio=selectedModel()?.audio
+ const model=codingAgent==='claude'?claudeModel:$('#model').value,allowAudio=selectedModel()?.audio
  // Switching models can change how a clip is delivered. Let the author
  // review the local transcript before committing a prompt or queue entry.
  const pending=sending.find(item=>item.audio&&!allowAudio&&!item.transcript)

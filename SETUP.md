@@ -110,7 +110,7 @@ For recording, use a browser that supports the selected source, such as desktop 
 
 Codex manages your ChatGPT sign-in. If prompted, use the account button in Stream Code and complete sign-in in your own browser. Keep credentials out of agent messages. If your CLI uses an API key, switch to ChatGPT with `codex login` and reconnect. The launcher only checks sign-in status. It sends no prompts.
 
-Install [Claude Code](https://code.claude.com/docs/en/setup) and sign in through Claude Code with your Claude subscription. Open the chat's model picker and choose **Claude Code** or **Codex** before sending. Both use the same composer and transcript. Switching providers sends relevant conversation history to the newly selected provider. Claude asks before running commands or changing files under Default permissions. From a source checkout, run `npm ci` to enable Claude chat.
+Install [Claude Code](https://code.claude.com/docs/en/setup) and sign in through Claude Code with your Claude subscription. Open the chat's model picker, choose **Claude Code** or **Codex**, then select a model from that provider. Both use the same composer and transcript. Switching providers sends relevant conversation history to the newly selected provider. Claude asks before running commands or changing files under Default permissions. From a source checkout, run `npm ci` to enable Claude chat.
 
 ## Options
 

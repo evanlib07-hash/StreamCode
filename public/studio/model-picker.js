@@ -29,7 +29,11 @@ export function modelPicker({trigger,model,effort,agents}){
  const agentButtons=['Codex','Claude Code'].map((label,index)=>{
   const button=el('button','',label),value=index?'claude':'codex'
   button.type='button';button.dataset.agent=value
-  button.onclick=()=>{close(false);agents.select(value)}
+  button.onclick=()=>{
+   input.value=''
+   agents.select(value);sync()
+   input.focus({preventScroll:true})
+  }
   services.append(button)
   return button
  })
@@ -38,22 +42,25 @@ export function modelPicker({trigger,model,effort,agents}){
  rail.append(provider)
  const list=el('div','mp-list');list.id=uid+'-list';list.setAttribute('role','listbox');list.setAttribute('aria-label','Models')
  const empty=el('p','mp-empty','No matching models')
+ const status=el('p','mp-empty')
+ status.setAttribute('role','status')
  body.append(rail,list)
  const foot=el('div','mp-foot'),current=el('span','mp-current')
  const slider=el('div','mp-slider'),track=el('div','mp-track'),fill=el('i','mp-fill'),knob=el('i','mp-knob')
  slider.tabIndex=0;slider.setAttribute('role','slider');slider.setAttribute('aria-label','Reasoning effort')
  track.append(knob);slider.append(fill,track)
  foot.append(current,slider)
- pop.append(services,search,body,foot)
+ pop.append(services,search,status,body,foot)
  document.body.append(pop)
 
  let rows=[],active=-1
- const options=()=>[...model.options].map(o=>({value:o.value,label:o.textContent}))
+ const options=()=>claude()?agents.models():[...model.options].map(o=>({value:o.value,label:o.textContent}))
  const levels=()=>[...effort.options].map(o=>o.value)
  const claude=()=>agents?.current()==='claude'
+ const selectedValue=()=>claude()?agents.model():model.value
  function label(){
   const m=model.selectedOptions[0]
-  name.textContent=claude()?'Claude Code':m?.textContent||'Codex'
+  name.textContent=claude()?(options().find(o=>o.value===selectedValue())?.label||'Claude Code'):m?.textContent||'Codex'
   const e=!claude()&&levels().length?effort.value:''
   level.textContent=effortLabel(e);level.hidden=!e
   level.style.setProperty('--mp-color',effortColor(e))
@@ -72,7 +79,7 @@ export function modelPicker({trigger,model,effort,agents}){
   list.replaceChildren()
   for(const [i,o] of options().entries()){
    if(q&&!o.label.toLowerCase().includes(q)&&!o.value.toLowerCase().includes(q))continue
-   const row=el('div','mp-row'),selected=o.value===model.value
+   const row=el('div','mp-row'),selected=o.value===selectedValue()
    row.id=uid+'-o'+i;row.setAttribute('role','option');row.setAttribute('aria-selected',String(selected))
    row.dataset.value=o.value
    row.append(el('span','',o.label))
@@ -82,7 +89,7 @@ export function modelPicker({trigger,model,effort,agents}){
    list.append(row);rows.push(row)
   }
   if(!rows.length)list.append(empty)
-  const at=rows.findIndex(r=>r.dataset.value===model.value)
+  const at=rows.findIndex(r=>r.dataset.value===selectedValue())
   setActive(q?0:at,true)
  }
  function renderEffort(){
@@ -122,7 +129,8 @@ export function modelPicker({trigger,model,effort,agents}){
  }
  const stepEffort=d=>setEffort(levels().indexOf(effort.value)+d)
  function choose(value){
-  if(value!==model.value){model.value=value;model.dispatchEvent(new Event('change',{bubbles:true}))}
+  if(claude())agents.chooseModel(value)
+  else if(value!==model.value){model.value=value;model.dispatchEvent(new Event('change',{bubbles:true}))}
   close(true)
  }
  function place(){
@@ -141,16 +149,18 @@ export function modelPicker({trigger,model,effort,agents}){
   label()
   services.hidden=!agents?.available()
   for(const button of agentButtons)button.setAttribute('aria-pressed',String(button.dataset.agent===(claude()?'claude':'codex')))
-  search.hidden=body.hidden=claude()
-  if(claude())foot.hidden=true
-  else if(!pop.hidden){renderList();renderEffort()}
+  provider.title=claude()?'Claude Code':'Codex';provider.setAttribute('aria-label',provider.title)
+  status.textContent=claude()?agents.modelStatus():''
+  status.hidden=!status.textContent
+  if(!pop.hidden){renderList();if(claude())foot.hidden=true;else renderEffort()}
  }
  function open(){
   if(!pop.hidden||trigger.disabled)return
   input.value=''
   pop.hidden=false;trigger.setAttribute('aria-expanded','true')
   place();sync()
-  ;(claude()?agentButtons[1]:input).focus({preventScroll:true})
+  if(claude())agents.refreshModels()
+  input.focus({preventScroll:true})
  }
  function close(refocus){
   if(pop.hidden)return
@@ -178,7 +188,7 @@ export function modelPicker({trigger,model,effort,agents}){
   else if(e.key==='Enter'&&e.target!==slider&&!e.isComposing){e.preventDefault();if(rows[active])choose(rows[active].dataset.value)}
   else if((e.key==='ArrowLeft'||e.key==='ArrowRight')&&!typing){e.preventDefault();stepEffort(e.key==='ArrowLeft'?-1:1)}
   else if(e.key==='Tab'){
-   const stops=[...(claude()?[]:[input,...(foot.hidden?[]:[slider])]),...(services.hidden?[]:agentButtons)],at=stops.indexOf(document.activeElement)
+   const stops=[input,...(foot.hidden?[]:[slider]),...(services.hidden?[]:agentButtons)],at=stops.indexOf(document.activeElement)
    e.preventDefault();stops[(at+(e.shiftKey?-1:1)+stops.length)%stops.length].focus()
   }
  })

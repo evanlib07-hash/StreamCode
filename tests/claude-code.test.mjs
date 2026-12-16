@@ -51,10 +51,11 @@ test('Claude launcher accepts only a registered project on the protected Studio 
 
 test('Codex and Claude share a transcript, pass context when switching, and use the same approval UI',async t=>{
  const root=workspace(t),codexInputs=[]
- let claudeInput,claudeAllowed,threadSettings
+ let claudeInput,claudeAllowed,threadSettings,catalogReads=0
  const studio=createStudio({home:join(root,'Studio'),projectsDir:join(root,'Projects'),
-  async claudeChat({history,input,approve,onText,controller}){
-   claudeInput={history,input}
+  async loadClaudeModels(){catalogReads++;return [{id:'sonnet-test',name:'Sonnet Test'}]},
+  async claudeChat({history,input,model,approve,onText,controller}){
+   claudeInput={history,input,model}
    claudeAllowed=await approve('Bash',{command:'pwd'},controller.signal)
    onText('Claude reply')
   },
@@ -79,16 +80,23 @@ test('Codex and Claude share a transcript, pass context when switching, and use 
   }})})
  t.after(()=>studio.close())
  await studio.connect()
+ const catalog=await studio.action('claude-models')
+ assert.deepEqual(catalog.models,[{id:'sonnet-test',name:'Sonnet Test'}])
+ await studio.action('claude-models')
+ assert.equal(catalogReads,1)
  const [{id:project}]=(await studio.action('state')).projects
  const {id}=await studio.action('send',{project,text:'Codex first',mode:'edit'})
  await flush()
- await studio.action('send',{id,provider:'claude',text:'Claude second',mode:'edit'})
+ await assert.rejects(studio.action('send',{id,provider:'claude',model:'unlisted',text:'Claude second',mode:'edit'}),/available Claude model/)
+ await studio.action('send',{id,provider:'claude',model:'sonnet-test',text:'Claude second',mode:'edit'})
  const pending=(await studio.action('state',{id})).session
  assert.equal(pending.provider,'claude')
+ assert.equal(pending.claudeModel,'sonnet-test')
  assert.equal(pending.request.command,'pwd')
  assert.match(claudeInput.history,/Codex first/)
  assert.match(claudeInput.history,/Codex reply/)
  assert.equal(claudeInput.input[0].text,'Claude second')
+ assert.equal(claudeInput.model,'sonnet-test')
  await studio.action('answer',{id,key:pending.request.key,allow:true})
  await flush()
  assert.equal(claudeAllowed,true)
