@@ -18,6 +18,7 @@ const files = new Set([
   '/tests/fixtures/preview-video/orbit/scene.css',
   '/tests/fixtures/preview-video/orbit/main.js',
   '/docs/refinement/video-preview/placing.png',
+  '/docs/refinement/video-preview/star-run.mp4',
   '/docs/sidecar.png',
   '/docs/stack.png',
   '/install/Stream Code for macOS.dmg',
@@ -30,6 +31,7 @@ const types = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.md': 'text/plain; charset=utf-8',
+  '.mp4': 'video/mp4',
   '.png': 'image/png',
   '.svg': 'image/svg+xml',
   '.woff2': 'font/woff2',
@@ -55,15 +57,34 @@ const server = createServer(async (req, res) => {
 
     const file = new URL('.' + path, root)
     const {size} = await stat(file)
-    res.writeHead(200, {
-      'Content-Type': types[extname(path)] ?? 'application/octet-stream',
-      'Content-Length': size,
+    const type = types[extname(path)] ?? 'application/octet-stream'
+    let start = 0
+    let end = size - 1
+    const headers = {
+      'Content-Type': type,
       'Cache-Control': 'no-store',
       'X-Content-Type-Options': 'nosniff',
-    })
+    }
+    let status = 200
+    if (type === 'video/mp4') {
+      headers['Accept-Ranges'] = 'bytes'
+      const range = req.headers.range?.match(/^bytes=(\d*)-(\d*)$/)
+      if (range && (range[1] || range[2])) {
+        start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]))
+        if (range[1] && range[2]) end = Math.min(end, Number(range[2]))
+        if (start > end) {
+          res.writeHead(416, {'Content-Range': 'bytes */' + size}).end()
+          return
+        }
+        status = 206
+        headers['Content-Range'] = 'bytes ' + start + '-' + end + '/' + size
+      }
+    }
+    headers['Content-Length'] = end - start + 1
+    res.writeHead(status, headers)
     if (req.method === 'HEAD') res.end()
     else {
-      const stream = createReadStream(file)
+      const stream = createReadStream(file, {start, end})
       res.once('close', () => stream.destroy())
       stream.once('error', () => res.destroy()).pipe(res)
     }

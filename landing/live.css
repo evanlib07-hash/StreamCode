@@ -64,6 +64,36 @@ nav a:hover { color: var(--ink); }
   background: repeating-linear-gradient(90deg, transparent 0 calc(25% - 1px), #ffc77933 calc(25% - 1px) 25%);
   mask-image: none;
 }
+.hero[data-build="done"]::before {
+  background: radial-gradient(ellipse at 73% 50%, #71b87c1a, transparent 58%);
+}
+.scroll-cue { margin-top: 15px; color: var(--lime); font: 11px/1.5 var(--mono); }
+.scroll-cue[data-concealed] { visibility: hidden; }
+@media (min-width: 950px) and (min-height: 760px) {
+  .scroll-build > .hero { position: sticky; top: 0; }
+  .scroll-build::after {
+    content: "";
+    display: block;
+    height: clamp(330px, 68vh, 650px);
+  }
+}
+@media (min-width: 701px) and (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .hero-copy { --scroll-shift: 52px; }
+    .studio-demo { --scroll-shift: 22px; }
+    .hero[data-build="done"]::before { --scroll-shift: 86px; }
+
+    .hero-copy, .studio-demo, .hero[data-build="done"]::before {
+      animation: hero-depth linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 680px;
+    }
+  }
+}
+@keyframes hero-depth {
+  from { translate: 0 0; }
+  to { translate: 0 var(--scroll-shift); }
+}
 .target { position: relative; scroll-margin-block: 24px; }
 .kicker { font: 11px/1.5 var(--mono); letter-spacing: .04em; }
 .kicker { color: var(--lime); }
@@ -159,6 +189,8 @@ h1 { position: relative; margin: 17px 0; font: 650 clamp(47px, 4.55vw, 74px)/.98
 .studio-footer { justify-content: flex-end; padding-block: 7px; border-top: 1px solid var(--line); font: 10px var(--mono); }
 .studio-footer a { color: #b2d9a4; }
 .studio-footer a:hover { text-decoration: underline; }
+.game-toggle { margin-right: auto; border: 1px solid var(--line); background: transparent; color: var(--lime); }
+.game-toggle:hover { border-color: var(--lime); }
 #studio[data-build="queued"] > .studio-window { visibility: visible; }
 #studio[data-build="queued"]::after { display: none; }
 
@@ -170,6 +202,7 @@ h1 { position: relative; margin: 17px 0; font: 650 clamp(47px, 4.55vw, 74px)/.98
   border: 0;
   background: #080e24;
 }
+video.game-render { height: auto; object-fit: contain; }
 
 .features { padding-bottom: 30px; }
 .features h2 { margin-bottom: 9px; font-size: clamp(32px, 4vw, 50px); letter-spacing: -.055em; line-height: 1.05; }

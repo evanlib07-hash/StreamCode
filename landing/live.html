@@ -30,6 +30,7 @@
   </header>
 
   <main>
+    <div class="build-runway">
     <section class="shell hero target" id="hero" aria-labelledby="headline">
       <div class="hero-copy">
         <div class="target" id="intro">
@@ -44,6 +45,7 @@
           <a class="primary" href="#setup">Get Stream Code <span aria-hidden="true">↗</span></a>
           <a class="secondary" href="#studio">Try Star Run <span aria-hidden="true">↓</span></a>
         </div>
+        <p class="scroll-cue" hidden>↓ Scroll to build</p>
       </div>
 
       <div class="studio-demo">
@@ -79,9 +81,11 @@
                     <span class="preview-build">Build 01</span>
                     <span id="preview-status">Replay</span>
                   </header>
-                  <iframe class="game-render" src="./star-run.html" title="Play Star Run"></iframe>
+                  <video class="game-render" aria-label="Star Run build recording" src="../docs/refinement/video-preview/star-run.mp4" poster="../docs/refinement/video-preview/placing.png" muted loop playsinline controls preload="metadata"></video>
+                  <iframe class="game-render" src="./star-run.html" title="Play Star Run" hidden></iframe>
                 </section>
                 <footer class="studio-footer target" id="studio-footer">
+                  <button class="game-toggle" type="button" hidden>Live build</button>
                   <a href="../Sidecar.html">Open offline replay ↗</a>
                 </footer>
               </div>
@@ -92,6 +96,7 @@
                 <span id="build-status">· Replay</span>
                 <button class="boxes-toggle" type="button" aria-pressed="true">overlay shown</button>
                 <button class="finish" type="button">finish build ↗</button>
+                <button class="follow-scroll" type="button" hidden>follow scroll</button>
               </div>
               <div class="terminal-panes">
                 <section class="terminal-pane" aria-labelledby="terminal-log-title">
@@ -126,6 +131,7 @@
         </section>
       </div>
     </section>
+    </div>
     <section class="shell features" id="workspace" aria-labelledby="workspace-title">
       <div class="target" id="features">
         <h2 id="workspace-title">From prompt to playtest.</h2>
