@@ -21,7 +21,7 @@ const crew = [
   {name: 'Scout', color: '#dfb4ff', face: '000010000 001111100 011111110 110111011 111010111 111111111 001111100 001000100', jobs: [
     {start: 0, end: 0.8, target: 'skip-build-control', task: 'Style the skip button', diff: '+ Skip build'},
     {start: 0.8, end: 1.6, target: 'install-mac', task: 'Add Mac setup options', diff: '+ Set up for MacBook'},
-    {start: 1.6, end: 2.45, target: 'install-windows', task: 'Add the Windows download', diff: '+ Windows x64 · Setup guide'},
+    {start: 1.6, end: 2.45, target: 'install-windows', task: 'Add Windows beta setup', diff: '+ Windows x64 · Agent prompt'},
     {start: 6.8, end: 7.8, target: 'install-heading', task: 'Open the setup section', diff: '+ Setup'},
     {start: 10.3, end: 12.1, target: 'source-setup', task: 'Add the Mac setup guide', diff: '+ Mac setup options'},
   ]},
@@ -380,56 +380,63 @@ window.addEventListener('scroll', accelerateIntro, {passive: true})
 for (const link of document.querySelectorAll('a[href="#workspace"], a[href="#downloads"], a[href="#setup"]')) {
   link.addEventListener('click', () => seek(duration))
 }
-const macSetup = document.querySelector('#mac-setup')
-function syncMacSetup() {
-  const isOpen = location.hash === '#mac-setup'
-  document.body.classList.toggle('mac-setup-open', isOpen)
+function syncSetup() {
+  const isOpen = ['#mac-setup', '#windows-setup'].includes(location.hash)
+  document.body.classList.toggle('platform-setup-open', isOpen)
   if (!isOpen) return
   if (!game.hidden) showGame(false)
   recording.pause()
 }
-window.addEventListener('hashchange', syncMacSetup)
-syncMacSetup()
-document.querySelector('a[href="#mac-setup"]').addEventListener('click', event => {
-  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-  event.preventDefault()
-  seek(duration)
-  if (location.hash !== '#mac-setup') history.pushState(null, '', '#mac-setup')
-  syncMacSetup()
-  macSetup.querySelector('h3').focus({preventScroll: true})
-  macSetup.scrollIntoView({behavior: reducedMotion ? 'instant' : 'smooth'})
-})
-const copyMacSetup = document.querySelector('#copy-mac-setup')
-const macPrompt = document.querySelector('#mac-setup-prompt')
-const copyMacStatus = document.querySelector('#copy-mac-status')
-const macPromptDetails = document.querySelector('#mac-prompt-details')
-const macPreviewToggle = document.querySelector('#mac-preview-toggle')
-function showMacPrompt(open) {
-  macPromptDetails.hidden = !open
-  macPromptDetails.open = open
-  macPreviewToggle.setAttribute('aria-expanded', String(open))
-  macPreviewToggle.textContent = open ? 'Hide prompt' : 'Preview prompt'
-}
-copyMacSetup.hidden = false
-macPreviewToggle.hidden = false
-macPreviewToggle.addEventListener('click', () => showMacPrompt(macPromptDetails.hidden))
-macPromptDetails.addEventListener('toggle', () => {
-  if (!macPromptDetails.open && !macPromptDetails.hidden) showMacPrompt(false)
-})
-copyMacSetup.addEventListener('click', async () => {
-  try {
-    await navigator.clipboard.writeText(macPrompt.textContent)
-    copyMacStatus.textContent = 'Copied'
-  } catch {
+window.addEventListener('hashchange', syncSetup)
+syncSetup()
+
+for (const platform of ['mac', 'windows']) {
+  const hash = `#${platform}-setup`
+  const setup = document.querySelector(hash)
+  const copy = setup.querySelector(`#copy-${platform}-setup`)
+  const prompt = setup.querySelector(`#${platform}-setup-prompt`)
+  const status = setup.querySelector(`#copy-${platform}-status`)
+  const details = setup.querySelector(`#${platform}-prompt-details`)
+  const toggle = setup.querySelector(`#${platform}-preview-toggle`)
+
+  document.querySelector(`a[href="${hash}"]`).addEventListener('click', event => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
     seek(duration)
-    showMacPrompt(true)
-    macPrompt.focus()
-    const range = new Range()
-    range.selectNodeContents(macPrompt)
-    getSelection().removeAllRanges()
-    getSelection().addRange(range)
+    if (location.hash !== hash) history.pushState(null, '', hash)
+    syncSetup()
+    setup.querySelector('h3').focus({preventScroll: true})
+    setup.scrollIntoView({behavior: reducedMotion ? 'instant' : 'smooth'})
+  })
+
+  function showPrompt(open) {
+    details.hidden = !open
+    details.open = open
+    toggle.setAttribute('aria-expanded', String(open))
+    toggle.textContent = open ? 'Hide prompt' : 'Preview prompt'
   }
-})
+
+  showPrompt(false)
+  copy.hidden = false
+  toggle.hidden = false
+  toggle.addEventListener('click', () => showPrompt(details.hidden))
+  details.addEventListener('toggle', () => {
+    if (!details.open && !details.hidden) showPrompt(false)
+  })
+  copy.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(prompt.textContent)
+      status.textContent = 'Copied'
+    } catch {
+      showPrompt(true)
+      prompt.focus()
+      const range = new Range()
+      range.selectNodeContents(prompt)
+      getSelection().removeAllRanges()
+      getSelection().addRange(range)
+    }
+  })
+}
 const waitlist = document.querySelector('#mac-waitlist')
 const waitlistStatus = document.querySelector('#mac-waitlist-status')
 waitlist.addEventListener('submit', async event => {

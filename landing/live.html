@@ -45,9 +45,8 @@
             <a class="download" href="#mac-setup"><span>Set up for MacBook</span><span aria-hidden="true">↓</span></a>
           </article>
           <article class="target build-component" id="install-windows">
-            <p>Windows x64 · Desktop installer</p>
-            <a class="download" href="../install/Stream%20Code%20Setup.exe" download><span>Download for Windows</span><span aria-hidden="true">↓</span></a>
-            <a class="install-help" href="#setup">Windows setup ↗</a>
+            <p>Windows x64</p>
+            <a class="download" href="#windows-setup"><span>Set up for Windows</span><span aria-hidden="true">↓</span></a>
           </article>
         </div>
       </div>
@@ -200,7 +199,7 @@
                   <div class="window-body"><div class="command">› Set up Stream Code on my Mac</div><p>Open Main in my browser when it’s ready.</p></div>
                   <div class="visual-caption"><span class="lamp"></span> Runs on your Mac</div>
                 </div>
-                <details class="prompt-preview" id="mac-prompt-details" hidden>
+                <details class="prompt-preview" id="mac-prompt-details">
                   <summary>Setup prompt</summary>
                   <pre id="mac-setup-prompt" tabindex="0">Set up Stream Code on my Mac from https://github.com/evanlib07-hash/StreamCode.git. Shallow-clone the stream-code-preview branch into a stable folder. Follow AGENTS.md, run sh setup.sh in my local Mac desktop session, and verify Main opens in my browser. Leave sign-in to me and preserve my projects, drafts, and security settings.</pre>
                 </details>
@@ -240,7 +239,47 @@
               </section>
             </div>
           </div>
-          <p class="install-note">The Windows installer is unsigned. From a checkout, use <code>Install.ps1</code> to verify and install it or <code>Start Stream Code.cmd</code> to open the browser version.</p>
+          <div id="windows-setup">
+            <div class="mac-heading">
+              <span class="mac-brand-icon"><img src="../public/studio/stream-code.svg" alt=""></span>
+              <div>
+                <p>Stream Code</p>
+                <h3 tabindex="-1">Set up for Windows</h3>
+              </div>
+            </div>
+            <div class="mac-options">
+              <section class="mac-option" aria-labelledby="windows-agent-title">
+                <div>
+                  <h4 id="windows-agent-title">Try with your agent</h4>
+                  <p class="mac-description">Paste the prompt into an agent running on your Windows PC. The launcher opens Main in a dedicated app window when Edge or Chrome app mode is available.</p>
+                  <div class="mac-controls">
+                    <button class="mac-primary" type="button" id="copy-windows-setup" hidden>Copy setup prompt</button>
+                    <button class="mac-secondary" type="button" id="windows-preview-toggle" hidden aria-controls="windows-prompt-details" aria-expanded="false">Preview prompt</button>
+                  </div>
+                  <p class="mac-status" id="copy-windows-status" role="status"></p>
+                </div>
+                <div class="mac-visual" aria-label="Illustration of local Windows setup">
+                  <div class="window-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="window-name">Stream Code on Windows</span></div>
+                  <div class="window-body"><div class="command">› Start Stream Code.cmd</div><p>Opens Main in a dedicated window.</p></div>
+                  <div class="visual-caption"><span class="lamp"></span> Runs on your PC</div>
+                </div>
+                <details class="prompt-preview" id="windows-prompt-details">
+                  <summary>Setup prompt</summary>
+                  <pre id="windows-setup-prompt" tabindex="0">Set up the Stream Code beta on my Windows x64 PC. Reuse my checkout if it already has Start Stream Code.cmd, or clone the stream-code-preview branch of https://github.com/evanlib07-hash/StreamCode.git into a stable folder under my user profile. Preserve any local changes, projects, sessions and drafts. Run Start Stream Code.cmd from the checkout in my interactive Windows desktop session. Verify Main and the editable prompt are visible, then leave the window open. If the dedicated window does not appear, run &amp; '.\Start Stream Code.cmd' --browser from PowerShell in the checkout. Leave Windows security settings enabled. If anything is blocked, tell me the exact filename and error. Let me handle any sign-in, and let me send the first prompt.</pre>
+                </details>
+              </section>
+              <section class="mac-option" aria-labelledby="windows-manual-title">
+                <div>
+                  <h4 id="windows-manual-title">Already have a checkout?</h4>
+                  <p class="mac-description">Open <code>Start Stream Code.cmd</code> from the checkout. If Main doesn’t appear in the app window, open PowerShell in the checkout and use the browser option.</p>
+                </div>
+                <div class="mac-visual">
+                  <div class="window-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="window-name">PowerShell</span></div>
+                  <div class="command"><code>&amp; '.\Start Stream Code.cmd' --browser</code></div>
+                </div>
+              </section>
+            </div>
+          </div>
           <a href="../SETUP.md">Read the setup guide ↗</a>
           <a href="https://github.com/evanlib07-hash/StreamCode">View source on GitHub ↗</a>
         </div>

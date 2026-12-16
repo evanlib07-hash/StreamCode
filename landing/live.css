@@ -213,7 +213,7 @@ video.game-render { height: auto; object-fit: contain; }
 .install-grid .download:hover { background: #202b21; }
 .install-help { color: var(--muted); font-size: 11px; }
 .install-help:hover { text-decoration: underline; }
-#mac-setup { margin-block: 24px; scroll-margin-block: 24px; }
+:is(#mac-setup, #windows-setup) { margin-block: 24px; scroll-margin-block: 24px; }
 .mac-heading { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
 .mac-heading h3 { margin: 0; font-size: clamp(1.9rem, 5vw, 3.5rem); line-height: 1; letter-spacing: -.055em; }
 .mac-heading p { margin: 0 0 2px; }
@@ -277,10 +277,10 @@ video.game-render { height: auto; object-fit: contain; }
 .mac-field input { width: min(100%, 330px); min-height: 42px; padding: 8px 10px; border: 1px solid #495b45; border-radius: 8px; background: #101511; color: var(--ink); font: inherit; }
 .mac-option .mac-status { margin: 8px 0 0; color: #c9fb59; font-size: 13px; }
 .mac-status:empty { display: none; }
-#mac-prompt-details { grid-column: 1 / -1; padding: 14px 16px; border: 1px solid #2e3b30; border-radius: 10px; background: #0d130e; }
-#mac-prompt-details summary { width: fit-content; color: #c9fb59; font-weight: 650; cursor: pointer; }
-#mac-setup-prompt { margin: 12px 0 0; color: var(--ink); font: 13px/1.65 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
-body.mac-setup-open .game-toggle { display: none; }
+.prompt-preview { grid-column: 1 / -1; padding: 14px 16px; border: 1px solid #2e3b30; border-radius: 10px; background: #0d130e; }
+.prompt-preview summary { width: fit-content; color: #c9fb59; font-weight: 650; cursor: pointer; }
+.prompt-preview pre { margin: 12px 0 0; color: var(--ink); font: 13px/1.65 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+body.platform-setup-open .game-toggle { display: none; }
 @media (max-width: 680px) {
   .mac-option { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .mac-brand-icon { width: 44px; border-radius: 12px; }
