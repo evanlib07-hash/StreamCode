@@ -41,11 +41,10 @@
         </div>
         <div class="install-grid" id="downloads" role="group" aria-label="Get Stream Code">
           <article class="target build-component" id="install-mac">
-            <p>macOS · Git checkout</p>
-            <button class="download" id="copy-mac-setup" type="button" hidden><span>Copy setup prompt</span></button>
+            <p>macOS · Desktop app</p>
+            <a class="download" href="../install/Stream%20Code%20for%20macOS.dmg" download><span>Download for macOS</span><span aria-hidden="true">↓</span></a>
             <div class="install-help-row">
               <a class="install-help" href="#mac-setup">Mac setup ↗</a>
-              <span id="copy-mac-status" role="status" data-replay-status></span>
             </div>
           </article>
           <article class="target build-component" id="install-windows">
@@ -199,12 +198,16 @@
         <div class="target build-component" id="source-setup">
           <div class="git-install" id="mac-setup">
             <h3>Set up on Mac</h3>
+            <p>Open the downloaded disk image and drag Stream Code into Applications. Open Stream Code from Applications.</p>
+            <h4>Run from source</h4>
             <pre><code>git clone --depth 1 --branch stream-code-preview https://github.com/evanlib07-hash/StreamCode.git Stream-Code
 cd Stream-Code
 sh setup.sh</code></pre>
             <p>Main opens in your browser.</p>
             <details id="mac-prompt-details" data-replay-status>
-              <summary>View agent setup prompt</summary>
+              <summary>View source setup prompt for your agent</summary>
+              <button id="copy-mac-setup" type="button" hidden>Copy setup prompt</button>
+              <span id="copy-mac-status" role="status" data-replay-status></span>
               <textarea id="mac-setup-prompt" aria-label="Agent setup prompt" readonly rows="5">Set up Stream Code on my Mac from https://github.com/evanlib07-hash/StreamCode.git. Shallow-clone the stream-code-preview branch into a stable folder. Follow AGENTS.md, run sh setup.sh in my local Mac desktop session, and verify Main opens in my browser. Leave sign-in to me and preserve my projects, drafts, and security settings.</textarea>
             </details>
           </div>

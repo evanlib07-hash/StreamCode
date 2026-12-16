@@ -24,6 +24,7 @@ const files = new Set([
   '/docs/sidecar.png',
   '/docs/stack.png',
   '/install/Stream Code Setup.exe',
+  '/install/Stream Code for macOS.dmg',
   '/SETUP.md',
   '/Stream Code Replay.html',
 ])
