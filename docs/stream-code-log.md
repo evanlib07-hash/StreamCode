@@ -76,11 +76,11 @@ The [machine report](https://github.com/evanlib07-hash/larp-code/blob/2a5e0fa603
 
 **Quality review.** Both compositions use deliberate camera moves, framed app windows and a single highlighted action at a time. The [phone view](https://github.com/evanlib07-hash/larp-code/blob/2a5e0fa603ea41c6a9cc9357fd5f522541252e73/marketing/intro/qa/phone.jpg) shows legible captions, task callouts, covered values and all three counters. Small secondary labels travel through the frame edge during races. The active task is repeated below the game. The half-second sheets show continuous motion and no old branding. Each opening assignment stayed inside both crops. No shot sits still for two seconds. Timing passes against the click, including the downbeat and meter ticks. Musical fit remains untested until there is a licensed song. See [the six review answers and three passes](https://github.com/evanlib07-hash/larp-code/blob/2a5e0fa603ea41c6a9cc9357fd5f522541252e73/marketing/intro/NOTES.md#final-review).
 
-## Faster six-agent edit
+## Faster six-agent edit · archived at `32507a4`
 
 The follow-up request replaced the click track, shortened the edit and removed rising text. The new cut is 908 frames, down from 1,161. All six Arcade cards appear together in the opening and return in three more shots. The three Neon Loop tasks are all visible during the kart changes. Complete lines cut in together, and the changing counter values stay on a fixed baseline.
 
-The Harbor City capture (`b321a02`) uses the offline replay. Its game runs at normal speed in the capture with Boost from frame 60. A separate 10× simulation pass supplies six active cards with 7–12 different states each. The [manifest](../marketing/intro/clips/harbor.json) contains the exact rectangles and metered values. No new app session or live prompt was used.
+The Harbor City capture (`b321a02`) uses the offline replay. Its game runs at normal speed in the capture with Boost from frame 60. A separate 10× simulation pass supplies six active cards with 7–12 different states each. The [manifest](https://github.com/evanlib07-hash/larp-code/blob/32507a4373f7cecbe5bf83466b42da75fd596a88/marketing/intro/clips/harbor.json) contains the exact rectangles and metered values. No new app session or live prompt was used.
 
 The eight-bar edit (`82dffd9`) uses the outro of [earfzilla’s “Vintage Vuitton”](https://www.youtube.com/watch?v=XZp-OwVoLHU), obtained with yt-dlp as requested. Measured tempo is 126.8066 BPM. The source stays local. The four private MP4 exports contain the excerpt beginning at 68.166 seconds. No synchronization or public distribution rights were verified.
 
@@ -88,19 +88,59 @@ The first production attempt caught a syntax error in the new meter lookup. Afte
 
 The revised exports are in `0bbb92f`. All four MP4s passed decode and size checks, with 15.13 seconds of video and a 15.16-second container. All encoded mixes measured −14.41 LUFS and −2.33 dBTP. Matching the decoded audio against the original five times gave a stable 3 ms offset. TypeScript and all 113 unit tests passed. No Studio UI changed.
 
-| [stream-code-intro.mp4](../marketing/intro/out/stream-code-intro.mp4) | 1920×1080 | 17,152,240 | 15.16 s | [Sheet](../marketing/intro/qa/stream-code-intro.jpg) |
-| [stream-code-intro-nourl.mp4](../marketing/intro/out/stream-code-intro-nourl.mp4) | 1920×1080 | 17,123,356 | 15.16 s | [Sheet](../marketing/intro/qa/stream-code-intro-nourl.jpg) |
-| [stream-code-intro-vertical.mp4](../marketing/intro/out/stream-code-intro-vertical.mp4) | 1080×1920 | 16,525,317 | 15.16 s | [Sheet](../marketing/intro/qa/stream-code-intro-vertical.jpg) |
-| [stream-code-intro-vertical-nourl.mp4](../marketing/intro/out/stream-code-intro-vertical-nourl.mp4) | 1080×1920 | 16,493,007 | 15.16 s | [Sheet](../marketing/intro/qa/stream-code-intro-vertical-nourl.jpg) |
-| [poster.png](../marketing/intro/out/poster.png) | 1920×1080 | 2,364,916 | Still | Still |
-| [stream-code-intro.gif](../marketing/intro/out/stream-code-intro.gif) | 576×324 | 6,920,082 | 15.10 s | [Sheet](../marketing/intro/qa/stream-code-intro-gif.jpg) |
+| [stream-code-intro.mp4](https://github.com/evanlib07-hash/larp-code/blob/32507a4373f7cecbe5bf83466b42da75fd596a88/marketing/intro/out/stream-code-intro.mp4) | 1920×1080 | 17,152,240 | 15.16 s | [Sheet](https://github.com/evanlib07-hash/larp-code/blob/32507a4373f7cecbe5bf83466b42da75fd596a88/marketing/intro/qa/stream-code-intro.jpg) |
+| [stream-code-intro-nourl.mp4](https://github.com/evanlib07-hash/larp-code/blob/32507a4373f7cecbe5bf83466b42da75fd596a88/marketing/intro/out/stream-code-intro-nourl.mp4) | 1920×1080 | 17,123,356 | 15.16 s | [Sheet](https://github.com/evanlib07-hash/larp-code/blob/32507a4373f7cecbe5bf83466b42da75fd596a88/marketing/intro/qa/stream-code-intro-nourl.jpg) |
+| [stream-code-intro-vertical.mp4](https://github.com/evanlib07-hash/larp-code/blob/32507a4373f7cecbe5bf83466b42da75fd596a88/marketing/intro/out/stream-code-intro-vertical.mp4) | 1080×1920 | 16,525,317 | 15.16 s | [Sheet](https://github.com/evanlib07-hash/larp-code/blob/32507a4373f7cecbe5bf83466b42da75fd596a88/marketing/intro/qa/stream-code-intro-vertical.jpg) |
+| [stream-code-intro-vertical-nourl.mp4](https://github.com/evanlib07-hash/larp-code/blob/32507a4373f7cecbe5bf83466b42da75fd596a88/marketing/intro/out/stream-code-intro-vertical-nourl.mp4) | 1080×1920 | 16,493,007 | 15.16 s | [Sheet](https://github.com/evanlib07-hash/larp-code/blob/32507a4373f7cecbe5bf83466b42da75fd596a88/marketing/intro/qa/stream-code-intro-vertical-nourl.jpg) |
+| [poster.png](https://github.com/evanlib07-hash/larp-code/blob/32507a4373f7cecbe5bf83466b42da75fd596a88/marketing/intro/out/poster.png) | 1920×1080 | 2,364,916 | Still | Still |
+| [stream-code-intro.gif](https://github.com/evanlib07-hash/larp-code/blob/32507a4373f7cecbe5bf83466b42da75fd596a88/marketing/intro/out/stream-code-intro.gif) | 576×324 | 6,920,082 | 15.10 s | [Sheet](https://github.com/evanlib07-hash/larp-code/blob/32507a4373f7cecbe5bf83466b42da75fd596a88/marketing/intro/qa/stream-code-intro-gif.jpg) |
 
-See [timestamps and editing instructions](../marketing/intro/NOTES.md), [phone frames](../marketing/intro/qa/phone.jpg) and the [encoded file report](../marketing/intro/qa/report.json).
+See [timestamps and editing instructions](https://github.com/evanlib07-hash/larp-code/blob/32507a4373f7cecbe5bf83466b42da75fd596a88/marketing/intro/NOTES.md), [phone frames](https://github.com/evanlib07-hash/larp-code/blob/32507a4373f7cecbe5bf83466b42da75fd596a88/marketing/intro/qa/phone.jpg) and the [encoded file report](https://github.com/evanlib07-hash/larp-code/blob/32507a4373f7cecbe5bf83466b42da75fd596a88/marketing/intro/qa/report.json).
+
+## Current intro · Watch agents work
+
+Three agents are building Neon Loop on the first frame. “Watch agents work.” appears immediately. One extra bar gives the prompt, the crew and both privacy shots more time. The picture runs 17.15 seconds, up from 15.13. Complete captions and counter values still change in place. All six Arcade cards appear in the close-up, boost and counter scenes.
+
+- `5108509` adds “Night Shift”, an original instrumental for the edit. The plucked hook, bass, percussion and transitions are synthesized without third-party recordings. The current renderer ignores the earlier song. Earlier private exports remain in Git history.
+- `331cdf1`, `72d9078`, `ca736bc` and `59d626a` provide high-density captures of the cursors, composer, kart and Harbor City dashboard from the saved pilot, synthetic privacy example and offline demo. No live prompt or Studio connection was used.
+- `1200a9d` retimes the shots and captions, adds phone-size task summaries, wires the score and draws each layout at double resolution. The 4K masters with clean end cards stay local in `marketing/intro/masters/` to keep the published files below 25 MB each.
+- `6e0028e` contains the 1080p60 exports, 4K poster, GIF, QA sheets and [render notes](../marketing/intro/NOTES.md).
+
+The first media preparation and type check ran while the new Harbor clip was still finishing. Both passed with the completed inputs. The browser closed between the final video and the poster after an interruption. A fresh browser rendered the poster, the review script decoded all six MP4s again and the GIF came from the clean landscape cut. All 113 tests passed. This revision changes no Studio UI.
+
+The [quality review](../marketing/intro/NOTES.md#quality-review) and [phone samples](../marketing/intro/qa/phone.jpg) cover the three selling points, steady text, active highlights and both layouts. Small in-game pointers can reach the edge on turns. Task summaries keep the assignments readable. No old branding appeared in the reviewed sheets.
+
+| Time | First frame | Picture |
+| --- | ---: | --- |
+| 00:00.00 | 0 | “Watch agents work.” Three color-coded tasks on Neon Loop |
+| 00:01.90 | 114 | Stream Code wordmark on the downbeat of bar two |
+| 00:02.85 | 171 | A prompt for a spoiler and neon trails |
+| 00:04.28 | 257 | Spoiler, turn chevrons and trails appear as the task highlights change |
+| 00:07.15 | 429 | Six active agents in close-up |
+| 00:08.57 | 514 | A paste with the API key and email masked |
+| 00:09.77 | 586 | Both hidden-value chips in the reply |
+| 00:10.95 | 657 | Harbor City boost with the full crew |
+| 00:13.33 | 800 | Six cards plus Subagents, Tokens used and Cost |
+| 00:15.23 | 914 | Wordmark, tagline and optional URL through 00:17.15 |
+
+
+| Output | Pixels | Bytes | Duration | Half-second samples |
+| --- | --- | ---: | ---: | --- |
+| [poster.png](../marketing/intro/out/poster.png) | 3840×2160 | 6,970,883 | Still | Still |
+| [stream-code-intro.mp4](../marketing/intro/out/stream-code-intro.mp4) | 1920×1080 | 17,059,523 | 17.17 s | [Sheet](../marketing/intro/qa/stream-code-intro.jpg) |
+| [stream-code-intro-nourl.mp4](../marketing/intro/out/stream-code-intro-nourl.mp4) | 1920×1080 | 17,035,391 | 17.17 s | [Sheet](../marketing/intro/qa/stream-code-intro-nourl.jpg) |
+| [stream-code-intro-vertical.mp4](../marketing/intro/out/stream-code-intro-vertical.mp4) | 1080×1920 | 16,515,346 | 17.17 s | [Sheet](../marketing/intro/qa/stream-code-intro-vertical.jpg) |
+| [stream-code-intro-vertical-nourl.mp4](../marketing/intro/out/stream-code-intro-vertical-nourl.mp4) | 1080×1920 | 16,485,423 | 17.17 s | [Sheet](../marketing/intro/qa/stream-code-intro-vertical-nourl.jpg) |
+| [stream-code-intro.gif](../marketing/intro/out/stream-code-intro.gif) | 576×324 | 7,940,374 | 17.20 s | [Sheet](../marketing/intro/qa/stream-code-intro-gif.jpg) |
+| Local stream-code-intro-4k.mp4 | 3840×2160 | 49,694,436 | 17.17 s | [Sheet](../marketing/intro/qa/stream-code-intro-4k.jpg) |
+| Local stream-code-intro-vertical-4k.mp4 | 2160×3840 | 48,219,717 | 17.17 s | [Sheet](../marketing/intro/qa/stream-code-intro-vertical-4k.jpg) |
+
+All six videos have 1,029 frames at 60 fps with 17.17 seconds of container time including AAC padding. The decoded audio measures −14.20 LUFS and −2.74 dBTP. A comparison at nine positions from 0.15 through 16.50 seconds found zero offset from the source mix on a 12 kHz analysis grid. All six decoded mono checks matched. Full decoding found no black frames. The [report](../marketing/intro/qa/report.json) lists the exact settings.
 
 ## Remaining decisions and builds
 
 - On Windows follow the [release guide](../packaging/README.md) and run `npm run release`. The bundled installer and checksum still belong to the earlier Larp Code build.
 - On macOS run `sh desktop/mac/build.sh` for **Stream Code.app**. Native migration and packaging still need platform testing.
 - Optionally rename the GitHub repository. Its name and remote are unchanged.
-- Clear or swap the music before publishing, replace `{{URL}}`, then rerender with `npm run intro` using the [instructions](../marketing/intro/NOTES.md#render-and-adjust). The URL-free versions are available now.
+- For a linked end card, replace `{{URL}}`, then rerender with `npm run intro` using the [instructions](../marketing/intro/NOTES.md#render-and-adjust). The URL-free versions are available now.
 - Review and approve the [poster](../marketing/intro/out/poster.png). The [voiceover](../marketing/intro/voiceover.md) is optional.
