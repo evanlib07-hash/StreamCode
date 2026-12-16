@@ -150,11 +150,6 @@ summary::-webkit-details-marker{display:none}
 #controls #send:enabled:hover{filter:brightness(1.1)}
 #controls #stop{color:var(--fg);background:var(--active)}
 #stop svg{fill:currentColor}
-.claude-chat #chat,.claude-chat #intro,.claude-chat .ft-full,
-.claude-chat #composer>:not(#compose),.claude-chat #compose>:not(#controls),
-.claude-chat #controls>:not(#modelPick){display:none!important}
-.claude-chat #dock{flex:none;overflow:visible}
-.claude-chat #controls{justify-content:flex-end}
 .model-trigger,.mp-label,.model-trigger i,.mp-search,.mp-row,.mp-foot{display:flex;align-items:center}
 #controls .model-trigger{width:auto;min-width:0;padding:6px 8px;gap:6px;border-radius:var(--ctl-radius);font-size:13px}
 .model-trigger:hover,.model-trigger[aria-expanded=true]{background:#ffffff0d}
@@ -492,6 +487,7 @@ body.lc-on .lc-header{font-size:14px}
 body.lc-on #room>.top{border-bottom:1px solid var(--line)}
 body.lc-on .user{max-width:92%;border-bottom-right-radius:3px}
 body.lc-on #room [data-role=assistant]::before{content:">_  Codex";color:var(--fg);font:650 .93em var(--mono);letter-spacing:-.035em;margin-bottom:8px;white-space:pre}
+body.lc-on #room [data-role=assistant][data-provider=claude]::before{content:"Claude Code"}
 [data-design=carbon] body.lc-on #room [data-role=assistant]::before{color:var(--acid)}
 body.lc-on #room #title{font-weight:615}
 body.lc-on #room #pick{border:1px solid var(--line);border-radius:var(--ctl-radius);padding:5px 10px}

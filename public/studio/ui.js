@@ -118,7 +118,7 @@ export function workLog(session,record,events,running){
  }
  if(!details.children[1]){
   const info=document.createElement('div')
-  info.append(icon('codex'),running?'Waiting for Codex…':'No tool calls')
+  info.append(icon('codex'),running?(record.provider==='claude'?'Waiting for Claude…':'Waiting for Codex…'):'No tool calls')
   details.append(info)
  }
  return details

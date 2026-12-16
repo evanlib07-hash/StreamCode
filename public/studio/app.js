@@ -28,6 +28,7 @@ let header=document.querySelector('[name=studio]').content
 let stale=false,reconnecting=false,reopenWorkspace
 const board=studioBoard($('#board')),studio=$('#studio'),box=$('#prompt'),sheet=$('#sheet'),content=$('#sheetBody')
 let id=lab?mock.initial:location.hash.slice(1),project=lab?'harbor':storage.getItem('project'),data={},s=null,revision=0,epoch=0,busy=false,toastTimer,pollTimer,err='',lastPrompt='',lastDecision,lastNav,lastChoice
+let codingAgent='codex',agentOwner
 const isActive=()=>['running','stopping'].includes(s?.status)
 const tablet=matchMedia('(max-width:1010px)'),small=matchMedia('(max-width:850px)')
 const drafts=new Map(),queuedDrafts=new Map(),closed=new Set()
@@ -36,7 +37,7 @@ const preference=k=>(lab?'lab:':'live:')+k
 let modeOwner=null,loading=true
 const streamHeader=$('#lc-bar'),streamStage=$('#lc-stage')
 let streamEnabled=false,compactSplit=false
-const access=permissions({openSheet,sheet,content,button:appendButton,box})
+const access=permissions({openSheet,sheet,content,button:appendButton,box,isClaude:()=>codingAgent==='claude'})
 const voice=dictation({box,api,resize,lab})
 if(!lab)splitter(studio,$('#splitter'),storage)
 const streamer=cast({header:streamHeader,stage:streamStage,wrapper:document.body,exit:()=>setStreaming(false)})
@@ -252,13 +253,9 @@ function accountDialog(){
  }
  appendButton(content,'Reconnect',async()=>{try{await api('connect');sheet.close();refresh(true)}catch(e){content.append(node('p',alertText(e),'notice'))}})
  if(data.claudeCode&&name()){
-  if(data.claudeTerminal){
-   appendButton(content,'Open Claude Code',showClaude)
-   return
-  }
-  content.append(node('p','Use your Claude subscription in Claude Code. Terminal opens in the current project.'))
+  content.append(node('p','Sign in through Claude Code to use your Claude subscription here.'))
   const status=node('p','','notice');status.setAttribute('role','status');status.hidden=true
-  const launch=appendButton(content,'Open Claude Code',async()=>{
+  const launch=appendButton(content,'Open Claude Code to sign in',async()=>{
    launch.disabled=true;status.hidden=true
    try{await api('claude-code',{project});sheet.close()}
    catch(error){status.textContent=alertText(error);status.hidden=false}
@@ -268,33 +265,13 @@ function accountDialog(){
  }
 }
 $('#connection').onclick=$('#account').onclick=accountDialog
-let claude,claudeView,codingAgent='codex'
-const canUseClaude=()=>!lab&&!!data.claudeTerminal
-const chatKey=()=>JSON.stringify([project,id])
-function showCodex(focus=true){
- if(codingAgent==='codex')return
- codingAgent='codex';claudeView?.hide()
- document.body.classList.remove('claude-chat')
- picker.sync()
- if(focus)box.focus()
+const canUseClaude=()=>!lab&&!!data.claudeChat
+function selectAgent(agent){
+ codingAgent=agent==='claude'&&canUseClaude()?'claude':'codex'
+ agentOwner=id||project
+ if(codingAgent==='claude'&&access.params().mode==='auto')access.restore('edit')
+ picker.sync();renderInputs();box.focus()
 }
-async function showClaude(){
- if(!canUseClaude()||privacy.enabled||!name())return
- const selected=project,key=chatKey()
- if(sheet.open)sheet.close()
- voice.cancel()
- if(full.enabled)full.exit()
- codingAgent='claude';document.body.classList.add('claude-chat');picker.sync()
- try{
-  claude??=import('/terminal/panel.js').then(({claudePanel})=>claudePanel({
-   room:$('#room'),dock:$('#dock'),api,report:toast,onClose:showCodex,connect:(id,signal)=>
-    fetch('/api/claude-terminal-stream',{method:'POST',headers:{'content-type':'application/json','x-studio':header},body:JSON.stringify({id}),signal})
-  }))
-  claudeView=await claude
-  if(codingAgent==='claude'&&key===chatKey())await claudeView.open(selected,key)
- }catch(error){claude=null;showCodex();toast(alertText(error))}
-}
-window.addEventListener('larp:stream-safe',event=>{if(event.detail)showCodex(false)})
 function projectDialog(createOnly=false){
  openSheet(createOnly?'New project':'Project folder')
  if(!createOnly&&name())content.append(node('p','Working in '+name().name),node('code',name().path))
@@ -388,15 +365,15 @@ $('#monitor').onclick=$('#back').onclick=()=>showBoard($('#monitor').getAttribut
 $('#usage').onclick=()=>lab?showBoard(true,'activity'):setStreaming(true)
 $('#new').onclick=$('#quickNew').onclick=()=>switchTo('',project)
 function switchTo(chat,pid,moveDraft=false){
- showCodex(false)
  voice.clear();access.restore('auto')
- const current={text:box.value,files:paper,keptDraft}
+ const current={text:box.value,files:paper,keptDraft,provider:codingAgent}
  if(moveDraft)drafts.delete(id||project)
  else drafts.set(id||project,current)
  id=chat;project=pid;revision=0;s=null;lastChoice=null;lastDecision=null;lastNav=null;loading=true;modeOwner=null
  updateStream()
  if(!lab)history.replaceState(null,'',location.pathname+(streamEnabled?'?stream=1':'?stream=0')+(id?'#'+id:''))
  const draft=moveDraft?current:drafts.get(id||project)
+ agentOwner=draft?id||project:null;codingAgent=draft?.provider==='claude'&&canUseClaude()?'claude':'codex';picker.sync()
  keptDraft=!moveDraft&&!!draft?.keptDraft
  box.value=draft?.text||'';paper=draft?.files||[];files();resize()
  $('#conversation').replaceChildren();$('#patches')?.remove();$('#decision').hidden=true;$('#pending').hidden=true;queueCount.hidden=true;queueView=null
@@ -484,14 +461,19 @@ function efforts(effort){
  const m=data.models?.find(m=>m.id===$('#model').value)
  selectOptions($('#effort'),(m?.efforts||[]).map(value=>({value,label:value[0].toUpperCase()+value.slice(1)})),effort||m?.effort)
 }
-const selectedModel=()=>data.models?.find(m=>m.id===$('#model').value)
+const selectedModel=()=>codingAgent==='claude'?{audio:false}:data.models?.find(m=>m.id===$('#model').value)
 const picker=modelPicker({trigger:$('#modelPick'),model:$('#model'),effort:$('#effort'),
- agents:{available:canUseClaude,current:()=>codingAgent,select:value=>value==='claude'?showClaude():showCodex()}})
+ agents:{available:canUseClaude,current:()=>codingAgent,select:selectAgent}})
 $('#model').onchange=()=>{storage.setItem(preference('model'),$('#model').value);efforts();renderInputs();renderQueue()}
 $('#effort').addEventListener('change',renderQueue)
 function controls(){
  const current=id||project
  if(modeOwner!==current){access.restore(s?.mode);modeOwner=current}
+ if(agentOwner!==current){
+  agentOwner=current;codingAgent=s?.provider==='claude'&&canUseClaude()?'claude':'codex'
+  if(codingAgent==='claude'&&access.params().mode==='auto')access.restore('edit')
+  picker.sync()
+ }
  const list=data.models
  const key=JSON.stringify([id,list.map(m=>m.id)])
  if(lastChoice===key)return
@@ -505,22 +487,24 @@ sheet.addEventListener('close',renderInputs)
 function renderInputs(){
  suggestProject()
  const active=isActive()
+ const steering=active&&codingAgent!=='claude'&&s?.provider!=='claude'
+ const providerReady=codingAgent==='claude'?canUseClaude():ready()
  swarm.hidden=!swarmTarget()
  swarm.disabled=busy
- $('#send').disabled=stale||loading||voice.active||busy||reading||!ready()||(!box.value.trim()&&!paper.length)||s?.status==='stopping'
+ $('#send').disabled=stale||loading||voice.active||busy||reading||!providerReady||(!box.value.trim()&&!paper.length)||s?.status==='stopping'||(active&&!steering&&s?.queue?.length>=5)
  $('#videoPrompt').disabled=$('#attach').disabled=$('#dictate').disabled=busy||loading||reading||voice.active
  $('#mode').disabled=stale||loading||busy||voice.active
  $('#accessNote').classList.toggle('full',active&&s?.mode==='full')
  $('#accessNote').textContent=active?(s.mode==='full'?'Full access running':'For next prompt'):''
  $('#stop').hidden=!active;$('#stop').disabled=s?.status==='stopping'
- $('#queue').hidden=$('#steerHint').hidden=!active
+ $('#queue').hidden=$('#steerHint').hidden=!steering
  $('#queue').disabled=$('#send').disabled||s?.queue?.length>=5
- const reason=s?.request?'Resolve the request to steer':active&&access.params().mode!==s.mode?'Match running permissions to steer':''
+ const reason=steering&&s?.request?'Resolve the request to steer':steering&&access.params().mode!==s.mode?'Match running permissions to steer':''
  $('#steerHint').textContent=(reason||'Enter to steer')+' · Tab to queue'
  if(reason)$('#send').disabled=true
- const label=active?'Steer':'Send'
+ const label=active?(steering?'Steer':'Queue follow-up'):'Send'
  attr($('#send'),'aria-label',label);$('#send').title=label
- box.placeholder=active?'Steer Codex, or press Tab to queue…':s?'Ask for a follow-up…':'Ask anything, or drop files here…'
+ box.placeholder=active?(steering?'Steer Codex, or press Tab to queue…':'Queue a follow-up…'):s?'Ask for a follow-up…':'Ask anything, or drop files here…'
 }
 function fitPrompt(){
  box.style.height='auto'
@@ -619,7 +603,7 @@ $('#compose').onsubmit=async e=>{
  // review the local transcript before committing a prompt or queue entry.
  const pending=sending.find(item=>item.audio&&!allowAudio&&!item.transcript)
  if(pending)return openClip(undefined,pending)
- const args={id,project,text,attachments:[],model,effort:$('#effort').value,...access.params()}
+ const args={id,project,text,attachments:[],provider:codingAgent,model,effort:$('#effort').value,...access.params()}
  busy=true;renderInputs()
  try{
   for(const item of sending){
@@ -628,14 +612,15 @@ $('#compose').onsubmit=async e=>{
    else if(item.transcript)attachment.transcript=item.transcript
    args.attachments.push(attachment)
   }
-  const reply=await api(queueing?(e.submitter?.id==='queue'?'queue':'steer'):'send',args)
+  const queueOnly=e.submitter?.id==='queue'||args.provider==='claude'||s?.provider==='claude'
+  const reply=await api(queueing?(queueOnly?'queue':'steer'):'send',args)
   if(reply.notice)toast(reply.notice)
   if(reply.key&&sending.length)queuedDrafts.set(reply.key,{id:initial,text,files:sending})
   if(id===initial&&project===initialProject){
    if(box.value===text)box.value=''
    paper=[];files()
    drafts.delete(id||project)
-   if(!id){id=reply.id;modeOwner=id;loading=true;if(!lab)history.replaceState(null,'','#'+id)}
+   if(!id){id=reply.id;modeOwner=id;agentOwner=id;loading=true;if(!lab)history.replaceState(null,'','#'+id)}
    resize();box.focus()
   }
   refresh(true)
@@ -708,6 +693,8 @@ function messages(){
   const m=messages[i],user=m.role==='user'
   if(!root.children[i])root.append(node('article'))
   const row=root.children[i]
+  if(m.role==='assistant')row.dataset.provider=m.provider==='claude'?'claude':'codex'
+  else delete row.dataset.provider
   if(!row.body||row.dataset.role!==m.role){
    row.dataset.role=m.role;row.body=node('div');row.replaceChildren(row.body)
    if(m.role!=='notice'){

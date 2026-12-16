@@ -5,9 +5,9 @@ import {existsSync,mkdirSync,mkdtempSync,realpathSync,rmSync,writeFileSync} from
 import {tmpdir} from 'node:os'
 import {dirname,join} from 'node:path'
 import {openClaudeCode} from '../adapters/claude-code.mjs'
-import {createClaudeTerminals} from '../adapters/claude-terminal.mjs'
 import {serveStudio} from '../studio.mjs'
-import {EventEmitter} from 'node:events'
+import {createStudio} from '../adapters/studio.mjs'
+import {setImmediate as flush} from 'node:timers/promises'
 
 function workspace(t){
  const root=mkdtempSync(join(tmpdir(),'stream-code-claude-test-'))
@@ -49,39 +49,53 @@ test('Claude launcher accepts only a registered project on the protected Studio 
  assert.deepEqual(launches,[project.path])
 })
 
-test('in-app Claude terminal forwards input, resizes and cleans up on disconnect',t=>{
- const project=workspace(t),writes=[],events=[]
- let output,killed=false
- const terminals=createClaudeTerminals((binary,args,options)=>{
-  assert.equal(binary,'/official/claude')
-  assert.deepEqual(args,[])
-  assert.equal(options.cwd,project)
-  assert.equal(options.cols,90)
-  return {
-   write(input){events.push(input)},
-   resize(cols,rows){events.push([cols,rows])},
-   onData(listener){output=listener},
-   onExit(){},
-   kill(){killed=true}
-  }
- },()=>'/official/claude')
- t.after(()=>terminals.close())
- const {id}=terminals.start(project,{cols:90,rows:25})
- output('ready')
- const stream=Object.assign(new EventEmitter(),{
-  writeHead(status){assert.equal(status,200)},
-  flushHeaders(){},
-  write(line){writes.push(JSON.parse(line))},
-  end(){},
-  writableLength:0
- })
- terminals.attach(id,stream)
- terminals.action({id,input:'\u0003'})
- terminals.action({id,cols:111,rows:32})
- output('next')
- assert.deepEqual(writes,[{text:'ready'},{text:'next'}])
- assert.deepEqual(events,['\u0003',[111,32]])
- stream.emit('close')
- assert.equal(killed,true)
- assert.throws(()=>terminals.action({id,input:'anything'}),/ended/)
+test('Codex and Claude share a transcript, pass context when switching, and use the same approval UI',async t=>{
+ const root=workspace(t),codexInputs=[]
+ let claudeInput,claudeAllowed,threadSettings
+ const studio=createStudio({home:join(root,'Studio'),projectsDir:join(root,'Projects'),
+  async claudeChat({history,input,approve,onText,controller}){
+   claudeInput={history,input}
+   claudeAllowed=await approve('Bash',{command:'pwd'},controller.signal)
+   onText('Claude reply')
+  },
+  transport:({onNotification})=>({start(){},close(){},reply(){},async call(method,args){
+   if(method==='account/read')return {account:{type:'chatgpt'}}
+   if(method==='account/rateLimits/read')return {}
+   if(method==='model/list')return {data:[{model:'test-model',isDefault:true}]}
+   if(method==='thread/start'){
+    threadSettings={thread:{id:'codex-thread'},modelProvider:'openai',sandbox:{type:'workspaceWrite'},approvalPolicy:'on-request',approvalsReviewer:'user'}
+    return threadSettings
+   }
+   if(method==='turn/start'){
+    codexInputs.push(args.input)
+    const turn={id:'turn-'+codexInputs.length,status:'completed'}
+    setImmediate(()=>{
+     onNotification('item/completed',{threadId:args.threadId,turnId:turn.id,item:{type:'agentMessage',id:'reply-'+turn.id,text:'Codex reply'}})
+     onNotification('turn/completed',{threadId:args.threadId,turn})
+    })
+    return {turn}
+   }
+   throw Error('Unexpected method '+method)
+  }})})
+ t.after(()=>studio.close())
+ await studio.connect()
+ const [{id:project}]=(await studio.action('state')).projects
+ const {id}=await studio.action('send',{project,text:'Codex first',mode:'edit'})
+ await flush()
+ await studio.action('send',{id,provider:'claude',text:'Claude second',mode:'edit'})
+ const pending=(await studio.action('state',{id})).session
+ assert.equal(pending.provider,'claude')
+ assert.equal(pending.request.command,'pwd')
+ assert.match(claudeInput.history,/Codex first/)
+ assert.match(claudeInput.history,/Codex reply/)
+ assert.equal(claudeInput.input[0].text,'Claude second')
+ await studio.action('answer',{id,key:pending.request.key,allow:true})
+ await flush()
+ assert.equal(claudeAllowed,true)
+ await studio.action('send',{id,provider:'codex',text:'Codex third',mode:'edit'})
+ await flush()
+ assert.match(codexInputs[1][0].text,/Claude reply/)
+ assert.equal(codexInputs[1].at(-1).text,'Codex third')
+ assert.deepEqual((await studio.action('state',{id})).session.messages.map(m=>m.text),
+  ['Codex first','Codex reply','Claude second','Claude reply','Codex third','Codex reply'])
 })

@@ -9,13 +9,13 @@ const modes=[
  ['auto','Approve for me','auto','Codex reviews supported requests automatically. Project restrictions still apply.'],
  ['full','Full access','unlock','Allow commands, network access and edits outside the project without asking.']
 ]
-export function permissions({openSheet,sheet,content,button,box}){
+export function permissions({openSheet,sheet,content,button,box,isClaude=()=>false}){
  const mode=$('#mode')
  let selected='auto'
  function set(id){
   const [value,title,glyph,description]=modes.find(m=>m[0]===id)||modes[1]
   selected=value
-  mode.value=value;mode.dataset.mode=value;mode.title=description
+  mode.value=value;mode.dataset.mode=value;mode.title=isClaude()&&value==='edit'?'Review Claude file changes and commands before they run.':description
   const label=document.createElement('span');label.textContent=title
   mode.replaceChildren(icon(glyph),label,icon('chevron'))
   mode.setAttribute('aria-label','Permissions, '+title)
@@ -24,7 +24,7 @@ export function permissions({openSheet,sheet,content,button,box}){
  function confirm(){
   openSheet('Allow full access?')
   const message=document.createElement('p')
-  message.textContent='Codex can change or delete files outside your project, run commands and use the network without asking. Only use this with work you trust.'
+  message.textContent='The selected agent can change or delete files outside your project, run commands and use the network without asking. Only use this with work you trust.'
   const scope=document.createElement('p')
   scope.textContent='This applies to new prompts in this chat, including follow-ups you queue. Switching chats or reloading resets this choice. A task already sent keeps its permissions.'
   content.append(message,scope)
@@ -35,13 +35,14 @@ export function permissions({openSheet,sheet,content,button,box}){
  mode.onclick=()=>{
   openSheet('Permissions')
   for(const [id,title,glyph,description] of modes){
+   if(id==='auto'&&isClaude())continue
    const option=button(content,'',()=>id==='full'&&selected!=='full'?confirm():apply(id),'access-option')
    option.dataset.mode=id;option.setAttribute('aria-pressed',String(selected===id))
    const label=document.createElement('span'),hint=document.createElement('small')
-   label.textContent=title;hint.textContent=description;label.append(hint)
+   label.textContent=title;hint.textContent=isClaude()&&id==='edit'?'Ask before running commands or changing files.':description;label.append(hint)
    option.append(icon(glyph),label,icon('check'))
   }
-  content.querySelector('[aria-pressed=true]').focus()
+  content.querySelector('[aria-pressed=true]')?.focus()
  }
  set('auto')
  return {

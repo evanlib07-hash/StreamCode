@@ -40,3 +40,15 @@ export async function openClaudeCode(project,{env=process.env,userHome=homedir()
   throw Error('Could not open Claude Code in Terminal.')
  }
 }
+
+// Claude owns account credentials. Check the CLI's resolved billing method
+// before a turn so a configured API key cannot silently bill the user.
+export async function claudeSubscription(binary){
+ let status
+ try{
+  const {stdout}=await run(binary,['auth','status','--json'],{timeout:6000})
+  status=JSON.parse(stdout)
+ }catch{}
+ if(!status?.loggedIn||status.authMethod!=='claude.ai')
+  throw Error('Sign in to Claude Code with your Claude subscription, then try again.')
+}

@@ -8,18 +8,11 @@ import {execFile} from 'node:child_process'
 import {promisify} from 'node:util'
 import {createStudio} from './adapters/studio.mjs'
 import {openClaudeCode} from './adapters/claude-code.mjs'
-import {createClaudeTerminals} from './adapters/claude-terminal.mjs'
+import {runClaudeChat} from './adapters/claude-chat.mjs'
 import {createSpeech} from './adapters/dictation.mjs'
 import {redact} from './shared/safe.js'
 
 const root=fileURLToPath(new URL('.',import.meta.url))
-const terminalAssets={
- '/terminal/xterm.js':'node_modules/@xterm/xterm/lib/xterm.mjs',
- '/terminal/fit.js':'node_modules/@xterm/addon-fit/lib/addon-fit.mjs',
- '/terminal/xterm.css':'node_modules/@xterm/xterm/css/xterm.css',
- '/terminal/panel.js':'public/studio/claude-panel.js',
- '/terminal/panel.css':'public/studio/claude-panel.css'
-}
 const content={'.js':'text/javascript; charset=utf-8','.css':'text/css','.html':'text/html; charset=utf-8','.woff2':'font/woff2','.svg':'image/svg+xml'}
 const assets=/^\/(?:studio\/(?:(?:inter|geist|race)\.woff2|(?:app|model-picker|full-talk|talk|composer|speech|stream-safe|visualizations|resize|board|markdown|ui|lab|style|mark|index|video|frames|audio|private-info|private-text|private-fields|preferences|stream-code|cast|stream|stream-ui|stream-demo|preview|crew|sidecar|timeline|presence|player|float|race|replay)\.(?:html|js|css|svg))|stream\/(?:agents\.(?:js|css)|model\.js|fonts\/(?:figtree|jetbrains-mono)-[4-9]00\.woff2)|shared\/(?:state|chat|stream-stats|safe|private)\.js)$/
 // WebKit uses range requests even to start a short clip. Stream only the
@@ -68,15 +61,15 @@ async function chooseFolder(){
   return {path:stdout.trim()}
  }catch{throw Error('Could not open the folder picker. Paste a project path instead.')}
 }
-export async function serveStudio({port=0,home,projectsDir,transport,launchClaude=process.platform==='darwin'?openClaudeCode:null}={}){
+export async function serveStudio({port=0,home,projectsDir,transport,launchClaude=process.platform==='darwin'?openClaudeCode:null,
+ claudeChat=existsSync(join(root,'node_modules','@anthropic-ai','claude-agent-sdk','sdk.mjs'))?runClaudeChat:null}={}){
  // Explicit fixture paths must never trigger migration of the user's data.
  const installed=process.env.STREAMCODE_PORTABLE==='1'||existsSync(join(root,'StreamCode.exe'))
  home??=join(dataDir(),'Studio')
  const instance=studioInstance(root,home)
  projectsDir??=isolatedDir()?join(isolatedDir(),'Projects'):
   process.env.LARP_PROJECTS_DIR||join(installed?dataDir():root,'Projects')
- const terminals=launchClaude&&Object.values(terminalAssets).every(file=>existsSync(join(root,file)))&&createClaudeTerminals()
- const studio=createStudio({home,projectsDir,transport,launchClaude,startClaude:terminals?.start})
+ const studio=createStudio({home,projectsDir,transport,launchClaude,claudeChat})
  const speech=createSpeech(join(home,'..','speech-models'))
  const nonce=key()
  // The desktop launchers can share a detached Studio. Track workspace
@@ -108,8 +101,6 @@ export async function serveStudio({port=0,home,projectsDir,transport,launchClaud
     }
     const body=JSON.parse(Buffer.concat(chunks).toString())
     const method=route.slice(5)
-    if(method==='claude-terminal-stream'&&terminals){terminals.attach(body.id,res);return}
-    if(method==='claude-terminal'&&terminals)return send(200,terminals.action(body))
     if(method==='workspace'){
      clearTimeout(releaseTimer)
      windows++;studio.workspaceOpen(true)
@@ -136,9 +127,6 @@ export async function serveStudio({port=0,home,projectsDir,transport,launchClaud
    }
    if(req.method!=='GET')return denied()
    if(route==='/health')return send(200,{app:'stream-code',version:2,instance})
-   if(terminals&&Object.hasOwn(terminalAssets,route)){
-    return send(200,readFileSync(join(root,terminalAssets[route])),content[extname(route)])
-   }
    const path=route==='/preview'?'/studio/player.html':['/styles','/stream-lab'].includes(route)?'/studio/stream.html':['/','/chat-styles'].includes(route)?'/studio/index.html':route
    if(!assets.test(path))return send(404,{error:'Not found'})
    const file=join(root,path.startsWith('/shared/')?'':'public',path)
@@ -152,7 +140,6 @@ export async function serveStudio({port=0,home,projectsDir,transport,launchClaud
  const ready=studio.connect()
  return {ready,url:'http://127.0.0.1:'+app.address().port,close(){
   closing=true;clearTimeout(releaseTimer)
-  terminals?.close?.()
   app.close();app.closeAllConnections()
   return Promise.all([studio.close(),speech.close()])
  }}
