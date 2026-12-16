@@ -1,0 +1,22 @@
+name: Build Stream Code for Windows
+on: push
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stream-code-windows
+          path: |
+            packaging/dist/Stream Code Setup.exe
+            packaging/dist/Stream Code Setup.exe.sha256
+          if-no-files-found: error
