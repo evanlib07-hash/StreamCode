@@ -11,7 +11,6 @@ const crew = [
   {name: 'Nova', color: '#c8fa75', face: '010000010 001111100 011111110 110010011 110010011 111111111 010101010 100000001', jobs: [
     {start: 0.04, end: 2.55, target: 'intro', task: 'Write the headline', diff: '+ Stream your vibecode'},
     {start: 2.55, end: 3.65, target: 'hero-description', task: 'Explain Stream Code', diff: '+ Build games with coding agents'},
-    {start: 9.1, end: 11.0, target: 'stream-panel', task: 'Add the streaming panel', diff: '+ Stream safe · Offline replay'},
   ]},
   {name: 'Atlas', color: '#75cfff', face: '001000100 011101110 111111111 100111001 100111001 111111111 011000110 010000010', jobs: [
     {start: 0.35, end: 1.65, target: 'game-preview', task: 'Mount the game preview', diff: '+ Star Run canvas'},

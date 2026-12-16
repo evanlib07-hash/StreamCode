@@ -168,23 +168,15 @@ video.game-render { height: auto; object-fit: contain; }
 .features { padding-bottom: 30px; }
 .features h2 { margin-bottom: 9px; font-size: clamp(32px, 4vw, 50px); letter-spacing: -.055em; line-height: 1.05; }
 .workspace-summary { max-width: 620px; margin-bottom: 19px; }
-.workspace-summary, .feature-copy p, .stream-panel p { color: var(--muted); }
-.feature-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.workspace-summary, .feature-copy p { color: var(--muted); }
+.feature-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
 .feature-grid article { display: grid; grid-template-rows: auto 1fr; background: var(--surface); border: 1px solid var(--line); }
-.feature-grid .feature-main { grid-area: auto / span 2; grid-template: auto / minmax(0, .8fr) minmax(0, 1.2fr); align-items: center; }
 .feature-copy { padding: 20px; }
-.feature-copy h3, .stream-panel h3 { margin-bottom: 5px; font-size: clamp(19px, 2.3vw, 27px); line-height: 1.2; letter-spacing: -.035em; }
-.feature-copy p, .stream-panel p { font-size: 14px; }
+.feature-copy h3 { margin-bottom: 5px; font-size: clamp(19px, 2.3vw, 27px); line-height: 1.2; letter-spacing: -.035em; }
+.feature-copy p { font-size: 14px; }
 .feature-grid figure { display: flex; flex-direction: column; justify-content: end; min-width: 0; background: var(--bg); }
-.feature-main figure { border-left: 1px solid var(--line); }
-.feature-grid figure a { display: block; }
-.feature-grid figure a:hover { outline: 1px solid var(--lime); outline-offset: -1px; }
 .feature-grid img { display: block; width: 100%; height: auto; border-block: 1px solid var(--line); }
 .feature-grid figcaption { padding: 7px 10px; color: var(--muted); font: 10px/1.5 var(--mono); }
-.stream-panel { display: flex; align-items: center; justify-content: space-between; gap: 14px 28px; margin-top: 10px; padding: 16px 20px; border: 1px solid var(--line); background: var(--surface); }
-.stream-panel p { max-width: 730px; }
-.stream-panel a { flex: none; padding: 6px 9px; border: 1px solid #39553e; color: var(--lime); font: 11px/1.5 var(--mono); }
-.stream-panel a:hover { background: #202b21; }
 .install { padding-block: 18px 40px; }
 .install h2 { font-size: clamp(26px, 3.6vw, 42px); letter-spacing: -.04em; }
 .install p { color: var(--muted); }
@@ -438,7 +430,7 @@ body.mac-setup-open .game-toggle { display: none; }
   h1 { font-size: clamp(42px, 11vw, 78px); }
   a, button, summary { touch-action: manipulation; }
   .brand, .masthead nav a, .masthead .finish, .studio-modes button,
-  .studio-footer :is(a, button), .stream-panel a, .install-grid .download {
+  .studio-footer :is(a, button), .install-grid .download {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
@@ -448,10 +440,6 @@ body.mac-setup-open .game-toggle { display: none; }
   #build-time { height: 44px; background-size: 100% 4px; }
   #build-time::-webkit-slider-thumb { width: 20px; height: 20px; }
   #build-time::-moz-range-thumb { width: 20px; height: 20px; }
-  .feature-grid { grid-template-columns: 1fr; }
-  .feature-grid .feature-main { grid-area: auto; grid-template: auto 1fr / minmax(0, 1fr); }
-  .feature-main figure { border-left: 0; }
-  .stream-panel { align-items: start; flex-direction: column; }
 }
 
 @media (max-width: 460px) {
