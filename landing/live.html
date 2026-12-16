@@ -194,45 +194,67 @@
         </div>
         <div class="target build-component" id="source-setup">
           <div id="mac-setup">
-            <h3 tabindex="-1">Set up for MacBook</h3>
+            <div class="mac-heading">
+              <span class="mac-brand-icon"><img src="../public/studio/stream-code.svg" alt=""></span>
+              <div>
+                <p>Stream Code</p>
+                <h3 tabindex="-1">Set up for MacBook</h3>
+              </div>
+            </div>
             <div class="mac-options">
-              <article class="mac-option">
+              <section class="mac-option" aria-labelledby="agent-title">
                 <div>
-                  <h4>Try it locally with your agent</h4>
-                  <p>Paste the setup prompt into an agent on your Mac to open Stream Code in your browser.</p>
+                  <h4 id="agent-title">Try with your agent</h4>
+                  <p class="mac-description">Paste the prompt into an agent on your Mac. It sets up Stream Code and opens Main in your browser.</p>
+                  <div class="mac-controls">
+                    <button class="mac-primary" type="button" id="copy-mac-setup" hidden>Copy setup prompt</button>
+                    <button class="mac-secondary" type="button" id="mac-preview-toggle" hidden aria-controls="mac-prompt-details" aria-expanded="false">Preview prompt</button>
+                  </div>
+                  <p class="mac-status" id="copy-mac-status" role="status"></p>
                 </div>
-                <div class="mac-option-actions">
-                  <button class="download" id="copy-mac-setup" type="button" hidden>Copy setup prompt</button>
-                  <span id="copy-mac-status" role="status" data-replay-status></span>
+                <div class="mac-visual" aria-label="Illustration of local setup">
+                  <div class="window-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="window-name">Local agent</span></div>
+                  <div class="window-body"><div class="command">› Set up Stream Code on my Mac</div><p>Open Main in my browser when it’s ready.</p></div>
+                  <div class="visual-caption"><span class="lamp"></span> Runs on your Mac</div>
                 </div>
-                <details id="mac-prompt-details">
-                  <summary>Preview setup prompt</summary>
+                <details class="prompt-preview" id="mac-prompt-details" hidden>
+                  <summary>Setup prompt</summary>
                   <pre id="mac-setup-prompt" tabindex="0">Set up Stream Code on my Mac from https://github.com/evanlib07-hash/StreamCode.git. Shallow-clone the stream-code-preview branch into a stable folder. Follow AGENTS.md, run sh setup.sh in my local Mac desktop session, and verify Main opens in my browser. Leave sign-in to me and preserve my projects, drafts, and security settings.</pre>
                 </details>
-              </article>
-              <article class="mac-option">
+              </section>
+              <section class="mac-option" aria-labelledby="native-title">
                 <div>
-                  <h4>Install the desktop app</h4>
-                  <p>Drag Stream Code into Applications. If macOS blocks the first launch, review the warning in System Settings → Privacy &amp; Security and choose Open Anyway if you trust the download.</p>
+                  <h4 id="native-title">Install the desktop app</h4>
+                  <p class="mac-description">Open the DMG and drag Stream Code into Applications. If macOS blocks the preview, review the warning in Privacy &amp; Security and choose Open Anyway if you trust the download.</p>
+                  <div class="mac-controls"><a class="mac-primary" href="../install/Stream%20Code%20for%20macOS.dmg" download>Download for macOS</a></div>
                 </div>
-                <div class="mac-option-actions">
-                  <a class="download" href="../install/Stream%20Code%20for%20macOS.dmg" download>Download native app</a>
-                </div>
-              </article>
-              <article class="mac-option">
-                <div>
-                  <h4>Prefer to wait for the official app?</h4>
-                  <p>Get an email when the next Mac beta is ready.</p>
-                </div>
-                <form id="mac-waitlist" method="post" action="/api/waitlist">
-                  <label for="mac-waitlist-email">Email address</label>
-                  <div class="mac-waitlist-fields">
-                    <input id="mac-waitlist-email" name="email" type="email" autocomplete="email" maxlength="254" required>
-                    <button class="download" type="submit">Join the waitlist</button>
+                <div class="mac-visual" aria-label="Illustration of dragging Stream Code to Applications">
+                  <div class="window-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="window-name">Stream Code disk image</span></div>
+                  <div class="finder-flow">
+                    <div><img src="../public/studio/stream-code.svg" alt=""><span>Stream Code</span></div>
+                    <i aria-hidden="true">→</i>
+                    <div><i aria-hidden="true">▰</i><span>Applications</span></div>
                   </div>
-                  <p id="mac-waitlist-status" role="status" data-replay-status></p>
-                </form>
-              </article>
+                </div>
+              </section>
+              <section class="mac-option" aria-labelledby="waitlist-title">
+                <div>
+                  <h4 id="waitlist-title">Prefer to wait for the official app?</h4>
+                  <p class="mac-description">Leave your email for the next Mac beta.</p>
+                  <form id="mac-waitlist" method="post" action="/api/waitlist">
+                    <div class="mac-field">
+                      <label for="mac-waitlist-email">Email address</label>
+                      <input id="mac-waitlist-email" name="email" type="email" autocomplete="email" maxlength="254" placeholder="you@example.com" required>
+                    </div>
+                    <div class="mac-controls"><button class="mac-primary" type="submit">Join the waitlist</button></div>
+                    <p id="mac-waitlist-status" class="mac-status" role="status"></p>
+                  </form>
+                </div>
+                <div class="mac-visual">
+                  <div class="window-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="window-name">Stream Code beta</span></div>
+                  <div class="mail-flow"><strong>Mac beta invitation</strong><span>Look for an email when the next build is ready.</span></div>
+                </div>
+              </section>
             </div>
           </div>
           <p class="install-note">The Windows installer is unsigned. From a checkout, use <code>Install.ps1</code> to verify and install it or <code>Start Stream Code.cmd</code> to open the browser version.</p>

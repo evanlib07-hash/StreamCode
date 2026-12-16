@@ -404,14 +404,27 @@ document.querySelector('a[href="#mac-setup"]').addEventListener('click', event =
 const copyMacSetup = document.querySelector('#copy-mac-setup')
 const macPrompt = document.querySelector('#mac-setup-prompt')
 const copyMacStatus = document.querySelector('#copy-mac-status')
+const macPromptDetails = document.querySelector('#mac-prompt-details')
+const macPreviewToggle = document.querySelector('#mac-preview-toggle')
+function showMacPrompt(open) {
+  macPromptDetails.hidden = !open
+  macPromptDetails.open = open
+  macPreviewToggle.setAttribute('aria-expanded', String(open))
+  macPreviewToggle.textContent = open ? 'Hide prompt' : 'Preview prompt'
+}
 copyMacSetup.hidden = false
+macPreviewToggle.hidden = false
+macPreviewToggle.addEventListener('click', () => showMacPrompt(macPromptDetails.hidden))
+macPromptDetails.addEventListener('toggle', () => {
+  if (!macPromptDetails.open && !macPromptDetails.hidden) showMacPrompt(false)
+})
 copyMacSetup.addEventListener('click', async () => {
   try {
     await navigator.clipboard.writeText(macPrompt.textContent)
     copyMacStatus.textContent = 'Copied'
   } catch {
     seek(duration)
-    document.querySelector('#mac-prompt-details').open = true
+    showMacPrompt(true)
     macPrompt.focus()
     const range = new Range()
     range.selectNodeContents(macPrompt)
