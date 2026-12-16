@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#0b0c0b">
   <meta name="description" content="Stream Code is a local workspace for building games with coding agents. Play builds live, review agent changes, and share your workspace on stream.">
@@ -10,12 +10,6 @@
   <link rel="icon" href="../public/studio/larp.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../public/studio/presence.css">
   <link rel="stylesheet" href="./live.css">
-  <script>
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      document.documentElement.classList.add('replay-boot')
-      document.addEventListener('DOMContentLoaded', () => document.documentElement.classList.remove('replay-boot'))
-    }
-  </script>
   <script src="./live.js" defer></script>
 </head>
 <body>
@@ -30,7 +24,6 @@
   </header>
 
   <main>
-    <div class="build-runway">
     <section class="shell hero target" id="hero" aria-labelledby="headline">
       <div class="hero-copy">
         <div class="target" id="intro">
@@ -45,7 +38,6 @@
           <a class="primary" href="#setup">Get Stream Code <span aria-hidden="true">↗</span></a>
           <a class="secondary" href="#studio">Try Star Run <span aria-hidden="true">↓</span></a>
         </div>
-        <p class="scroll-cue" hidden>↓ Scroll to build</p>
       </div>
 
       <div class="studio-demo">
@@ -82,11 +74,11 @@
                     <span id="preview-status">Replay</span>
                   </header>
                   <video class="game-render" aria-label="Star Run build recording" src="../docs/refinement/video-preview/star-run.mp4" poster="../docs/refinement/video-preview/placing.png" muted loop playsinline controls preload="metadata"></video>
-                  <iframe class="game-render" src="./star-run.html" title="Play Star Run" hidden></iframe>
+                  <iframe class="game-render" src="./star-run.html" title="Play Star Run" loading="lazy" hidden></iframe>
                 </section>
                 <footer class="studio-footer target" id="studio-footer">
                   <button class="game-toggle" type="button" hidden>Live build</button>
-                  <a href="../Sidecar.html">Open offline replay ↗</a>
+                  <a href="../Stream%20Code%20Replay.html">Open offline replay ↗</a>
                 </footer>
               </div>
             </div>
@@ -96,7 +88,6 @@
                 <span id="build-status">· Replay</span>
                 <button class="boxes-toggle" type="button" aria-pressed="true">overlay shown</button>
                 <button class="finish" type="button">finish build ↗</button>
-                <button class="follow-scroll" type="button" hidden>follow scroll</button>
               </div>
               <div class="terminal-panes">
                 <section class="terminal-pane" aria-labelledby="terminal-log-title">
@@ -131,7 +122,6 @@
         </section>
       </div>
     </section>
-    </div>
     <section class="shell features" id="workspace" aria-labelledby="workspace-title">
       <div class="target" id="features">
         <h2 id="workspace-title">From prompt to playtest.</h2>
@@ -179,7 +169,7 @@
             <h3>Bring your audience into the build.</h3>
             <p>Use Stream safe before capturing the workspace in OBS to hide chat and filter labels. Collect suggestions and votes from Twitch or YouTube, then choose which ideas to add to your next prompt.</p>
           </div>
-          <a href="../Sidecar.html">Try the offline replay <span aria-hidden="true">↗</span></a>
+          <a href="../Stream%20Code%20Replay.html">Try the offline replay <span aria-hidden="true">↗</span></a>
         </div>
       </div>
     </section>

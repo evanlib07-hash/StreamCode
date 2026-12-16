@@ -24,7 +24,7 @@ const files = new Set([
   '/install/Stream Code for macOS.dmg',
   '/install/Larp Code Setup.exe',
   '/SETUP.md',
-  '/Sidecar.html',
+  '/Stream Code Replay.html',
 ])
 const types = {
   '.css': 'text/css; charset=utf-8',

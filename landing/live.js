@@ -26,8 +26,8 @@ const crew = [
 
 const duration = 20
 const readyAt = 7.6
-const openingEnds = 0.48
-const readyProgress = 0.72
+const introStart = 0.48
+const scrollFinishSeconds = 0.35
 const replaySpeed = 0.85
 const layers = ['Starfield', 'Flight', 'Moons', 'Scoring']
 const sceneStarts = [0, 0.27, 3.6, 5.6]
@@ -47,10 +47,6 @@ const previewStatus = document.querySelector('#preview-status')
 const previewBuild = document.querySelector('.preview-build')
 const logRows = document.querySelectorAll('#studio-log li')
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
-const runway = document.querySelector('.build-runway')
-const hero = document.querySelector('#hero')
-const scrollCue = document.querySelector('.scroll-cue')
-const followScroll = document.querySelector('.follow-scroll')
 const headline = document.querySelector('#headline')
 const typingLine = headline.querySelector('.headline-typing')
 const typingWords = typingLine.querySelectorAll('span')
@@ -66,10 +62,10 @@ const openingElements = Array.from(document.querySelectorAll('[data-appear]'), e
 }))
 let typed = -1
 
-let time = reducedMotion ? duration : 0
-let playing = !reducedMotion
-let driver = reducedMotion ? 'manual' : 'opening'
-let scrollFrame
+let time = reducedMotion || location.hash || window.scrollY > 0 ? duration : introStart
+let playing = time < duration
+let intro = playing
+let introSpeed = 1
 let previousTick
 let frame
 let selected = null
@@ -172,7 +168,7 @@ for (const agent of crew) {
 }
 
 function render() {
-  document.body.toggleAttribute('data-replay-blank', playing && time < 0.03)
+  document.body.toggleAttribute('data-intro', intro && time < readyAt)
   for (const {element, start, containsReplayControls} of openingElements) {
     element.toggleAttribute('data-unbuilt', time < start && (playing || !containsReplayControls))
   }
@@ -206,15 +202,12 @@ function render() {
   slider.style.setProperty('--progress', time / duration * 100 + '%')
   let status = '· Paused'
   if (time === duration) status = '· Complete'
-  else if (driver === 'scroll') status = time >= readyAt ? '· Scroll for polish' : '· Scroll to build'
   else if (time >= readyAt) status = playing ? '· Ready, polishing' : '· Ready, paused'
   else if (playing) status = '· Replaying'
   if (buildStatus.textContent !== status) buildStatus.textContent = status
   const previewLabel = game.hidden ? 'recorded demo' : time >= readyAt ? 'Your turn · playable' : 'building'
   if (previewStatus.textContent !== previewLabel) previewStatus.textContent = previewLabel
   skip.hidden = time === duration
-  scrollCue.toggleAttribute('data-concealed', time < openingEnds || time >= readyAt || driver === 'manual')
-  followScroll.hidden = reducedMotion || driver !== 'manual'
 
   const layerIndex = time >= readyAt ? layers.length : sceneStarts.findLastIndex(start => start <= time)
   if (layerIndex !== activeLayer) {
@@ -272,15 +265,9 @@ function render() {
 }
 
 function tick(timestamp) {
-  const speed = driver === 'opening' ? 1 : replaySpeed
+  const speed = intro ? introSpeed : replaySpeed
   if (previousTick !== undefined) time = Math.min(time + speed * (timestamp - previousTick) / 1000, duration)
   previousTick = timestamp
-  if (driver === 'opening' && time >= openingEnds) {
-    driver = 'scroll'
-    time = timeAtScroll()
-    setPlaying(false)
-    return
-  }
   if (time >= duration) {
     setPlaying(false)
     return
@@ -289,23 +276,11 @@ function tick(timestamp) {
   frame = requestAnimationFrame(tick)
 }
 
-function timeAtScroll() {
-  const runwayDistance = runway.offsetHeight - hero.offsetHeight
-  const distance = runwayDistance || window.innerHeight * 0.65
-  const progress = Math.min(1, Math.max(0, -runway.getBoundingClientRect().top / distance))
-  if (progress <= readyProgress) return openingEnds + (readyAt - openingEnds) * progress / readyProgress
-  return readyAt + (duration - readyAt) * (progress - readyProgress) / (1 - readyProgress)
-}
-
-function updateFromScroll() {
-  scrollFrame = undefined
-  if (driver !== 'scroll') return
-  time = Math.min(duration, timeAtScroll())
-  setPlaying(false)
-}
-
-function scheduleScrollUpdate() {
-  if (driver === 'scroll' && scrollFrame === undefined) scrollFrame = requestAnimationFrame(updateFromScroll)
+function accelerateIntro() {
+  if (!intro || !playing || window.scrollY <= 0 || introSpeed > 1 || duration - time <= scrollFinishSeconds) return
+  time = Math.max(time, readyAt)
+  introSpeed = (duration - time) / scrollFinishSeconds
+  setPlaying(true)
 }
 
 function setPlaying(value) {
@@ -320,7 +295,7 @@ function setPlaying(value) {
 }
 
 function seek(value) {
-  driver = 'manual'
+  intro = false
   time = value
   slider.value = value
   setPlaying(false)
@@ -328,16 +303,10 @@ function seek(value) {
 
 play.addEventListener('click', () => {
   selected = null
-  driver = 'manual'
+  intro = false
   if (time === duration) time = 0
   slider.value = time
   setPlaying(!playing)
-})
-
-followScroll.addEventListener('click', () => {
-  selected = null
-  driver = 'scroll'
-  updateFromScroll()
 })
 
 function showGame(show) {
@@ -389,12 +358,7 @@ for (const button of modes.querySelectorAll('button')) {
 }
 
 dock.hidden = false
-if (!reducedMotion) {
-  runway.classList.add('scroll-build')
-  scrollCue.hidden = false
-  window.addEventListener('scroll', scheduleScrollUpdate, {passive: true})
-  window.addEventListener('resize', scheduleScrollUpdate)
-}
+window.addEventListener('scroll', accelerateIntro, {passive: true})
 for (const link of document.querySelectorAll('a[href="#workspace"], a[href="#setup"]')) {
   link.addEventListener('click', () => seek(duration))
 }
