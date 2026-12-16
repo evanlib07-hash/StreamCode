@@ -217,8 +217,7 @@ video.game-render { height: auto; object-fit: contain; }
 .mac-heading { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
 .mac-heading h3 { margin: 0; font-size: clamp(1.9rem, 5vw, 3.5rem); line-height: 1; letter-spacing: -.055em; }
 .mac-heading p { margin: 0 0 2px; }
-.mac-brand-icon { display: grid; place-items: center; flex: none; width: 54px; aspect-ratio: 1; border-radius: 15px; background: #c9fb59; box-shadow: 0 0 40px #b4ed4929; }
-.mac-brand-icon img { width: 70%; filter: brightness(.16); }
+.setup-brand-icon { display: block; flex: none; width: 54px; height: auto; }
 .mac-options { display: grid; gap: 10px; max-width: 1060px; }
 .mac-option {
   display: grid;
@@ -283,7 +282,7 @@ video.game-render { height: auto; object-fit: contain; }
 body.platform-setup-open .game-toggle { display: none; }
 @media (max-width: 680px) {
   .mac-option { grid-template-columns: minmax(0, 1fr); gap: 16px; }
-  .mac-brand-icon { width: 44px; border-radius: 12px; }
+  .setup-brand-icon { width: 44px; }
 }
 
 .target[data-build="queued"] > :not(.work-overlay),
