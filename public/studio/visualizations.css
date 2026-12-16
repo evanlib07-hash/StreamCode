@@ -72,9 +72,9 @@
  .sc-log-head{margin-bottom:5px}
  .sc-log-head .sc-log-title,.sc-crew .crew-bar>b{background:#59ebff;color:#100e21;font-weight:850;padding:3px 8px;line-height:16px}
  .sc-crew .crew-bar>b{background:#b18bff}
- .sc-crew .crew-stat b{color:#cf9cff}
- .sc-crew .crew-stat+.crew-stat b{color:#60edff}
- .sc-crew .crew-stat+.crew-stat+.crew-stat b{color:#d9ff65}
+ .sc-crew .crew-stat b{--crew-stat-base:#cf9cff}
+ .sc-crew .crew-stat+.crew-stat b{--crew-stat-base:#60edff}
+ .sc-crew .crew-stat+.crew-stat+.crew-stat b{--crew-stat-base:#d9ff65}
  .sc-crew .crew-card{
   padding:5px 9px 13px 52px;background:color-mix(in srgb,var(--crew-ink) 8%,var(--tm-bg));
   border:1px solid color-mix(in srgb,var(--crew-ink) 32%,var(--tm-bg));border-radius:5px
