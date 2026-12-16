@@ -7,6 +7,7 @@ import {randomBytes} from 'node:crypto'
 import {execFile} from 'node:child_process'
 import {promisify} from 'node:util'
 import {createStudio} from './adapters/studio.mjs'
+import {openClaudeCode} from './adapters/claude-code.mjs'
 import {createSpeech} from './adapters/dictation.mjs'
 import {redact} from './shared/safe.js'
 
@@ -59,14 +60,14 @@ async function chooseFolder(){
   return {path:stdout.trim()}
  }catch{throw Error('Could not open the folder picker. Paste a project path instead.')}
 }
-export async function serveStudio({port=0,home,projectsDir,transport}={}){
+export async function serveStudio({port=0,home,projectsDir,transport,launchClaude=process.platform==='darwin'?openClaudeCode:null}={}){
  // Explicit fixture paths must never trigger migration of the user's data.
  const installed=process.env.STREAMCODE_PORTABLE==='1'||existsSync(join(root,'StreamCode.exe'))
  home??=join(dataDir(),'Studio')
  const instance=studioInstance(root,home)
  projectsDir??=isolatedDir()?join(isolatedDir(),'Projects'):
   process.env.LARP_PROJECTS_DIR||join(installed?dataDir():root,'Projects')
- const studio=createStudio({home,projectsDir,transport})
+ const studio=createStudio({home,projectsDir,transport,launchClaude})
  const speech=createSpeech(join(home,'..','speech-models'))
  const nonce=key()
  // The desktop launchers can share a detached Studio. Track workspace

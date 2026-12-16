@@ -193,7 +193,7 @@ const PREVIEW_GUIDE=[
  'Around every test pass call preview_test with action "start" and a short note like “Testing the double jump”, then action "stop" as soon as you finish, including after errors. The lead checks preview_errors, fixes issues, ships the integration and inspects the result.'
 ].join('\n')
 
-export function createStudio({home,projectsDir,transport=codexRPC}){
+export function createStudio({home,projectsDir,transport=codexRPC,launchClaude}){
  mkdirSync(home,{recursive:true})
  const db=join(home,'chats.json')
  let disk=existsSync(db)?JSON.parse(readFileSync(db,'utf8')):{projects:[],sessions:[]}
@@ -585,11 +585,18 @@ export function createStudio({home,projectsDir,transport=codexRPC}){
   if(session)session.canSwarm=!!swarmTarget(s)
   const waiting=new Set([...requests.values()].map(r=>r.s))
   const folders=projects.map(projectInfo)
-  return {version,account,models,limits,projects:folders,session,storageError,chats:[...sessions.values()].map(s=>({...summary(s),pendingApproval:waiting.has(s)})).sort((a,b)=>b.updatedAt-a.updatedAt)}
+  return {version,account,models,limits,projects:folders,session,storageError,claudeCode:!!launchClaude,chats:[...sessions.values()].map(s=>({...summary(s),pendingApproval:waiting.has(s)})).sort((a,b)=>b.updatedAt-a.updatedAt)}
  }
  async function action(method,body={}){
   if(method==='state')return state(body)
   if(method==='project')return project(body)
+  if(method==='claude-code'){
+   requireThat(launchClaude,'The Claude Code launcher is available on macOS.')
+   const selected=projects.find(p=>p.id===body.project)
+   requireThat(selected&&statSync(selected.path,{throwIfNoEntry:false})?.isDirectory(),'Choose an available project folder to open Claude Code.')
+   await launchClaude(selected.path)
+   return {}
+  }
   if(method==='delete'){
    const s=sessions.get(body.id)
    requireThat(s,'Chat not found.')

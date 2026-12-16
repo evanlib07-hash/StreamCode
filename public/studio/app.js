@@ -233,7 +233,7 @@ function appearance(){
 }
 $('#themes').onclick=appearance
 function accountDialog(){
- openSheet('ChatGPT subscription')
+ openSheet(data.claudeCode?'Accounts':'ChatGPT subscription')
  if(lab){content.append(node('p','The style preview uses sample conversations and never sends your prompts to Codex.'));return}
  voice.settings(content)
  const a=data.account
@@ -251,6 +251,17 @@ function accountDialog(){
   },'popup primary')
  }
  appendButton(content,'Reconnect',async()=>{try{await api('connect');sheet.close();refresh(true)}catch(e){content.append(node('p',alertText(e),'notice'))}})
+ if(data.claudeCode&&name()){
+  content.append(node('p','Use your Claude subscription in Claude Code. Terminal opens in the current project.'))
+  const status=node('p','','notice');status.setAttribute('role','status');status.hidden=true
+  const launch=appendButton(content,'Open Claude Code',async()=>{
+   launch.disabled=true;status.hidden=true
+   try{await api('claude-code',{project});sheet.close()}
+   catch(error){status.textContent=alertText(error);status.hidden=false}
+   finally{launch.disabled=false}
+  })
+  content.append(status)
+ }
 }
 $('#connection').onclick=$('#account').onclick=accountDialog
 function projectDialog(createOnly=false){
