@@ -118,7 +118,7 @@ try{
  await page.getByText('Decline',{exact:true}).click()
  await q('#decision').waitFor({state:'hidden'})
  assert.equal(reply.decision,'decline')
- await toggle.click()
+ await page.keyboard.press('Control+Shift+s')
  await segment('build')
  assert.doesNotMatch(await page.content(),/flight controls|Test approval/)
  assert.doesNotMatch(await q('.ft-panel').innerHTML(),/glowing moon/)
