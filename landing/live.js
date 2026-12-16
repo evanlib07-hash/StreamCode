@@ -1,36 +1,37 @@
 const crew = [
   {name: 'Relay', color: '#ffc779', face: '100000001 010000010 111111111 101111101 101111101 111000111 011111110 010000010', jobs: [
-    {start: 0, end: 1.6, target: 'hero', task: 'Setting the layout grid', diff: '+ display: grid'},
-    {start: 0, end: 0.32, target: 'layout', task: 'Building the header', diff: '+ StreamCode · Workspace · Get Stream Code'},
-    {start: 9.1, end: 12.9, target: 'layout', task: 'Tuning the header divider', diff: '+ border-color: #3a433a', polish: true},
+    {start: 0, end: 0.8, target: 'hero', task: 'Set the page grid', diff: '+ display: grid'},
+    {start: 0.8, end: 1.55, target: 'site-brand', task: 'Add the Stream Code logo', diff: '+ Stream Code · Home'},
+    {start: 1.55, end: 2.5, target: 'studio-header', task: 'Add workspace controls', diff: '+ Main · Preview'},
+    {start: 2.5, end: 3.65, target: 'build-chat', task: 'Add the chat panel', diff: '+ Prompt · Codex response'},
+    {start: 3.65, end: 4.65, target: 'workspace-navigation', task: 'Link the workspace section', diff: '+ Workspace navigation'},
+    {start: 5.4, end: 6.95, target: 'feature-agent-activity', task: 'Add the agent activity card', diff: '+ Agent focus screenshot'},
+    {start: 8.0, end: 9.75, target: 'feature-stack', task: 'Add the Stack card', diff: '+ Agent tasks and code changes'},
   ]},
   {name: 'Nova', color: '#c8fa75', face: '010000010 001111100 011111110 110010011 110010011 111111111 010101010 100000001', jobs: [
-    {start: 0.04, end: 3.2, target: 'intro', task: 'Typing the headline', diff: '+ Stream your vibecode'},
-    {start: 3.2, end: 3.6, target: 'actions', task: 'Wiring up the calls to action', diff: '+ Get Stream Code'},
-    {start: 8.2, end: 11, target: 'actions', task: 'Giving the buttons some room', diff: '+ gap: 12px', polish: true},
-    {start: 14, end: 17.4, target: 'intro', task: 'Tuning the headline spacing', diff: '+ letter-spacing: -.06em', polish: true},
+    {start: 0.04, end: 2.55, target: 'intro', task: 'Write the headline', diff: '+ Stream your vibecode'},
+    {start: 2.55, end: 3.65, target: 'hero-description', task: 'Explain Stream Code', diff: '+ Build games with coding agents'},
   ]},
   {name: 'Atlas', color: '#75cfff', face: '001000100 011101110 111111111 100111001 100111001 111111111 011000110 010000010', jobs: [
-    {start: 3.6, end: 5.1, target: 'studio', task: 'Rendering the Star Run game', diff: '+ Live orbital scene'},
-    {start: 5.1, end: 5.6, target: 'studio-footer', task: 'Linking the offline replay', diff: '+ Open offline replay'},
-    {start: 10.3, end: 13.6, target: 'studio-footer', task: 'Brightening the replay link', diff: '+ color: #c4cebd', polish: true},
-    {start: 14.3, end: 18.2, target: 'studio', task: 'Sharpening the workspace border', diff: '+ border-color: #3c473e', polish: true},
+    {start: 0.35, end: 1.65, target: 'game-preview', task: 'Mount the game preview', diff: '+ Star Run canvas'},
+    {start: 1.65, end: 2.6, target: 'setup-navigation', task: 'Add the download navigation', diff: '+ Get Stream Code'},
+    {start: 5.55, end: 6.8, target: 'studio-footer', task: 'Add demo playback controls', diff: '+ Watch recording'},
+    {start: 6.95, end: 8.4, target: 'feature-playtest', task: 'Add the playtest card', diff: '+ Playable previews and build history'},
   ]},
   {name: 'Scout', color: '#dfb4ff', face: '000010000 001111100 011111110 110111011 111010111 111111111 001111100 001000100', jobs: [
-    {start: 5.6, end: 7.1, target: 'features', task: 'Adding product screenshots', diff: '+ Main · Preview · Stack'},
-    {start: 7.1, end: 7.6, target: 'install-options', task: 'Adding setup commands', diff: '+ sh setup.sh'},
-    {start: 7.6, end: 9.05, target: 'hero', task: 'Checking the mobile layout', diff: '✓ Mobile layout checked', polish: true},
-    {start: 11.8, end: 18.3, target: 'features', task: 'Aligning the feature panels', diff: '+ padding-inline: 22px', polish: true},
+    {start: 0, end: 0.8, target: 'skip-build-control', task: 'Style the skip button', diff: '+ Skip build'},
+    {start: 0.8, end: 1.6, target: 'install-mac', task: 'Add Mac setup options', diff: '+ Set up for MacBook'},
+    {start: 1.6, end: 2.45, target: 'install-windows', task: 'Add Windows beta setup', diff: '+ Windows x64 · Agent prompt'},
+    {start: 6.8, end: 7.8, target: 'install-heading', task: 'Open the setup section', diff: '+ Setup'},
+    {start: 10.3, end: 12.1, target: 'source-setup', task: 'Add the Mac setup guide', diff: '+ Mac setup options'},
   ]},
 ]
 
-const duration = 20
-const readyAt = 7.6
-const introStart = 0.48
+const duration = 13
 const scrollFinishSeconds = 0.35
-const replaySpeed = 0.85
+const gameReadyAt = 6.8
 const layers = ['Starfield', 'Flight', 'Moons', 'Scoring']
-const sceneStarts = [0, 0.27, 3.6, 5.6]
+const sceneStarts = [1.65, 2.9, 4.4, 5.55]
 const dock = document.querySelector('.dock')
 const tableBody = document.querySelector('.crew tbody')
 const agentStrip = document.querySelector('.agent-strip')
@@ -47,30 +48,19 @@ const previewStatus = document.querySelector('#preview-status')
 const previewBuild = document.querySelector('.preview-build')
 const logRows = document.querySelectorAll('#studio-log li')
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
-const headline = document.querySelector('#headline')
-const typingLine = headline.querySelector('.headline-typing')
-const typingWords = typingLine.querySelectorAll('span')
-const headlineWords = Array.from(headline.querySelectorAll('.headline-full > span'), word => word.textContent)
-const headlineJob = crew[1].jobs[0]
 const game = document.querySelector('iframe.game-render')
 const recording = document.querySelector('video.game-render')
 const gameToggle = document.querySelector('.game-toggle')
-const openingElements = Array.from(document.querySelectorAll('[data-appear]'), element => ({
-  element,
-  start: Number(element.dataset.appear),
-  containsReplayControls: element.hasAttribute('data-replay-controls'),
-}))
-let typed = -1
+const phoneLayout = matchMedia('(max-width: 820px)')
+let autoReplay = !reducedMotion && !location.hash && window.scrollY === 0
+let replaySpeed = 1
 
-let time = reducedMotion || location.hash || window.scrollY > 0 ? duration : introStart
-let playing = time < duration
-let intro = playing
-let introSpeed = 1
+let time = autoReplay ? 0 : duration
+let playing = false
 let previousTick
 let frame
 let selected = null
 let activeLayer
-let activeVersion
 
 function syncGame() {
   if (activeLayer === undefined) return
@@ -100,8 +90,8 @@ function sprite(agent) {
 }
 
 const versions = crew.flatMap((agent, index) => [
-  {agent, at: sceneStarts[index], doneAt: sceneStarts[index + 1] ?? readyAt, change: layers[index]},
-  ...agent.jobs.filter(job => job.polish).map(job => ({agent, at: job.end, doneAt: job.end, change: job.task})),
+  {agent, at: sceneStarts[index], doneAt: sceneStarts[index + 1] ?? gameReadyAt, change: layers[index]},
+  ...agent.jobs.map(job => ({agent, at: job.start, doneAt: job.end, change: job.task, job})),
 ]).sort((a, b) => a.at - b.at)
 
 versions.forEach((version, index) => {
@@ -115,8 +105,9 @@ versions.forEach((version, index) => {
   entry.children[2].textContent = version.change
   entry.title = version.change
   entry.addEventListener('click', () => {
-    selected = null
+    selected = version.job ?? null
     seek(version.at)
+    version.job?.element.scrollIntoView({block: 'nearest', behavior: reducedMotion ? 'instant' : 'smooth'})
   })
   version.entry = entry
   layerList.prepend(entry)
@@ -140,6 +131,9 @@ for (const agent of crew) {
 
   agent.jobs.forEach(job => {
     job.element = document.getElementById(job.target)
+    job.typesText = job.element.classList.contains('build-component')
+    job.belowHero = Boolean(job.element.closest('#workspace, #setup'))
+    job.phoneEssential = Boolean(job.element.closest('.masthead, .hero-copy, #game-preview, #studio-header, #studio-footer'))
     const layer = document.createElement('div')
     layer.className = 'sc-presence work-overlay'
     layer.setAttribute('aria-hidden', 'true')
@@ -167,30 +161,49 @@ for (const agent of crew) {
   })
 }
 
-function render() {
-  document.body.toggleAttribute('data-intro', intro && time < readyAt)
-  for (const {element, start, containsReplayControls} of openingElements) {
-    element.toggleAttribute('data-unbuilt', time < start && (playing || !containsReplayControls))
+function prepareTyping(element) {
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+  const runs = []
+  let length = 0
+  while (walker.nextNode()) {
+    const node = walker.currentNode
+    if (!node.data.trim() || node.parentElement.closest('.work-overlay, [data-replay-status]')) continue
+    const remainder = document.createElement('span')
+    remainder.className = 'untyped-text'
+    runs.push({node, text: node.data, remainder, start: length, visible: -1})
+    length += node.data.length
   }
+  for (const {node, remainder} of runs) node.after(remainder)
+  return {runs, length, visible: -1}
+}
 
-  const typing = !reducedMotion && time >= headlineJob.start && time < headlineJob.end
-  headline.classList.toggle('is-typing', typing)
-  if (typing) {
-    const length = headlineWords[0].length + headlineWords[1].length
-    const elapsed = time - headlineJob.start
-    const openingDuration = 0.35
-    const openingCharacters = 6
-    const opening = Math.min(1, elapsed / openingDuration)
-    const remaining = Math.max(0, elapsed - openingDuration) / (headlineJob.end - headlineJob.start - openingDuration)
-    const count = Math.floor(openingCharacters * opening + (length - openingCharacters) * remaining)
-    if (count !== typed) {
-      typed = count
-      typingWords[0].textContent = headlineWords[0].slice(0, count)
-      typingWords[1].textContent = headlineWords[1].slice(0, Math.max(0, count - headlineWords[0].length))
-      typingLine.dataset.line = count < headlineWords[0].length ? 'first' : 'second'
+function typeComponent(job) {
+  const typing = job.typing ??= prepareTyping(job.element)
+  const progress = (time - job.start) / (job.end - job.start)
+  const visible = Math.floor(typing.length * progress)
+  if (typing.visible === visible) return
+  typing.visible = visible
+
+  for (const run of typing.runs) {
+    const count = Math.max(0, Math.min(run.text.length, visible - run.start))
+    if (run.visible !== count) {
+      run.visible = count
+      run.node.data = run.text.slice(0, count)
+      run.remainder.textContent = run.text.slice(count)
     }
+    run.remainder.classList.toggle('typing-caret', visible >= run.start && count < run.text.length)
   }
+}
 
+function restoreComponentText(job) {
+  for (const {node, text, remainder} of job.typing.runs) {
+    node.data = text
+    remainder.remove()
+  }
+  job.typing = null
+}
+
+function render() {
   const stamp = '00:' + String(Math.floor(time)).padStart(2, '0')
   const readout = stamp + ' / ' + endStamp
   if (clock.textContent !== readout) {
@@ -200,16 +213,15 @@ function render() {
 
   slider.value = time
   slider.style.setProperty('--progress', time / duration * 100 + '%')
-  let status = '· Paused'
-  if (time === duration) status = '· Complete'
-  else if (time >= readyAt) status = playing ? '· Ready, polishing' : '· Ready, paused'
-  else if (playing) status = '· Replaying'
+  let status = 'Page build replay · Paused'
+  if (time === duration) status = 'Page build replay · Complete'
+  else if (playing) status = 'Page build replay · Assembling'
   if (buildStatus.textContent !== status) buildStatus.textContent = status
-  const previewLabel = game.hidden ? 'recorded demo' : time >= readyAt ? 'Your turn · playable' : 'building'
+  const previewLabel = game.hidden ? 'recorded demo' : time >= gameReadyAt ? 'Your turn · playable' : 'build in progress'
   if (previewStatus.textContent !== previewLabel) previewStatus.textContent = previewLabel
   skip.hidden = time === duration
 
-  const layerIndex = time >= readyAt ? layers.length : sceneStarts.findLastIndex(start => start <= time)
+  const layerIndex = time >= gameReadyAt ? layers.length : Math.max(0, sceneStarts.findLastIndex(start => start <= time))
   if (layerIndex !== activeLayer) {
     activeLayer = layerIndex
     syncGame()
@@ -223,18 +235,19 @@ function render() {
   }
 
   const versionIndex = versions.findLastIndex(version => version.at <= time)
-  const completed = time >= readyAt
-  if (versionIndex !== activeVersion || layerList.dataset.complete !== String(completed)) {
-    activeVersion = versionIndex
-    layerList.dataset.complete = String(completed)
-    versions.forEach(({entry, doneAt}, index) => {
-      entry.hidden = index > versionIndex
-      if (index === versionIndex) entry.setAttribute('aria-current', 'step')
+  versions.forEach(({entry, doneAt}, index) => {
+    const queued = index > versionIndex
+    if (entry.hidden !== queued) entry.hidden = queued
+    const current = index === versionIndex
+    if (entry.hasAttribute('aria-current') !== current) {
+      if (current) entry.setAttribute('aria-current', 'step')
       else entry.removeAttribute('aria-current')
-      entry.lastElementChild.textContent = time >= doneAt ? 'shipped ✓' : 'building'
-    })
-  }
+    }
+    const state = time >= doneAt ? 'shipped ✓' : 'building'
+    if (entry.lastElementChild.textContent !== state) entry.lastElementChild.textContent = state
+  })
 
+  const revealPage = autoReplay && replaySpeed > 1
   for (const agent of crew) {
     let activeJob
     for (const job of agent.jobs) {
@@ -242,14 +255,20 @@ function render() {
       if (state === 'working') activeJob = job
       if (job.state !== state) {
         job.state = state
-        if (job.polish) job.element.classList.toggle('polished', state === 'done')
-        else job.element.dataset.build = state
         job.overlay.hidden = state !== 'working'
       }
+      const keepVisible = autoReplay && (revealPage || job.belowHero || (phoneLayout.matches && job.phoneEssential))
+      const buildState = keepVisible ? 'done' : state
+      if (job.element.dataset.build !== buildState) {
+        job.element.dataset.build = buildState
+        if (job.typesText) job.element.inert = buildState !== 'done'
+      }
+      if (job.typesText && buildState === 'working' && !reducedMotion) typeComponent(job)
+      else if (job.typing) restoreComponentText(job)
       job.overlay.classList.toggle('selected-overlay', job === selected)
     }
 
-    const state = activeJob ? (activeJob.polish ? 'Polishing' : 'Working')
+    const state = activeJob ? 'Working'
       : time >= agent.jobs.at(-1).end ? 'Done'
       : time < agent.jobs[0].start ? 'Queued' : 'Standby'
     if (agent.row.dataset.state !== state || agent.activeJob !== activeJob) {
@@ -265,8 +284,7 @@ function render() {
 }
 
 function tick(timestamp) {
-  const speed = intro ? introSpeed : replaySpeed
-  if (previousTick !== undefined) time = Math.min(time + speed * (timestamp - previousTick) / 1000, duration)
+  if (previousTick !== undefined) time = Math.min(time + replaySpeed * (timestamp - previousTick) / 1000, duration)
   previousTick = timestamp
   if (time >= duration) {
     setPlaying(false)
@@ -277,9 +295,10 @@ function tick(timestamp) {
 }
 
 function accelerateIntro() {
-  if (!intro || !playing || window.scrollY <= 0 || introSpeed > 1 || duration - time <= scrollFinishSeconds) return
-  time = Math.max(time, readyAt)
-  introSpeed = (duration - time) / scrollFinishSeconds
+  if (!autoReplay || !playing || window.scrollY <= 0 || replaySpeed > 1) return
+  const remaining = duration - time
+  if (remaining <= scrollFinishSeconds) return
+  replaySpeed = remaining / scrollFinishSeconds
   setPlaying(true)
 }
 
@@ -295,16 +314,21 @@ function setPlaying(value) {
 }
 
 function seek(value) {
-  intro = false
+  autoReplay = false
+  replaySpeed = 1
   time = value
   slider.value = value
   setPlaying(false)
 }
 
 play.addEventListener('click', () => {
+  autoReplay = false
+  replaySpeed = 1
   selected = null
-  intro = false
-  if (time === duration) time = 0
+  if (time === duration) {
+    time = 0
+    showGame(true)
+  }
   slider.value = time
   setPlaying(!playing)
 })
@@ -312,20 +336,14 @@ play.addEventListener('click', () => {
 function showGame(show) {
   game.hidden = !show
   recording.hidden = show
-  gameToggle.textContent = show ? 'Watch recording' : 'Live build'
+  gameToggle.textContent = show ? 'Watch recording' : 'Play Star Run'
   if (show) recording.pause()
-  else if (!reducedMotion) recording.play().catch(() => {})
+  else recording.play().catch(() => {})
   render()
 }
 
 gameToggle.hidden = false
 gameToggle.addEventListener('click', () => showGame(game.hidden))
-document.querySelector('a[href="#studio"]').addEventListener('click', () => {
-  if (time < readyAt) seek(duration)
-  showGame(true)
-})
-if (!reducedMotion) recording.play().catch(() => {})
-
 slider.addEventListener('input', () => {
   selected = null
   seek(Number(slider.value))
@@ -333,7 +351,7 @@ slider.addEventListener('input', () => {
 
 skip.addEventListener('click', () => {
   seek(duration)
-  play.focus({preventScroll: true})
+  document.querySelector('.nav-replay').focus({preventScroll: true})
 })
 
 boxes.addEventListener('click', () => {
@@ -359,7 +377,89 @@ for (const button of modes.querySelectorAll('button')) {
 
 dock.hidden = false
 window.addEventListener('scroll', accelerateIntro, {passive: true})
-for (const link of document.querySelectorAll('a[href="#workspace"], a[href="#setup"]')) {
+for (const link of document.querySelectorAll('a[href="#workspace"], a[href="#downloads"], a[href="#setup"]')) {
   link.addEventListener('click', () => seek(duration))
 }
-setPlaying(playing)
+function syncSetup() {
+  const isOpen = ['#mac-setup', '#windows-setup'].includes(location.hash)
+  document.body.classList.toggle('platform-setup-open', isOpen)
+  if (!isOpen) return
+  if (!game.hidden) showGame(false)
+  recording.pause()
+}
+window.addEventListener('hashchange', syncSetup)
+syncSetup()
+
+for (const platform of ['mac', 'windows']) {
+  const hash = `#${platform}-setup`
+  const setup = document.querySelector(hash)
+  const copy = setup.querySelector(`#copy-${platform}-setup`)
+  const prompt = setup.querySelector(`#${platform}-setup-prompt`)
+  const status = setup.querySelector(`#copy-${platform}-status`)
+  const details = setup.querySelector(`#${platform}-prompt-details`)
+  const toggle = setup.querySelector(`#${platform}-preview-toggle`)
+
+  document.querySelector(`a[href="${hash}"]`).addEventListener('click', event => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
+    seek(duration)
+    if (location.hash !== hash) history.pushState(null, '', hash)
+    syncSetup()
+    setup.querySelector('h3').focus({preventScroll: true})
+    setup.scrollIntoView({behavior: reducedMotion ? 'instant' : 'smooth'})
+  })
+
+  function showPrompt(open) {
+    details.hidden = !open
+    details.open = open
+    toggle.setAttribute('aria-expanded', String(open))
+    toggle.textContent = open ? 'Hide prompt' : 'Preview prompt'
+  }
+
+  showPrompt(false)
+  copy.hidden = false
+  toggle.hidden = false
+  toggle.addEventListener('click', () => showPrompt(details.hidden))
+  details.addEventListener('toggle', () => {
+    if (!details.open && !details.hidden) showPrompt(false)
+  })
+  copy.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(prompt.textContent)
+      status.textContent = 'Copied'
+    } catch {
+      showPrompt(true)
+      prompt.focus()
+      const range = new Range()
+      range.selectNodeContents(prompt)
+      getSelection().removeAllRanges()
+      getSelection().addRange(range)
+    }
+  })
+}
+const waitlist = document.querySelector('#mac-waitlist')
+const waitlistStatus = document.querySelector('#mac-waitlist-status')
+waitlist.addEventListener('submit', async event => {
+  event.preventDefault()
+  const button = waitlist.querySelector('button')
+  button.disabled = true
+  waitlistStatus.textContent = 'Joining…'
+  try {
+    const response = await fetch(waitlist.action, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({email: new FormData(waitlist).get('email')}),
+    })
+    const result = await response.json()
+    if (!response.ok || result.ok !== true) throw new Error(result.error)
+    waitlist.reset()
+    waitlistStatus.textContent = 'You’re on the waitlist.'
+  } catch {
+    waitlistStatus.textContent = 'Couldn’t join the waitlist. Please try again.'
+  } finally {
+    button.disabled = false
+  }
+})
+
+if (autoReplay || location.hash === '#studio') showGame(true)
+setPlaying(autoReplay)

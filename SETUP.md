@@ -2,11 +2,19 @@
 
 ## Windows desktop
 
-For this preview, use [the source launcher](#source-checkout). The bundled installer still contains the previous version. After [building the renamed installer](packaging/README.md) with `npm run release`, open **Stream Code Setup.exe** on a Windows x64 computer with Microsoft Edge WebView2 Runtime. The wizard installs the app for your Windows account and adds a Start menu shortcut. Leave **Open Stream Code** checked. This preview build is unsigned. The first launch checks for Node.js and Codex and installs missing components in your local app data folder. Complete any ChatGPT sign-in yourself.
+Open [Stream Code Setup.exe](<install/Stream Code Setup.exe?raw=1>) on Windows x64 with Microsoft Edge WebView2 Runtime. The installer adds a Start menu shortcut for your account. Leave **Open Stream Code** checked to start the app. The first launch installs missing Node.js and Codex components for your account. Complete any ChatGPT sign-in yourself. If Windows blocks the unsigned installer, use [the source launcher](#source-checkout).
 
 ## macOS desktop
 
-For a direct download, open [Stream Code for macOS](<install/Stream Code for macOS.dmg>) and drag **Stream Code** to **Applications**. The preview disk image includes the workspace and local speech runtime for Apple silicon and Intel Macs and requires macOS 13 or later. Dictation downloads its verified speech models in the background on first use. The app is locally signed and isn’t notarized. To rebuild the disk image on a Mac with Xcode Command Line Tools, run `npm ci` followed by `sh packaging/build-mac.sh`. Packaging fetches any missing Intel or Apple silicon speech prebuilds from their locked npm archives and verifies their integrity.
+On Mac, clone the preview branch and open Main with the source launcher.
+
+```sh
+git clone --depth 1 --branch stream-code-preview https://github.com/evanlib07-hash/StreamCode.git Stream-Code
+cd Stream-Code
+sh setup.sh
+```
+
+The launcher opens Main in your browser. Complete any ChatGPT sign-in yourself.
 
 To build an app tied to your source checkout, use macOS 13 or later with Xcode Command Line Tools installed. Run `xcode-select --install` first if you need the tools. Quit any older Stream Code window after saving drafts, then run these commands from the repository root.
 
@@ -107,6 +115,8 @@ The original video stays in the browser. Codex receives up to ten sampled frames
 For recording, use a browser that supports the selected source, such as desktop Edge or Chrome. Allow camera, microphone or screen access only for the source you want to use. File selection also works without capture permissions.
 
 ## First sign-in
+
+In the installed desktop app, open **Account and settings → Check for Updates**. If a newer version is available, **Download update** opens the installer in your browser. Save your draft and finish active tasks before closing the app to install. Your projects, history, and sign-in stay on this computer.
 
 Codex manages your ChatGPT sign-in. If prompted, use the account button in Stream Code and complete sign-in in your own browser. Keep credentials out of agent messages. If your CLI uses an API key, switch to ChatGPT with `codex login` and reconnect. The launcher only checks sign-in status. It sends no prompts.
 

@@ -9,20 +9,22 @@ const files = new Set([
   '/landing/live.html',
   '/landing/live.css',
   '/landing/live.js',
+  '/landing/releases.json',
   '/landing/star-run.html',
   '/landing/star-run.js',
-  '/public/studio/larp.svg',
+  '/landing/star-run-preview.mp4',
+  '/landing/star-run-poster.jpg',
+  '/public/studio/stream-code.svg',
   '/public/studio/geist.woff2',
   '/public/studio/presence.css',
   '/public/stream/fonts/jetbrains-mono-400.woff2',
   '/tests/fixtures/preview-video/orbit/scene.css',
   '/tests/fixtures/preview-video/orbit/main.js',
   '/docs/refinement/video-preview/placing.png',
-  '/docs/refinement/video-preview/star-run.mp4',
   '/docs/sidecar.png',
   '/docs/stack.png',
+  '/install/Stream Code Setup.exe',
   '/install/Stream Code for macOS.dmg',
-  '/install/Larp Code Setup.exe',
   '/SETUP.md',
   '/Stream Code Replay.html',
 ])
@@ -30,6 +32,8 @@ const types = {
   '.css': 'text/css; charset=utf-8',
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.jpg': 'image/jpeg',
   '.md': 'text/plain; charset=utf-8',
   '.mp4': 'video/mp4',
   '.png': 'image/png',
@@ -48,6 +52,10 @@ const server = createServer(async (req, res) => {
     let path = decodeURIComponent(req.url.split('?')[0])
     if (path === '/' || ['/landing', '/landing/', '/landing/index.html'].includes(path)) {
       res.writeHead(302, {Location: '/landing/live.html'}).end()
+      return
+    }
+    if (path === '/install/Stream Code for macOS.dmg') {
+      res.writeHead(302, {Location: '/landing/live.html#downloads'}).end()
       return
     }
     if (!files.has(path)) {

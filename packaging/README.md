@@ -1,8 +1,10 @@
-# Stream Code 2.3.0 for Windows
+# Stream Code 2.3.1 for Windows
 
 The installer includes the native app, Main game preview and a standalone sample replay in `Stream Code Replay.html`. Installation is per user and requires no administrator access.
 
-The bundled installer in `install/` is still the previous Larp Code release. Build a fresh installer for Stream Code or use `Start Stream Code.cmd` to open the browser version.
+Use the [bundled Windows preview](<../install/Stream Code Setup.exe?raw=1>) or build a fresh installer as described below. Run `Start Stream Code.cmd` from the checkout for the browser version.
+
+Desktop update checks read [the release feed](../landing/releases.json) on the landing site. Publish each platform's version in the same deployment as its tested installer.
 
 ## Build
 
@@ -15,7 +17,7 @@ npm run release
 
 The build compiles the desktop shell in a fresh staging folder, so a running development copy can stay open. It collects only the files needed for the app, then uses [NSIS](https://nsis.sourceforge.io/Download) to produce `packaging\dist\Stream Code Setup.exe` and `Stream Code Setup.exe.sha256` in the same folder. The WebView2 SDK and portable compiler downloads are checked against pinned hashes. For offline builds, cache both downloads, run `npm run replay` and invoke the build script with `-Offline`.
 
-The build checks that the desktop manifest and executable file version both match `2.3.0.0`. To package an existing shell, use `-SkipShellBuild` for `desktop\bin` or specify a folder containing the matching executable, DLLs and WebView2 license.
+The build checks that the desktop manifest and executable file version both match `2.3.1.0`. To package an existing shell, use `-SkipShellBuild` for `desktop\bin` or specify a folder containing the matching executable, DLLs and WebView2 license.
 
 ```powershell
 & '.\packaging\build.ps1' -Offline -ShellDir '.\desktop\bin'

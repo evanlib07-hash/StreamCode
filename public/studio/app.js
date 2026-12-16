@@ -239,6 +239,28 @@ function appearance(){
  }
 }
 $('#themes').onclick=appearance
+function updateControls(){
+ const status=node('p','','notice')
+ status.setAttribute('role','status')
+ status.hidden=true
+ const download=node('a','Download update ↗')
+ download.target='_blank';download.rel='noopener noreferrer';download.hidden=true
+ const check=appendButton(content,'Check for Updates',async()=>{
+  check.disabled=true;download.hidden=true;download.removeAttribute('href')
+  status.textContent='Checking for updates…';status.hidden=false
+  try{
+   const {status:result,installedVersion,latestVersion,url}=await api('updates')
+   if(result==='available'){
+    status.textContent='Stream Code '+latestVersion+' is available. Installed version: '+installedVersion+'.'
+    download.href=url;download.hidden=false
+   }else if(result==='current')status.textContent='Stream Code '+installedVersion+' is up to date.'
+   else if(result==='source')status.textContent='This copy runs from a source checkout. Update the checkout to get a newer version.'
+   else status.textContent='Desktop updates are unavailable for this system.'
+  }catch(e){status.textContent=alertText(e)}
+  finally{check.disabled=false}
+ })
+ content.append(status,download)
+}
 function accountDialog(){
  openSheet(data.claudeCode?'Accounts':'ChatGPT subscription')
  if(lab){content.append(node('p','The style preview uses sample conversations and never sends your prompts to Codex.'));return}
@@ -269,6 +291,7 @@ function accountDialog(){
   })
   content.append(status)
  }
+ updateControls()
 }
 $('#connection').onclick=$('#account').onclick=accountDialog
 const canUseClaude=()=>!lab&&!!data.claudeChat
