@@ -31,7 +31,6 @@ Watch the 17-second intro in [landscape](marketing/intro/out/stream-code-intro-n
 - Drag the dividers to resize chat, game and agents. Double-click a divider to reset it. Press **F11** for full screen.
 - Select an agent card for details. During a live build, hover it to highlight that agent’s work and versions.
 - **Full talk** centers the prompt, plan and game one at a time. Tap or hold **F8** to dictate. Use **Transcript** to review the chat.
-- **Ideas** collects suggestions and votes from Twitch or YouTube. Add a quoted suggestion to your draft, edit it and decide whether to send it.
 - Use the microphone or **Ctrl+Shift+M** to dictate up to a minute of editable text. The first use offers a one-time download for local English recognition. Windows users can also select the installed Windows recognizer if the model is missing.
 - The shield under the prompt offers **Read only**, **Default permissions**, **Approve for me** and **Full access**. Full access permits changes outside the project without prompting and requires explicit confirmation.
 - **Private info** covers detected keys, emails, payment details and other sensitive text by default, even with chat visible. Toggle it with **Ctrl+Shift+H** (**⌘⇧H** on Mac). Copy buttons, saved chats and sent prompts retain the originals.

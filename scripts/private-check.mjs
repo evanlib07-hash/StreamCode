@@ -55,6 +55,9 @@ async function checkPixels(page,count=values.length){
    [...cover.getClientRects()].map(r=>[r.left-box.left,r.top-box.top,r.width,r.height]))
  })
  assert.equal(rects.length,count)
+ assert.equal(await field.evaluate(el=>getComputedStyle(el).webkitTextFillColor),'rgba(0, 0, 0, 0)')
+ assert(await page.locator('#compose .pv-cover > span').evaluateAll(nodes=>
+  nodes.every(el=>getComputedStyle(el).visibility==='hidden')))
  const grab=async()=>(await field.screenshot({caret:'hide',scale:'css'})).toString('base64')
  const actual=await grab()
  const style=await page.addStyleTag({content:'#prompt,#compose .pv-cover{-webkit-text-fill-color:transparent!important;text-shadow:none!important}'})
@@ -72,7 +75,9 @@ async function checkPixels(page,count=values.length){
    return ctx.getImageData(0,0,image.width,image.height)
   }
   const [actual,noInk,noCovers]=await Promise.all(images.map(pixels))
-  const leaks=actual.data.reduce((n,v,i)=>n+Number(v!==noInk.data[i]),0)
+  // Chromium can round the same composited hatch edge by one RGB level
+  // when the reference style forces the text layer to repaint.
+  const leaks=actual.data.reduce((n,v,i)=>n+Number(Math.abs(v-noInk.data[i])>1),0)
   const coverage=rects.map(parts=>{
    let count=0,changed=0
    for(const [x,y,w,h] of parts){

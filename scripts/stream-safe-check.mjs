@@ -51,6 +51,8 @@ try{
  }
  await page.goto(server.url)
  await q('#account.ready').waitFor({state:'attached'})
+ assert.equal(await q('.lc-safe').isVisible(),false)
+ assert.equal(await page.getByRole('button',{name:'Ideas'}).count(),0)
  await q('#prompt').fill('PrivatePrompt')
  await q('#prompt').press('Enter')
  await q('#stop').waitFor()
@@ -111,6 +113,7 @@ try{
  assert.equal(reply,undefined)
  await toggle.click()
  await q('#decision').waitFor()
+ assert.equal(await q('.lc-safe').isVisible(),false)
  assert.equal(await q('#prompt').inputValue(),'PrivateDraft')
  // Check the unfiltered value explicitly, then enable value masking again.
  await page.keyboard.press('Control+Shift+h')

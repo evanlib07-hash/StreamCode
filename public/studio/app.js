@@ -8,7 +8,6 @@ import {renderMessage,protectLinks} from './markdown.js'
 import {clipType,clipTitle,videoDialog} from './video.js'
 import {mountIcons,badge,designs,icon,since,filesChanged,workLog} from './ui.js'
 import {modelPicker} from './model-picker.js'
-import {ideas} from './ideas.js'
 import {fullTalk} from './full-talk.js'
 import {talk} from './talk.js'
 import {privateInfo} from './private-info.js'
@@ -41,7 +40,6 @@ const access=permissions({openSheet,sheet,content,button:appendButton,box})
 const voice=dictation({box,api,resize,lab})
 if(!lab)splitter(studio,$('#splitter'),storage)
 const streamer=cast({header:streamHeader,stage:streamStage,wrapper:document.body,exit:()=>setStreaming(false)})
-ideas({header:streamHeader,box,lab})
 const queueCount=node('small','','queue-count')
 queueCount.hidden=true;document.body.append(queueCount)
 const privacy=streamSafety({header:streamHeader,lab,showMain:()=>setStreaming(true),onChange:()=>{updateStream();renderQueue();resize()}})

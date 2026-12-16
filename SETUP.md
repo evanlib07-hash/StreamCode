@@ -66,15 +66,9 @@ Open the shield below the prompt. Each change applies to the next prompt. A queu
 
 **Private info** is on by default. The eye button or **Ctrl+Shift+H** (**Command+Shift+H** on Mac) toggles covers on detected private values while chat stays visible. Covers appear over typed and pasted text, and chips label matches in messages, code and agent activity. The text you send, copy with a button or save stays intact. Detection can miss a value or cover an ordinary string. Review content before broadcasting and pause capture before revealing the originals.
 
-Select **Stream safe** or press **Ctrl+Shift+S** (**Command+Shift+S** on Mac) before capturing the window. Check for the highlighted badge. Studio removes the conversation, draft, project list, account information and toasts from the page, masks paths and filters code excerpts. Private decisions show a generic alert. Pause capture before turning protection off to review a request. The game, captured windows and preview recordings may contain their own private information. Always review them yourself.
+Press **Ctrl+Shift+S** (**Command+Shift+S** on Mac) before capturing the window. The **Stream safe** badge appears while protection is active. Studio removes the conversation, draft, project list, account information and toasts from the page, masks paths and filters code excerpts. Private decisions show a generic alert. Pause capture before turning protection off to review a request. The game, captured windows and preview recordings may contain their own private information. Always review them yourself.
 
 Choose **Style** to switch between Terminal, Arcade and Broadcast. Terminal uses compact rows. Arcade adds pixel badges and relative token meters. Broadcast emphasizes totals and the latest activity. Your browser remembers these preferences for this address. The replay also includes all three styles.
-
-## Collect viewer ideas
-
-Open **Ideas** in Main and enter a Twitch channel. For a public YouTube live chat, enter its video ID and a YouTube Data API project key. This uses the project's quota. The key stays in the current connection's memory. Disconnect when finished. Set up the connection before capturing your window.
-
-Viewers can type `!idea add a lap timer` or `!vote 1`. The queue accepts 30 suggestions up to 180 characters each. A viewer can suggest once every 15 seconds and vote once every two seconds, with one vote per suggestion. Review the text even after filtering. **Send** on a suggestion adds a quote to your draft. Only submitting the composer sends it to Codex.
 
 ## Try the replay
 
@@ -135,4 +129,4 @@ Append any of these options to either command.
 - If the app cannot open a window, paste the printed address into your browser on the same computer.
 - If another agent started the server from a sandbox, use the desktop launcher outside that sandbox so it can discover your running workspace and existing sign-in.
 - For a custom CLI installation, set `CODEX_BIN` to the full path of the native Codex executable. On Windows, point it at `codex.exe`.
-- The local data directory is `%LOCALAPPDATA%\Stream Code` on Windows and `~/.local/share/Stream Code` elsewhere. Keep this directory private. If a different version already runs, finish any active tasks and close that server before switching versions.
+- The local data directory is `%LOCALAPPDATA%\Stream Code` on Windows and `~/.local/share/Stream Code` elsewhere. Keep this directory private. Before switching to a different checkout or app bundle, finish active tasks, save drafts and stop the previous server.

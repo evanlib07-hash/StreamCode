@@ -134,7 +134,7 @@ try{
  const command={type:'commandExecution',id:'check',command:'npm test'}
  event('started',command)
  await testing()
- await q('.lc-safe').click()
+ await page.keyboard.press('Control+Shift+s')
  await testing()
  for(const name of ['Arcade','Broadcast','Terminal']){
   await q('.lc-style').click()

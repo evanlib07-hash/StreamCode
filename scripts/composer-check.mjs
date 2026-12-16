@@ -336,7 +336,7 @@ try{
  await el('.ft-full').click()
  await visible('[data-segment=plan] #swarmHard')
  if(process.argv.includes('--record'))await p.screenshot({path:'.tmp/swarm-plan.png'})
- await el('.lc-safe').click()
+ await p.keyboard.press('Control+Shift+s')
  await visible('.stream-safe #swarmHard')
  assert(!(await el('body').innerText()).includes('Keep this draft'))
  await el('.lc-safe').click()

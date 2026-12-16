@@ -157,7 +157,7 @@ try{
  const start=await ring('Nova').boundingBox()
  await frame.evaluate(()=>{window.destination=118})
  await page.waitForFunction(({id,start})=>document.querySelector('.sc-focus[data-agent="'+id+'"]').getBoundingClientRect().x>start.x+45,{id:ids.Nova,start})
- await q('.lc-safe').click()
+ await page.keyboard.press('Control+Shift+s')
  await q('body.stream-safe').waitFor()
  await ring('Nova').filter({hasText:'Nova'}).waitFor()
  assert.doesNotMatch(await q('.sc-presence').innerHTML(),/2d:moon|#moon|index\.html/)

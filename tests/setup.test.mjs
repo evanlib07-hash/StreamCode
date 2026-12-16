@@ -5,7 +5,12 @@ import {mkdtempSync,mkdirSync,readFileSync,rmdirSync,unlinkSync,writeFileSync} f
 import {spawnSync} from 'node:child_process'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
+import {fileURLToPath} from 'node:url'
 import {existing,findNpm,freePort,identify,nativeCodexPaths,options,start} from '../setup.mjs'
+import {dataPath,studioInstance} from '../adapters/data.mjs'
+
+const root=fileURLToPath(new URL('..',import.meta.url))
+const instance=studioInstance(root,join(dataPath(),'Studio'))
 
 test('Windows bootstrap reads LF and CRLF Node archive manifests',{skip:process.platform!=='win32'},()=>{
  const cmd=readFileSync(new URL('../Start Stream Code.cmd',import.meta.url),'utf8')
@@ -63,7 +68,7 @@ test('setup accepts explicit launch flags and rejects malformed or reserved port
 })
 
 test('launcher reuses the current studio on any selected port',async t=>{
- const port=await fixture(t,{'/health':[200,JSON.stringify({app:'stream-code',version:2})]})
+ const port=await fixture(t,{'/health':[200,JSON.stringify({app:'stream-code',version:2,instance})]})
  assert.equal(await identify(port),'studio')
  assert.equal(await existing(port,join('fixtures','no-record.json'),null),port)
 })
@@ -83,7 +88,7 @@ test('launcher waits for a detached local service and remembers its actual port'
     // A startup probe can hit / between the failed health check and
     // the next retry. Only successful health responses count.
     if(req.url!=='/health')return res.writeHead(404).end()
-    res.end(JSON.stringify({app:'stream-code'}))
+    res.end(JSON.stringify({app:'stream-code',instance:${JSON.stringify(instance)}}))
     if(++probes===2)app.close()
   })
   setTimeout(()=>app.listen(+process.env.STUDIO_PORT,'127.0.0.1'),125)
@@ -94,6 +99,14 @@ test('launcher waits for a detached local service and remembers its actual port'
  assert.equal(JSON.parse(readFileSync(record,'utf8')).port,port)
  const other=await fixture(t,{'/health':[200,JSON.stringify({app:'stream-code'})]})
  assert.equal(await existing(other,record,null),port)
+})
+
+test('launcher rejects an older Stream Code or a server from another workspace',async t=>{
+ for(const other of [undefined,studioInstance(root,join(dataPath(),'another-workspace','Studio'))]){
+  const port=await fixture(t,{'/health':[200,JSON.stringify({app:'stream-code',version:2,instance:other})]})
+  assert.equal(await identify(port),'different')
+  await assert.rejects(existing(port,join('fixtures','no-record.json'),null),/different Stream Code checkout or older app/)
+ }
 })
 
 test('launcher protects an active legacy workspace before migration',async t=>{

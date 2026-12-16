@@ -163,7 +163,7 @@ try{
  await server.close()
  server=await serveStudio({port,home:join(root,'other'),projectsDir:join(root,'other-projects'),transport});await server.ready
  await show('#warning button')
- await p.locator('.lc-safe').click()
+ await p.keyboard.press('Control+Shift+s')
  assert.equal(await p.locator('#prompt,#warning').count(),0)
  await p.locator('.lc-safe').click()
  await p.locator('#warning button').click()

@@ -76,7 +76,7 @@ try{
  await page.waitForFunction(old=>document.querySelector('.ft-activity').textContent!==old,before)
  await shot('plan')
  const toggle=q('.lc-safe')
- await toggle.click()
+ await page.keyboard.press('Control+Shift+s')
  assert.doesNotMatch(await q('.ft-panel').innerHTML(),/PrivateValue|PrivateFolder|flight controls|glowing moon/)
  assert.doesNotMatch(await page.content(),/flight controls|glowing moon/)
  assert.match(await progress.textContent(),/Reviewing the project · 1 tool call/)

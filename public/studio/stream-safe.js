@@ -47,6 +47,7 @@ export function streamSafety({header,lab,showMain,onChange}){
  const button=document.createElement('button')
  button.className='lc-safe'
  button.type='button'
+ button.hidden=true
  button.title='Stream safe · Ctrl+Shift+S'
  button.setAttribute('aria-keyshortcuts','Control+Shift+S Meta+Shift+S')
  button.setAttribute('aria-label','Stream safe')
@@ -93,6 +94,7 @@ export function streamSafety({header,lab,showMain,onChange}){
   if(enabled===value)return
   enabled=value
   document.body.classList.toggle('stream-safe',enabled)
+  button.hidden=!enabled
   button.setAttribute('aria-pressed',String(enabled))
   if(enabled){park();showMain()}
   else unpark()

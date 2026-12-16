@@ -9,10 +9,11 @@ import {delimiter,dirname,isAbsolute,join,resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {setTimeout as sleep} from 'node:timers/promises'
 import {parseArgs} from 'node:util'
-import {dataDir,dataPath,isolatedDir,migrationSource} from './adapters/data.mjs'
+import {dataDir,dataPath,isolatedDir,migrationSource,studioInstance} from './adapters/data.mjs'
 
 const root=dirname(fileURLToPath(import.meta.url))
 const local=dataPath()
+const instance=studioInstance(root,join(local,'Studio'))
 const tools=join(local,'tools')
 const windows=process.platform==='win32'
 const paths=(process.env.PATH||'').split(delimiter).map(p=>p.replace(/^"|"$/g,'')).filter(isAbsolute)
@@ -121,8 +122,8 @@ function probe(port,path){
 export async function identify(port){
  const health=await probe(port,'health')
  try{
-  const {app}=JSON.parse(health)
-  if(app==='stream-code')return 'studio'
+  const {app,instance:serverInstance}=JSON.parse(health)
+  if(app==='stream-code')return serverInstance===instance?'studio':'different'
   return app==='larp-code'?'legacy':null
  }catch{}
  const html=await probe(port,'')
@@ -150,6 +151,7 @@ export async function existing(port,record,fallback=4174){
   if(!candidate)continue
   const service=await identify(candidate)
   if(service==='studio')return candidate
+  if(service==='different')throw Error('A different Stream Code checkout or older app is running. Finish active tasks, save drafts and stop that server before switching.')
   if(service==='legacy')throw Error('An older workspace is running. Finish active tasks, save drafts and close its server before switching to Stream Code.')
  }
  if(known&&running(saved.pid))throw Error('Another Stream Code process is starting or unresponsive. Check it before launching a second copy.')

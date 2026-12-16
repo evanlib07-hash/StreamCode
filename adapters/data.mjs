@@ -1,4 +1,5 @@
-import {cpSync,lstatSync,mkdtempSync,readFileSync,renameSync,rmSync,writeFileSync} from 'node:fs'
+import {createHash} from 'node:crypto'
+import {cpSync,lstatSync,mkdtempSync,readFileSync,realpathSync,renameSync,rmSync,writeFileSync} from 'node:fs'
 import {homedir} from 'node:os'
 import {dirname,isAbsolute,join,relative,resolve,sep} from 'node:path'
 
@@ -10,6 +11,10 @@ export function isolatedDir(env=process.env){
 const stat=path=>lstatSync(path,{throwIfNoEntry:false})
 export function dataPath(env=process.env){
  return isolatedDir(env)||join(env.LOCALAPPDATA||join(homedir(),'.local','share'),'Stream Code')
+}
+
+export function studioInstance(root,home){
+ return createHash('sha256').update(JSON.stringify([realpathSync(root),resolve(home)])).digest('hex')
 }
 
 export function migrationSource(env=process.env){

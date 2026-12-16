@@ -23,7 +23,10 @@ for(const key of ['STREAMCODE_TEST_DIR','LARP_TEST_DIR'])test(key+' isolates Stu
   await studio.ready
   assert.equal(shotsDir(),join(folder,'previews'))
   assert.ok(codexIsolation().args.includes('mcp_servers.larp_preview.env.'+key+'='+JSON.stringify(folder)))
-  assert.deepEqual(await (await fetch(studio.url+'/health')).json(),{app:'stream-code',version:2})
+  const {app,version,instance}=await (await fetch(studio.url+'/health')).json()
+  assert.equal(app,'stream-code')
+  assert.equal(version,2)
+  assert.match(instance,/^[a-f0-9]{64}$/)
   for(const file of ['preferences.js','stream-code.svg'])assert.equal((await fetch(studio.url+'/studio/'+file)).status,200)
   assert.ok(existsSync(join(folder,'Projects','Playground')))
  }finally{await studio.close()}
