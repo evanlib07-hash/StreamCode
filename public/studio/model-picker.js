@@ -33,7 +33,7 @@ export function modelPicker({trigger,model,effort}){
  const foot=el('div','mp-foot'),current=el('span','mp-current')
  const slider=el('div','mp-slider'),track=el('div','mp-track'),fill=el('i','mp-fill'),knob=el('i','mp-knob')
  slider.tabIndex=0;slider.setAttribute('role','slider');slider.setAttribute('aria-label','Reasoning effort')
- track.append(fill);slider.append(track,knob)
+ track.append(knob);slider.append(fill,track)
  foot.append(current,slider)
  pop.append(search,body,foot)
  document.body.append(pop)
@@ -97,6 +97,7 @@ export function modelPicker({trigger,model,effort}){
   })
   const pos=Math.max(0,i)*step
   slider.style.setProperty('--mp-pos',pos+'%')
+  slider.style.setProperty('--mp-progress',pos/100)
   slider.style.setProperty('--mp-glow',(4+pos*.12)+'px')
   slider.setAttribute('aria-valuemin','0');slider.setAttribute('aria-valuemax',String(all.length-1))
   slider.setAttribute('aria-valuenow',String(Math.max(0,i)));slider.setAttribute('aria-valuetext',effortLabel(effort.value))
