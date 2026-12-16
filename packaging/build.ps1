@@ -123,7 +123,7 @@ $g.SmoothingMode = [Drawing.Drawing2D.SmoothingMode]::AntiAlias
 $g.Clear([Drawing.ColorTranslator]::FromHtml('#111B15'))
 $pen = New-Object System.Drawing.Pen([Drawing.ColorTranslator]::FromHtml('#355630'),2)
 $lit = New-Object System.Drawing.SolidBrush([Drawing.ColorTranslator]::FromHtml('#BAFF3D'))
-$logo = New-Object System.Drawing.Icon((Join-Path $files 'public\studio\stream-code.ico'),128,128)
+$logo = [Drawing.Image]::FromFile((Join-Path $PSScriptRoot 'stream-code-logo.png'))
 try {
     for ($x = 14; $x -lt 328; $x += 20) {
         for ($y=14; $y -lt 628; $y+=20) { $g.DrawLine($pen,$x,$y,($x+1),$y) }
@@ -139,7 +139,7 @@ try {
             $g.FillEllipse($lit,($x-6),($h-6),12,12)
         }
     }
-    $g.DrawIcon($logo,[Drawing.Rectangle]::new(100,250,128,128))
+    $g.DrawImage($logo,[Drawing.Rectangle]::new(100,250,128,128))
     $canvas.Save((Join-Path $stage 'side.bmp'),[Drawing.Imaging.ImageFormat]::Bmp)
 } finally { $logo.Dispose(); $pen.Dispose(); $lit.Dispose(); $g.Dispose(); $canvas.Dispose() }
 
