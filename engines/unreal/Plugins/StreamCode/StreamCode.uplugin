@@ -1,8 +1,9 @@
 {
   "FileVersion": 3,
-  "Version": 1,
-  "VersionName": "1.0",
+  "Version": 2,
+  "VersionName": "1.1",
   "FriendlyName": "Stream Code",
+  "Description": "Marks actors, demo mode and error forwarding for Stream Code's Pixel Streaming preview.",
   "Category": "Other",
   "CanContainContent": false,
   "Modules": [{ "Name": "StreamCode", "Type": "Runtime", "LoadingPhase": "Default" }],
