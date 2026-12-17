@@ -1,12 +1,21 @@
 <!doctype html><meta charset="utf-8"><title>Stream Code Unreal Player</title>
-<style>html,body,video{margin:0;width:100%;height:100%;background:#000}video{object-fit:contain}</style>
-<video id="video" autoplay playsinline></video>
+<style>html,body{margin:0;width:100%;height:100%;background:#000}#frame{width:100%;height:100%;object-fit:contain}canvas{display:block;width:100%;height:100%}#error{position:fixed;color:white;background:#700;padding:1em;z-index:2}</style>
+<div id="error">Connecting to Pixel Streaming…</div><canvas id="frame"></canvas>
+<script type="importmap">{"imports":{"@epicgames-ps/lib-pixelstreamingfrontend-ue5.5":"https://cdn.jsdelivr.net/npm/@epicgames-ps/lib-pixelstreamingfrontend-ue5.5/+esm"}}</script>
 <script type="module">
-import { handleMessage } from './relay.mjs';
-const video=document.querySelector('#video'), params=new URLSearchParams(location.search), ss=params.get('ss')||'ws://127.0.0.1:80';
-const api=window.streamcode||{mark(){}};
-// Epic frontend is optional; a deployment may provide its package bundle here.
-const ws=new WebSocket(ss); window.streamcodeDemo=()=>{ws.addEventListener('open',()=>ws.send(JSON.stringify({type:'demo',on:true})),{once:true});return()=>ws.readyState===1&&ws.send(JSON.stringify({type:'demo',on:false}));};
-ws.addEventListener('message',e=>{try{handleMessage(e.data,api,video)}catch(err){console.error(err)}});
-ws.addEventListener('error',()=>console.error('Pixel Streaming signalling connection failed: '+ss));
+const error=document.querySelector('#error'),canvas=document.querySelector('#frame'),ctx=canvas.getContext('2d');
+try {
+ const {PixelStreaming,Config}=await import('@epicgames-ps/lib-pixelstreamingfrontend-ue5.5');
+ const config=new Config({ss:new URLSearchParams(location.search).get('ss')||'ws://127.0.0.1:8888'});
+ const ps=new PixelStreaming(config,{video element:undefined});
+ const root=document.createElement('div');root.style.cssText='position:fixed;inset:0;z-index:-1';document.body.append(root);
+ const streaming=new PixelStreaming(config,{videoElementParent:root});
+ streaming.addResponseEventListener('handle_responses',e=>{const msg=e.data?.response||e.data;try{window.__streamcodeRelay?.(msg)}catch(err){console.error(err)}});
+ streaming.addEventListener('playStream',()=>error.remove());
+ const getVideo=()=>root.querySelector('video');
+ function draw(){const v=getVideo();if(v?.videoWidth){if(canvas.width!==v.videoWidth||canvas.height!==v.videoHeight){canvas.width=v.videoWidth;canvas.height=v.videoHeight}ctx.drawImage(v,0,0);window.__streamcodeRelay?.('__frame__')}requestAnimationFrame(draw)}draw();
+ const api=window.streamcode||{mark(){}};
+ const relay=await import('./relay.mjs');window.__streamcodeRelay=raw=>{const v=getVideo();if(raw==='__frame__')return;if(v)relay.handleMessage(raw,api,canvas,v,canvas.getBoundingClientRect(),window.streamcode?.pixelRatio||devicePixelRatio)};
+ window.streamcodeDemo=()=>{streaming.emitUIInteraction({type:'demo',on:true});return()=>streaming.emitUIInteraction({type:'demo',on:false})};
+} catch(e){error.textContent='Pixel Streaming frontend failed to load: '+e.message;console.error(e)}
 </script>

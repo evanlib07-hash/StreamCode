@@ -1,4 +1,4 @@
-import test from 'node:test'; import assert from 'node:assert/strict';
-import {scaleMark,handleMessage} from '../player/relay.mjs';
-test('scales viewport marks to video backing pixels',()=>assert.deepEqual(scaleMark({x:10,y:20,w:30,h:40,vw:100,vh:100},{width:200,height:300}),{x:20,y:60,w:60,h:120}));
-test('relays mark message',()=>{let got;handleMessage({type:'mark',name:'ship',x:1,y:2,w:3,h:4,vw:10,vh:10,shape:'box'},{mark:(...a)=>got=a},{width:20,height:30});assert.equal(got[0],'ship');assert.deepEqual(got[1],{x:2,y:6,w:6,h:12});});
+import test from 'node:test';import assert from 'node:assert/strict';import {scaleMark,handleMessage} from '../player/relay.mjs';
+const vid={videoWidth:100,videoHeight:50};
+test('scales through contain letterboxing to canvas backing pixels',()=>assert.deepEqual(scaleMark({x:0,y:0,w:100,h:50,vw:100,vh:50},vid,{left:0,top:0,width:200,height:200},400,400),{x:0,y:200,w:400,h:400}));
+test('error and demo messages are handled',()=>{let logs=[],events=[];const orig=console.error;console.error=x=>logs.push(x);globalThis.window=new EventTarget();window.addEventListener('streamcode:demo',e=>events.push(e.detail));handleMessage({type:'error',message:'bad'}, {},{},vid,{},1);handleMessage({type:'demo',on:true},{},{},vid,{},1);console.error=orig;assert.deepEqual(logs,['bad']);assert.deepEqual(events,[true]);});
