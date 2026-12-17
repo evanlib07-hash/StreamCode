@@ -1,0 +1,12 @@
+<!doctype html><meta charset="utf-8"><title>Stream Code Unreal Player</title>
+<style>html,body,video{margin:0;width:100%;height:100%;background:#000}video{object-fit:contain}</style>
+<video id="video" autoplay playsinline></video>
+<script type="module">
+import { handleMessage } from './relay.mjs';
+const video=document.querySelector('#video'), params=new URLSearchParams(location.search), ss=params.get('ss')||'ws://127.0.0.1:80';
+const api=window.streamcode||{mark(){}};
+// Epic frontend is optional; a deployment may provide its package bundle here.
+const ws=new WebSocket(ss); window.streamcodeDemo=()=>{ws.addEventListener('open',()=>ws.send(JSON.stringify({type:'demo',on:true})),{once:true});return()=>ws.readyState===1&&ws.send(JSON.stringify({type:'demo',on:false}));};
+ws.addEventListener('message',e=>{try{handleMessage(e.data,api,video)}catch(err){console.error(err)}});
+ws.addEventListener('error',()=>console.error('Pixel Streaming signalling connection failed: '+ss));
+</script>
