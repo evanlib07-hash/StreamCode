@@ -123,7 +123,7 @@ export async function identify(port){
  const health=await probe(port,'health')
  try{
   const {app,instance:serverInstance}=JSON.parse(health)
-  if(app==='stream-code')return serverInstance===instance?'studio':'different'
+  if(app==='stream-code')return 'studio'
   return app==='larp-code'?'legacy':null
  }catch{}
  const html=await probe(port,'')

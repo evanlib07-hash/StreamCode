@@ -101,12 +101,11 @@ test('launcher waits for a detached local service and remembers its actual port'
  assert.equal(await existing(other,record,null),port)
 })
 
-test('launcher rejects an older Stream Code or a server from another workspace',async t=>{
- for(const other of [undefined,studioInstance(root,join(dataPath(),'another-workspace','Studio'))]){
-  const port=await fixture(t,{'/health':[200,JSON.stringify({app:'stream-code',version:2,instance:other})]})
-  assert.equal(await identify(port),'different')
-  await assert.rejects(existing(port,join('fixtures','no-record.json'),null),/different Stream Code checkout or older app/)
- }
+test('launcher reuses Stream Code from another checkout by its loopback health identity',async t=>{
+ const other=studioInstance(root,join(dataPath(),'another-workspace','Studio'))
+ const port=await fixture(t,{'/health':[200,JSON.stringify({app:'stream-code',version:2,instance:other})]})
+ assert.equal(await identify(port),'studio')
+ assert.equal(await existing(port,join('fixtures','no-record.json'),null),port)
 })
 
 test('launcher protects an active legacy workspace before migration',async t=>{
