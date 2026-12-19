@@ -44,7 +44,7 @@ body [data-private-link]{cursor:pointer}
  .lc-header .lc-right .lc-safe svg{display:block}
 }
 @media(max-width:610px){
- #lc-bar:has(.pv-toggle) .lc-right :is(.pv-toggle,.lc-safe,.lc-style,.lc-ideas,.ft-history){width:26px;padding:0}
+ #lc-bar:has(.pv-toggle) .lc-right :is(.pv-toggle,.lc-safe,.lc-ideas,.ft-history){width:26px;padding:0}
  body.lc-on:has(#decision:not([hidden])) .lc-right .lc-review{position:absolute;top:var(--lc-head);right:8px;z-index:20}
 }
 @media(max-width:370px){

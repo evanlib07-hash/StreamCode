@@ -8,7 +8,7 @@
 .lc-header .ft-switch button{padding:0 14px;height:28px;border-radius:999px;color:#afb4b9;font:550 13px var(--sans);white-space:nowrap}
 .lc-header .ft-switch button[aria-pressed=true]{color:#fff;background:#292c2f;box-shadow:0 1px 2px #0005}
 .lc-header .ft-full[aria-pressed=true]::before{content:"";display:block;width:6px;height:6px;border-radius:50%;background:var(--acid);margin-right:5px}
-#lc-bar:has(.ft-switch) .lc-logo em,.ft-panel,.full-talk .lc-header :is(.lc-logo,.lc-close,.lc-review),.full-talk[data-segment=talk] .lc-styles{display:none!important}
+#lc-bar:has(.ft-switch) .lc-logo em,.ft-panel,.full-talk .lc-header :is(.lc-logo,.lc-close,.lc-review){display:none!important}
 .full-talk #lc-bar{position:relative;z-index:12;border-bottom:0}
 .full-talk .lc-right{min-width:0}
 body.full-talk.lc-on #studio.solo:not(.display),#lc-lab.full-talk[data-scene=sidecar] main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);background:var(--lc-base)}
@@ -46,8 +46,6 @@ body.full-talk.lc-on #studio.solo:not(.display),#lc-lab.full-talk[data-scene=sid
  .ft-meter.ft-expanded button::before{content:"×";font-size:21px}
 }
 [data-segment=build] .ft-ship{color:var(--acid);bottom:48px;left:50%;transform:translateX(-50%)}
-[data-visualization=arcade][data-segment=build] :is(.ft-ship,.ft-stats){border:2px solid #8af4ff;border-radius:6px;background:#100e21;font:600 13px var(--mono);box-shadow:4px 4px #6755ae}
-[data-visualization=broadcast][data-segment=build] :is(.ft-ship,.ft-stats){border:0;border-left:4px solid #73e8be;border-radius:7px;background:#09111bf2;font:650 clamp(12px,1.2vw,19px) var(--sans)}
 .full-talk button.ft-return:focus-visible{outline-color:var(--acid)}
 .lc-stage button.ft-return{pointer-events:auto;bottom:12px;left:50%;transform:translateX(-50%);color:var(--acid)}
 .full-talk :is(#decision,#warning,#toast,.ft-error){position:fixed;inset:50% auto auto 50%;transform:translate(-50%,-50%);z-index:20;width:min(500px,90vw);padding:20px;max-height:75dvh;overflow:auto;overflow-wrap:anywhere;border-radius:18px;border:1px solid var(--hair-strong);background:#181b20;color:#fff;box-shadow:0 16px 70px #0008,0 0 0 100vmax #04060788}
@@ -70,5 +68,4 @@ body.full-talk.lc-on #studio.solo:not(.display),#lc-lab.full-talk[data-scene=sid
  .lc-header .lc-right{gap:1px}
  .lc-header .lc-right button{padding-inline:4px;gap:3px}
  .lc-header .lc-close svg{display:none}
- [data-visualization=arcade][data-segment=build] :is(.ft-ship,.ft-stats){font-size:10px}
 }

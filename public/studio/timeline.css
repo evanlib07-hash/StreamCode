@@ -22,11 +22,6 @@
  .sc-version small :is(ins,del){display:none}
  .sc-log .sc-version{column-gap:1ch}
 }
-@container sc-layout (width < 600px){
- [data-visualization=broadcast] .sc-log .sc-chips .sc-version{grid-template-columns:auto minmax(0,7ch) minmax(0,1fr) auto}
- [data-visualization=broadcast] .sc-log .sc-chips .sc-version small{display:flex;gap:2px}
- [data-visualization=broadcast] .sc-log .sc-version :is(ins,del){display:none}
-}
 .sc-version small::after{content:"\00a0";width:1ch}
 .sc-version ins,.sc-snapshot .sc-add,.sc-diffpane .sc-add,.sc-edit ins{color:var(--tm-add);text-decoration:none}
 .sc-version del,.sc-snapshot .sc-del,.sc-diffpane .sc-del,.sc-edit del{color:var(--tm-del);text-decoration:none}

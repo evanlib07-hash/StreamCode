@@ -93,10 +93,6 @@ try{
     Math.abs(target.width*pane.width-box.width)<2&&Math.abs(target.height*pane.height-box.height)<2
   },{id:ids[id],target,style})
  }
- async function theme(name){
-  await q('.lc-style').click()
-  await page.getByRole('menuitemradio',{name}).click()
- }
  // Inspect the actual composited rings in the middle third of their left
  // edges, away from either agent's tag. Ellipse corners should stay empty.
  async function painted(id,agents,ellipse=false){
@@ -124,11 +120,11 @@ try{
    })
   },{src:'data:image/png;base64,'+png.toString('base64'),inks:agents.map(a=>colors[a]),pad})
   for(const [i,{edge,corner}] of matches.entries()){
-   assert(edge>=5,'Missing '+agents[i]+' ring '+JSON.stringify(matches))
+   // Terminal rings are 1px, so a short box only paints a few edge pixels.
+   assert(edge>=3,'Missing '+agents[i]+' ring '+JSON.stringify(matches))
    if(ellipse)assert.equal(corner,0,'Ellipse leaked into empty corners')
   }
  }
- await theme('Arcade')
  focus('Nova','#panel','Adding a score')
  focus('Atlas','#panel','Checking the score')
  for(const name of users){
@@ -141,7 +137,7 @@ try{
  await page.emulateMedia({reducedMotion:'reduce'})
  await page.waitForFunction(()=>!document.querySelector('.sc-presence').getAnimations({subtree:true}).length)
  await painted('Nova',users)
- await capture('nested-arcade')
+ await capture('nested')
  focus('Atlas','#gone','Finding the missing pickup')
  await q('.sc-avatar[data-agent="'+ids.Atlas+'"] .sc-cursor[data-edge="←"]').waitFor()
  assert(Math.abs((await cursor('Atlas').boundingBox()).x-(await iframe.boundingBox()).x)<5)
@@ -161,7 +157,6 @@ try{
  await q('body.stream-safe').waitFor()
  await ring('Nova').filter({hasText:'Nova'}).waitFor()
  assert.doesNotMatch(await q('.sc-presence').innerHTML(),/2d:moon|#moon|index\.html/)
- await theme('Broadcast')
  await q('.ft-full').click()
  await q('body.full-talk[data-segment=build]').waitFor()
  await page.setViewportSize({width:1120,height:720})
@@ -180,7 +175,7 @@ try{
  focus('Atlas','#moon','Moving the moon','box')
  await aligned('Atlas','#moon','box')
  await frame.waitForFunction(()=>!document.querySelector('[data-larp-outline]'))
- assert.equal(await ring('Atlas').evaluate(el=>getComputedStyle(el,'::before').borderWidth),'2px')
+ assert.equal(await ring('Atlas').evaluate(el=>getComputedStyle(el,'::before').borderWidth),'1px')
  const collab=(tool,status)=>item('lead',{type:'collabAgentToolCall',tool,receiverThreadIds:['Nova'],agentsStates:{Nova:{status}}})
  collab('wait','completed')
  await cursor('Nova').waitFor({state:'detached'})

@@ -99,11 +99,6 @@ try{
  await q('.crew-log').waitFor()
  await clean()
  await q('.crew-close').click()
- for(const name of ['Arcade','Broadcast','Terminal']){
-  await q('.lc-style').click()
-  await page.getByRole('menuitemradio',{name}).click()
-  await clean()
- }
  await q('.sc-avatar:not(.sc-flying):not(.sc-arriving)').first().waitFor()
  await clean()
  await page.screenshot({path:join(output,'stream-safe-1920.png')})

@@ -136,9 +136,7 @@ try{
  await testing()
  await page.keyboard.press('Control+Shift+s')
  await testing()
- for(const name of ['Arcade','Broadcast','Terminal']){
-  await q('.lc-style').click()
-  await page.getByRole('menuitemradio',{name}).click()
+ for(const name of ['Terminal']){
   await testing()
   assert(await verdict.isVisible())
   await save('safe-'+name.toLowerCase())

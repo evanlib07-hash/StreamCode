@@ -13,7 +13,7 @@ function profile(initial){
 
 test('Studio copies old settings on demand without changing the original profile',()=>{
  const legacy={
-  'larp-stream-safe':'true','larp-full-talk':'false','larp-visualization-v1':'Arcade',
+  'larp-stream-safe':'true','larp-full-talk':'false',
   'larp-hide-private':'false',project:'orbit',design:'carbon',labStyle:'paper',
   'live:model':'live-choice','lab:model':'demo-choice',recentThread:'thread-1',
   mainSplit:'0.4',replaySplit:'0.6',sidecarHeight:'0.55',sidecarDemoHeight:'0.8'

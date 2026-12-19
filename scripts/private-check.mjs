@@ -236,12 +236,8 @@ try{
  await q('#compose .pv-cover').first().waitFor()
  assert.equal(await field.inputValue(),draft)
  assert.match(await answer.innerText(),/API key hidden/)
- for(const name of ['Arcade','Broadcast','Terminal']){
-  await q('.lc-style').click()
-  await page.getByRole('menuitemradio',{name}).click()
-  await q('#compose .pv-hint').waitFor()
-  await checkPixels(page)
- }
+ await q('#compose .pv-hint').waitFor()
+ await checkPixels(page)
  // Full talk centers notifications directly over the prompt.
  await q('#toast').waitFor({state:'hidden'})
  await field.fill('Seat for '+email)

@@ -18,12 +18,6 @@
  position:absolute;border:none;box-shadow:none;background:none;
  --ring-width:1px;--ring-glow:none;--ring-radius:0
 }
-[data-visualization=arcade] .sc-presence .sc-focus[data-agent][data-style]{
- --ring-width:3px;--ring-glow:0 0 7px var(--sc-ink);--ring-radius:8px
-}
-[data-visualization=broadcast] .sc-presence .sc-focus[data-agent][data-style]{
- --ring-width:2px;--ring-glow:0 0 6px color-mix(in srgb,var(--sc-ink) 55%,transparent);--ring-radius:10px
-}
 .sc-focus:is([data-style=box],[data-style=ellipse])::before{
  content:"";position:absolute;inset:var(--sc-gap,0px);border:var(--ring-width) solid var(--sc-ink);
  border-radius:var(--ring-radius);box-shadow:var(--ring-glow);

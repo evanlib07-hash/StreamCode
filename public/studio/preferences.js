@@ -1,6 +1,6 @@
 // Older Studio versions used a mix of branded and bare preference keys.
 // Migrate on first read and leave the previous installation's values intact.
-const branded=new Set(['stream-safe','full-talk','visualization-v1','hide-private'])
+const branded=new Set(['stream-safe','full-talk','hide-private'])
 const key=name=>'streamcode-'+name
 
 export function preferences(source){

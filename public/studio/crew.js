@@ -1,14 +1,5 @@
 import {originalText} from './private-text.js'
 // All labels, activity, and metrics in the agent table come from the run.
-// The six original 9×8 crew sprites, tinted with the agent's existing color.
-const faces=[
- ['010000010','001111100','011111110','110010011','110010011','111111111','010101010','100000001'],
- ['001000100','011101110','111111111','100111001','100111001','111111111','011000110','010000010'],
- ['000010000','001111100','011111110','110111011','111010111','111111111','001111100','001000100'],
- ['100000001','010000010','111111111','101111101','101111101','111000111','011111110','010000010'],
- ['011000110','111101111','111111111','100111001','101111101','111111111','001111100','001000100'],
- ['001111100','011111110','111111111','100010001','110111011','111111111','010010010','010010010']
-].map(rows=>rows.map((row,y)=>[...row].map((pixel,x)=>pixel==='1'?'M'+x+' '+y+'h1v1h-1z':'').join('')).join(''))
 const icons={
  agents:'M4 7h16v12H4zM12 7V3M10 3h4M1 11v4m22-4v4M9 12v2m6-2v2',
  tokens:'m4 7 8-4 8 4-8 4z M4 12l8 4 8-4M4 17l8 4 8-4',
@@ -133,10 +124,10 @@ function phase(a,last,elapsed){
  return 'working'
 }
 function line(el){
- el.innerHTML='<b class="crew-who"></b><span class="crew-file"></span><span class="crew-phase"></span><span class="crew-tok"></span><svg class="crew-bot" aria-hidden="true" viewBox="0 0 9 8"><path/></svg>'
+ el.innerHTML='<b class="crew-who"></b><span class="crew-file"></span><span class="crew-phase"></span><span class="crew-tok"></span>'
  const shot=document.createElement('img');shot.className='crew-shot';shot.alt='';shot.hidden=true;el.append(shot)
- const [who,file,state,tok,bot]=el.children
- return {el,paint(a,i,latest,{last,elapsed,peak}){
+ const [who,file,state,tok]=el.children
+ return {el,paint(a,i,latest,{last,elapsed}){
   const primary=a.role==='Worker'?a.name:a.role
   const status=label(a)
   el.style.setProperty('--crew-ink',ink(a))
@@ -149,12 +140,7 @@ function line(el){
   file.title=a.task
   put(state,phase(a,last,elapsed))
   put(tok,count(a.total))
-  if(bot.dataset.index!==String(i)){
-   bot.dataset.index=i
-   bot.firstChild.setAttribute('d',faces[i%faces.length])
-  }
-  tok.title=a.total.toLocaleString()+' tokens · bar relative to the busiest agent'
-  el.style.setProperty('--token-share',a.total/peak*100+'%')
+  tok.title=a.total.toLocaleString()+' tokens'
   shot.hidden=!latest
   if(latest){
    const src='/preview-shots/'+encodeURIComponent(latest.file)
@@ -169,7 +155,6 @@ function line(el){
 export function crew(root,choose,replay=false){
  root.innerHTML=`<div class="crew-bar">
   <b>$ top</b><span class="crew-overflow" hidden></span>
-  <span class="crew-ticker"><strong></strong><span></span></span>
   <span class="crew-stat"><span>Subagents</span><b></b></span>
   <span class="crew-stat"><span>Tokens used</span><b></b></span>
   <span class="crew-stat"><span>Cost</span><b></b></span>
@@ -185,7 +170,6 @@ export function crew(root,choose,replay=false){
  const $=s=>root.querySelector(s)
  const close=$('.crew-close')
  const [subagents,tokens,cost]=root.querySelectorAll('.crew-stat b')
- const ticker=$('.crew-ticker')
  const motion=matchMedia('(prefers-reduced-motion: no-preference)')
  function metric(el,value){
   if(el.textContent===value)return
@@ -226,12 +210,6 @@ export function crew(root,choose,replay=false){
    if(['file','tool','ship','focus','handoff','spawn'].includes(e.kind)&&!lasts.has(e.id))lasts.set(e.id,e)
   }
   const hadFocus=root.contains(document.activeElement)
-  // Before the first version ships, the ticker follows the latest agent task.
-  const latest=agents.reduce((best,a)=>(lasts.get(a.id)?.t??-1)>(lasts.get(best?.id)?.t??-1)?a:best,agents[0])
-  put(ticker.firstChild,latest?.name||'')
-  put(ticker.lastChild,latest?.task||(latest?label(latest):'Waiting for agents'))
-  ticker.style.setProperty('--crew-ink',latest?ink(latest):'var(--tm-ink)')
-  const peak=agents.reduce((max,a)=>Math.max(max,a.total),1)
   const ids=new Set(agents.map(a=>a.id))
   for(const [id,card] of cards)if(!ids.has(id)){card.el.remove();cards.delete(id)}
   for(const [i,a] of agents.entries()){
@@ -242,7 +220,7 @@ export function crew(root,choose,replay=false){
    }
    const card=cards.get(a.id)
    if(list.children[i]!==card.el)list.insertBefore(card.el,list.children[i]||null)
-   card.paint(a,i,shotFor(a.id),{last:lasts.get(a.id),elapsed:stats.elapsed,peak})
+   card.paint(a,i,shotFor(a.id),{last:lasts.get(a.id),elapsed:stats.elapsed})
   }
   empty.hidden=agents.length>0
   list.hidden=head.hidden=!!focus||!agents.length

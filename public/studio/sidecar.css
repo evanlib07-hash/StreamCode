@@ -41,8 +41,6 @@ body.sc-player{background:#0d1015;margin:0;height:100dvh;display:grid;place-item
 [data-play=playable] .sc-mode{color:var(--tm-add)}
 [data-play=testing] .sc-mode{color:#09111b;background:var(--sc-tester)}
 [data-play=testing] .sc-media::after{content:"";position:absolute;inset:0;pointer-events:none;border:2px solid var(--sc-tester);z-index:2}
-[data-visualization=arcade] .sc-mode{border-radius:3px;box-shadow:2px 2px #100e21}
-[data-visualization=broadcast] .sc-mode{border-radius:999px;padding-inline:10px}
 .sc-media>.sc-test-notice{
  inset:auto auto 12px 50%;width:max-content;max-width:92%;height:auto;box-sizing:border-box;pointer-events:none;
  transform:translateX(-50%);z-index:4;background:#09111bf5;border:1px solid var(--sc-tester);color:white;

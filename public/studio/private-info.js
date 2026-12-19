@@ -14,7 +14,7 @@ const partial={partial:true}
 // Inline formatting and syntax highlighting can split a single value. Independent
 // cells in an agent row, by contrast, must not run into each other's words.
 const scope='p,div,li,pre,td,th,h1,h2,h3,h4,h5,h6,blockquote,section,article,aside,header,footer,main,nav,dd,dt,tr,table,ul,ol,dl,details,summary,dialog,form,fieldset,label,button,body,figcaption,'+
- '.crew-card>*,.crew-person>*,.crew-task,.crew-ticker>*,.crew-log>*,.sb-entry>*,.member>*,.sc-cursor>*,.sc-bubble code>*,[data-version]>*'
+ '.crew-card>*,.crew-person>*,.crew-task,.crew-log>*,.sb-entry>*,.member>*,.sc-cursor>*,.sc-bubble code>*,[data-version]>*'
 
 function scanBlock(root){
  const pieces=[]
