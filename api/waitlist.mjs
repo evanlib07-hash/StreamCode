@@ -14,9 +14,14 @@ export async function POST(request) {
     return Response.json({error: 'Enter a valid email address.'}, {status: 400})
   }
 
+  const platform = fields.platform ?? 'mac'
+  if (platform !== 'mac' && platform !== 'windows') {
+    return Response.json({error: 'Choose Mac or Windows.'}, {status: 400})
+  }
+
   const key = createHash('sha256').update(email).digest('hex')
   try {
-    await put(`mac-waitlist/${key}.json`, JSON.stringify({email}), {
+    await put(`${platform}-waitlist/${key}.json`, JSON.stringify({email}), {
       access: 'private',
       allowOverwrite: true,
       contentType: 'application/json',
