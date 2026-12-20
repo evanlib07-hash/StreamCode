@@ -1,0 +1,28 @@
+; Copy ../addons into this folder first. See ../README.md.
+
+config_version=5
+
+[application]
+
+config/name="Stream Code Godot Example"
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.3", "GL Compatibility")
+
+[autoload]
+
+StreamCode="*res://addons/streamcode/streamcode.gd"
+
+[display]
+
+window/size/viewport_width=640
+window/size/viewport_height=360
+window/stretch/mode="canvas_items"
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/streamcode/plugin.cfg")
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"

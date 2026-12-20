@@ -9,6 +9,8 @@ import {previewTools} from './preview-tools.mjs'
 import {clipFile,removeClip} from './clips.mjs'
 import {isClipAudio,maxWavBytes} from './dictation.mjs'
 import {redact} from '../shared/safe.js'
+import {fileURLToPath} from 'node:url'
+import {engines} from './engines.mjs'
 
 const requireThat=(condition,reason)=>{if(!condition)throw Error(reason)}
 const running=s=>['running','stopping'].includes(s.status)
@@ -196,6 +198,12 @@ export function patchText(cwd,changes){
 const SWARM_HARD='Swarm hard now. Split the current request across 3–4 subagents in parallel by area, reusing suitable owners or spawning new ones. Give each separate files and the preview_start, preview_focus, edit, preview_test and preview_ship loop. Keep the lead on integration.'
 
 // Standing guidance for the larp_preview tools that Stream Code gives its agents.
+const bridges=fileURLToPath(new URL('../engines/',import.meta.url))
+// Kept short: preview_start also returns the detected engine and its build command.
+export const ENGINE_GUIDE=[
+ 'For a Unity, Godot or Unreal project call preview_start on the project root. It serves the engine web build, shows a waiting page until the first export and reloads after each export. Install the bridge from '+bridges+'<engine>/ (see its README.md) and name key objects with StreamCode.Mark (Unity C#), StreamCode.mark() (Godot) or the StreamCode subsystem Mark (Unreal), then focus "3d:<name>". After each small change build, wait for the reload, then preview_ship.',
+ 'Builds: Unity `'+engines.unity.command+'` (Editor closed, or use its Stream Code > Build WebGL menu) writes '+engines.unity.build+'. Godot `'+engines.godot.command+'` (Web preset with Thread Support off) writes '+engines.godot.build+'. Unreal: '+engines.unreal.command+'; copy '+bridges+'unreal/player/ to <project>/StreamCodePlayer and write .streamcode/engine.json {"engine":"unreal","player":"StreamCodePlayer","signalling":"ws://127.0.0.1:80"}.'
+]
 const PREVIEW_GUIDE=[
  'For visual work (games, pages, dashboards, UI), let the user watch the build unfold in Main. Skip preview tools for nonvisual work.',
  'For a NEW game or app in an existing project, create a fresh subfolder named for it. Never overwrite, move or rename existing files when starting a new project.',
@@ -206,7 +214,8 @@ const PREVIEW_GUIDE=[
  'After every part call preview_ship with a short note describing what works. Inspect its screenshot and errors. Fix errors first and ship the fix. Never batch features. Ships are preview versions only. Do not make a Git commit for each part. Use preview_screenshot for checks between versions.',
  'Implement window.streamcodeDemo() returning a cleanup function, or support ?demo=1 and set window.streamcodeDemo=true to disable fallback input. Stop automation immediately on user takeover. Extend the demo with each part so the new feature appears in the first few seconds. For games use a bot that moves, shoots and boosts. For UI scroll, hover, click the main controls and open the newest feature using safe sample data.',
  'For 3D prefer a local Three.js module if available. Otherwise, when network use is allowed, map three to https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js without a build step. Ship ground and camera, player, lighting, props, then effects separately. Set preserveDrawingBuffer:true, render immediately and check each capture. Never ship a black screen. Use window.streamcodeDemo() for a slow orbit or bot drive with cleanup.',
- 'For other engines project to backing pixels each frame, call window.streamcode?.mark("player",{x,y,w,h},canvas,"ellipse") and focus "3d:player". Skip drawing when window.streamcode?.visible===false. On resize and streamcode:viewport set pixel ratio from window.streamcode?.pixelRatio ?? Math.min(devicePixelRatio,2). Lock mouse on click only, divide movementX/Y by window.streamcode?.scale || 1, use WASD and let Esc release it.',
+ ...ENGINE_GUIDE,
+ 'For other web engines project to backing pixels each frame, call window.streamcode?.mark("player",{x,y,w,h},canvas,"ellipse") and focus "3d:player". Skip drawing when window.streamcode?.visible===false. On resize and streamcode:viewport set pixel ratio from window.streamcode?.pixelRatio ?? Math.min(devicePixelRatio,2). Lock mouse on click only, divide movementX/Y by window.streamcode?.scale || 1, use WASD and let Esc release it.',
  'When the user says "swarm" (or "crew", "team", "squad"), that is an explicit request to use subagents in parallel: spawn 2–4 subagents, one per area, and never read the word as a feature of the game or app. The user may write it in any form, such as "swarm it", "swarm this" or "crew it".',
  'Before delegating, the lead sets the module layout and owns shared files such as index.html and the main entry. Assign separate files to each subagent. Each subagent edits only its files and follows the same start, focus, small edits, demo and ship loop on its part so versions interleave.',
  'Before editing on each follow-up, split by area. Resume or follow up with existing owners for continuing areas. Even a small menu plus a scenery effect spans two areas. Once a chat has used subagents, delegate multi-area follow-ups in parallel and keep the lead on integration. For a rebuild (2D to 3D, engine or genre change, rewrite), announce “New crew for the 3D rebuild” or similar, close the old agents and spawn new specialists. For mixed work keep relevant owners and spawn for new areas.',

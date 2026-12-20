@@ -32,7 +32,7 @@ if [ "$portable" = true ]; then
   rm "$TMP/arm64" "$TMP/x86_64"
   runtime="$BUNDLE/Contents/Resources/runtime"
   mkdir "$runtime"
-  git -C "$REPO" ls-files -- adapters public shared setup.sh setup.mjs studio.mjs package.json |
+  git -C "$REPO" ls-files -- adapters engines public shared setup.sh setup.mjs studio.mjs package.json |
     while IFS= read -r file; do
       mkdir -p "$runtime/$(dirname "$file")"
       cp "$REPO/$file" "$runtime/$file"

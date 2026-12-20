@@ -6,12 +6,12 @@ Copy `Plugins/StreamCode` into `<project>/Plugins/StreamCode`. Enable **Stream C
 
 ## Build and launch
 
-Build the project from its `.uproject` or IDE. Start the Epic Pixel Streaming signalling server from the matching engine distribution's `Engine/Plugins/Runtime/PixelStreaming/Resources/WebServers/SignallingWebServer` scripts, listening on port 8888. Launch the packaged game with `-PixelStreamingURL=ws://127.0.0.1:8888 -RenderOffScreen -ResX=1280 -ResY=720`.
+Build the project from its `.uproject` or IDE. Start the Epic Pixel Streaming signalling server from the matching engine distribution's `Engine/Plugins/Runtime/PixelStreaming/Resources/WebServers/SignallingWebServer` scripts, with its streamer port on 8888 and its player HTTP/WebSocket port on 80. Launch the packaged game with `-PixelStreamingURL=ws://127.0.0.1:8888 -RenderOffScreen -ResX=1280 -ResY=720`.
 
-Serve this directory's `player/` through Stream Code's preview server. The player uses Epic's UE 5.5 frontend package from jsDelivr, connects to `ws://127.0.0.1:8888` by default, and exposes a canvas mirror so browser screenshots and marks use capturable canvas pixels. Configure `<project>/.streamcode/engine.json` as:
+Serve this directory's `player/` through Stream Code's preview server. The player uses Epic's UE 5.5 frontend package from jsDelivr, connects to `ws://127.0.0.1:80` by default, and exposes a canvas mirror so browser screenshots and marks use capturable canvas pixels. Configure `<project>/.streamcode/engine.json` as:
 
 ```json
-{"engine":"unreal","player":"StreamCodePlayer","signalling":"ws://127.0.0.1:8888"}
+{"engine":"unreal","player":"StreamCodePlayer","signalling":"ws://127.0.0.1:80"}
 ```
 
 Copy `player/` to `<project>/StreamCodePlayer` or another path the preview server exposes, and set `player` to its served URL/path.
@@ -29,7 +29,7 @@ Copy `player/` to `<project>/StreamCodePlayer` or another path the preview serve
 
 The player page scales marks to its canvas and calls `streamcode.mark(name, rect, canvas, shape)`, or `streamcode.mark(name, null)` for `unmark`. Its `window.streamcodeDemo()` sends `emitUIInteraction({type:"demo",on:true})` and the cleanup sends `on:false`.
 
-Names must match `[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}`; invalid names are logged and ignored. Shapes are `box` (default), `outline` or `ellipse`. While any bounds corner is behind the camera, or the box is fully off screen, nothing is sent and the player keeps the last box. Hidden actors and invisible components are skipped the same way.
+Names must match `[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}`; invalid names are logged and ignored. Shapes are `box` (default), `outline` or `ellipse`. The bridge clears the mark when its actor is hidden, its component becomes invisible, a bounds corner moves behind the camera, or the box moves fully off screen. It sends the mark again when the bounds become visible.
 
 ### Blueprint
 

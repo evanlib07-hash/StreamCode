@@ -105,7 +105,7 @@
     if(area===null)marks.delete(key)
     else{
       if(!marks.has(key)&&marks.size>=256)return false
-      if(canvas!=null&&!(canvas instanceof HTMLCanvasElement))return false
+      if(canvas!=null&&!(canvas instanceof HTMLCanvasElement||canvas instanceof HTMLVideoElement))return false
       const {x,y,w,h}=area||{}
       if(![x,y,w,h].every(Number.isFinite)||w<=0||h<=0)return false
       marks.set(key,{x,y,w,h,canvas,shape})
@@ -139,18 +139,20 @@
     const {x,y,w,h}=area,canvas=area.canvas||document.querySelector('canvas')
     if(!canvas?.isConnected)return
     elements.add(canvas)
+    // A streamed engine (Unreal) marks in the video's frame pixels.
+    const video=canvas instanceof HTMLVideoElement,width=video?canvas.videoWidth:canvas.width,height=video?canvas.videoHeight:canvas.height
     const left=Math.max(0,x),top=Math.max(0,y)
-    const right=Math.min(canvas.width,x+w),bottom=Math.min(canvas.height,y+h)
+    const right=Math.min(width,x+w),bottom=Math.min(height,y+h)
     const box=canvas.getBoundingClientRect()
-    if(!box.width||!box.height||!canvas.width||!canvas.height)return
-    const sx=box.width/canvas.width,sy=box.height/canvas.height
+    if(!box.width||!box.height||!width||!height)return
+    const sx=box.width/width,sy=box.height/height
     canvasFit.set(canvas,{sx,sy})
     if(right<=left||bottom<=top){
       // The canvas itself may be inset from the corresponding viewport edge.
-      return {x:right<=0?-1:left>=canvas.width?innerWidth:box.left+left*sx,
-        y:bottom<=0?-1:top>=canvas.height?innerHeight:box.top+top*sy,w:0,h:0}
+      return {x:right<=0?-1:left>=width?innerWidth:box.left+left*sx,
+        y:bottom<=0?-1:top>=height?innerHeight:box.top+top*sy,w:0,h:0}
     }
-    if(!left&&!top&&right===canvas.width&&bottom===canvas.height)return
+    if(!left&&!top&&right===width&&bottom===height)return
     return {x:box.left+left*sx,y:box.top+top*sy,w:(right-left)*sx,h:(bottom-top)*sy}
   }
   const alphaImages=new WeakMap()

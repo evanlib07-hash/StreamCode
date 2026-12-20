@@ -1,0 +1,30 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://player.gd" id="1_player"]
+[ext_resource type="Script" path="res://addons/streamcode/target.gd" id="2_target"]
+
+[node name="Main" type="Node2D"]
+
+[node name="Hint" type="Label" parent="."]
+offset_left = 16.0
+offset_top = 12.0
+offset_right = 220.0
+offset_bottom = 36.0
+text = "Arrow keys to move"
+
+[node name="StreamCodeTarget" type="Node" parent="Hint"]
+script = ExtResource("2_target")
+mark_name = "hint"
+shape = "box"
+
+[node name="Player" type="Node2D" parent="."]
+position = Vector2(320, 180)
+script = ExtResource("1_player")
+
+[node name="Body" type="Polygon2D" parent="Player"]
+color = Color(0.41, 0.79, 1, 1)
+polygon = PackedVector2Array(-16, -16, 16, -16, 16, 16, -16, 16)
+
+[node name="StreamCodeTarget" type="Node" parent="Player"]
+script = ExtResource("2_target")
+mark_name = "player"
