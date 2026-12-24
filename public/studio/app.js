@@ -273,7 +273,7 @@ function updateControls(){
  install.hidden=true
  content.append(status)
 }
-let accounts,accountsView,claudeWas
+let accounts,accountsView,claudeWas,setupBar
 function accountDialog(){
  openSheet(lab?'ChatGPT subscription':'Accounts')
  if(lab){content.append(node('p','The style preview uses sample conversations and never sends your prompts to Codex.'));return}
@@ -287,7 +287,7 @@ function accountDialog(){
 function drawAccounts(){
  if(!accounts?.isConnected)return
  const a=data.account,claude=data.claude,view=JSON.stringify([a,claude,data.claudeError,project])
- if(view===accountsView)return
+ if(view===accountsView)return drawSetup()
  accountsView=view
  const section=(title,text)=>{
   const box=node('section'),error=node('p','','notice')
@@ -318,14 +318,33 @@ function drawAccounts(){
  if(['ready','offline','other','signedOut'].includes(a.state))gpt.act('Reconnect',()=>api('connect'))
  accounts.replaceChildren(gpt.box)
  if(!canUseClaude())return
- const own=section('Claude',{ready:'Connected with your Claude subscription.',checking:'Checking Claude Code…',installing:'Adding Claude Code. This can take a few minutes…',
+ const own=section('Claude',{ready:'Connected with your Claude subscription.',checking:'Checking Claude Code…',installing:'This happens once. You can keep this open or close it.',
   signedOut:data.claudeCode?'Sign in with your Claude subscription to use Claude Code.':'Run claude in a terminal and sign in with your Claude subscription, then check again.',
   missing:data.claudeError||'Uses Claude Code, which is not on this computer yet. Stream Code can add it for you.'}[claude]||'Claude Code did not answer. Check again in a moment.')
+ if(claude==='installing'){
+  setupBar={label:node('span'),bar:node('progress')}
+  setupBar.bar.setAttribute('aria-label','Claude Code setup')
+  const row=node('div',null,'setup-progress');row.append(setupBar.label,setupBar.bar);own.box.append(row)
+ }
  if(claude==='missing')own.act('Set up Claude',()=>api('install-claude'),'popup primary')
  if(claude==='signedOut'&&data.claudeCode)own.act('Sign in with Claude',()=>api('claude-code',{project}),'popup primary')
  if(!['ready','checking','installing','missing'].includes(claude))own.act('Check again',()=>api('claude-status'))
  if(claude==='ready'&&codingAgent!=='claude')own.act('Use Claude',async()=>{selectAgent('claude');sheet.close()})
- accounts.append(own.box)
+ accounts.append(own.box);drawSetup()
+}
+// Update in place so the bar moves without rebuilding the buttons around it.
+function claudeSetup(){
+ const {phase,received,total}=data.claudeProgress||{},mb=n=>Math.round(n/1e6)
+ const percent=phase==='downloading'&&total?Math.min(99,Math.floor(received/total*100)):null
+ return {percent,text:phase==='installing'?'Downloaded. Installing Claude Code…':phase!=='downloading'?'Contacting Anthropic…':
+  percent===null?'Downloading Claude Code… '+mb(received)+' MB':'Downloading Claude Code… '+percent+'% · '+mb(received)+' of '+mb(total)+' MB'}
+}
+function drawSetup(){
+ if(!setupBar?.bar.isConnected)return
+ const {percent,text}=claudeSetup()
+ if(setupBar.label.textContent!==text)setupBar.label.textContent=text
+ if(percent===null)setupBar.bar.removeAttribute('value')
+ else{setupBar.bar.max=100;setupBar.bar.value=percent}
 }
 $('#connection').onclick=$('#account').onclick=accountDialog
 const canUseClaude=()=>!lab&&!!data.claudeChat
@@ -875,7 +894,7 @@ function warning(){
  const target=$('#warning')
  // Only ask for the account the selected agent uses.
  const usesClaude=codingAgent==='claude'&&canUseClaude(),state=data.account?.state
- const waiting=usesClaude?data.claude==='installing'&&'Adding Claude Code. This can take a few minutes…':
+ const waiting=usesClaude?data.claude==='installing'&&claudeSetup().text:
   {connecting:'Connecting to Codex…',installing:'Adding Codex. This can take a few minutes…'}[state]
  const needs=usesClaude?claudeBlocked()&&(waiting||(data.claude==='missing'?'Set up Claude to start coding.':'Sign in with Claude to start coding.')):
   !ready()&&(waiting||(canUseClaude()?'Connect ChatGPT or Claude to start coding.':'Connect ChatGPT to start coding.'))

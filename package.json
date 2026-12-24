@@ -1,6 +1,6 @@
 {
   "name": "stream-code",
-  "version": "2.3.3",
+  "version": "2.3.4",
   "private": true,
   "type": "module",
   "description": "Build games live. Let chat watch the agents work.",

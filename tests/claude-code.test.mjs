@@ -4,7 +4,7 @@ import {spawnSync} from 'node:child_process'
 import {existsSync,mkdirSync,mkdtempSync,realpathSync,rmSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {dirname,join} from 'node:path'
-import {openClaudeCode} from '../adapters/claude-code.mjs'
+import {openClaudeCode,watchClaudeDownload} from '../adapters/claude-code.mjs'
 import {serveStudio} from '../studio.mjs'
 import {createStudio} from '../adapters/studio.mjs'
 import {setImmediate as flush} from 'node:timers/promises'
@@ -148,4 +148,22 @@ test('A missing Codex is offered for setup while Claude keeps working',async t=>
  await studio.action('install-codex')
  await until(s=>s.account.state==='signedOut')
  await assert.rejects(studio.action('install-codex'),/already set up/)
+})
+
+test('Claude setup reports download progress from the installer file and its published size',async t=>{
+ const folder=workspace(t),seen=[],asked=[]
+ writeFileSync(join(folder,'notes.txt'),'unrelated')
+ const stop=watchClaudeDownload(p=>seen.push(p),{folder,every:5,fetchSize:async(...args)=>{asked.push(args);return 1000}})
+ t.after(stop)
+ const until=async check=>{for(let n=0;n<200;n++){if(check(seen.at(-1)))return;await new Promise(ok=>setTimeout(ok,5))}assert.fail(JSON.stringify(seen.at(-1)))}
+ assert.deepEqual(seen,[{phase:'starting'}])
+ const file=join(folder,'claude-2.1.357-win32-x64.exe')
+ writeFileSync(file,Buffer.alloc(250))
+ await until(p=>p.received===250&&p.total===1000)
+ assert.deepEqual(asked,[['2.1.357','win32-x64',false]])
+ writeFileSync(file,Buffer.alloc(1000))
+ await until(p=>p.phase==='installing')
+ rmSync(file)
+ await new Promise(ok=>setTimeout(ok,30))
+ assert.equal(seen.at(-1).phase,'installing')
 })

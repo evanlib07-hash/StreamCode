@@ -1,5 +1,5 @@
 import {execFile} from 'node:child_process'
-import {accessSync,constants,mkdtempSync,rmSync,statSync,writeFileSync} from 'node:fs'
+import {accessSync,constants,mkdtempSync,readdirSync,rmSync,statSync,writeFileSync} from 'node:fs'
 import {homedir,tmpdir} from 'node:os'
 import {delimiter,isAbsolute,join} from 'node:path'
 import {promisify} from 'node:util'
@@ -59,13 +59,48 @@ export async function openClaudeCode(project,{env=process.env,userHome=homedir()
  }
 }
 
+// The installer prints no progress. Watch the file it writes and compare it with
+// the size Anthropic publishes for that exact version.
+const downloadName=/^claude-(\d+\.\d+\.\d+(?:-[a-z0-9.]+?)?)-((?:darwin|linux|win32)-(?:x64|arm64)(?:-musl)?)(?:\.exe)?(\.zst)?$/
+export function watchClaudeDownload(onProgress,{folder=join(homedir(),'.claude','downloads'),every=500,fetchSize=publishedSize}={}){
+ const since=Date.now()-2000,sizes=new Map()
+ let done=false
+ const report=()=>{
+  if(done)return
+  let files=[]
+  try{files=readdirSync(folder)}catch{}
+  for(const name of files){
+   const match=name.match(downloadName),stat=match&&statSync(join(folder,name),{throwIfNoEntry:false})
+   if(!stat?.size||stat.mtimeMs<since)continue
+   if(!sizes.has(name)){
+    sizes.set(name,null)
+    fetchSize(match[1],match[2],!!match[3]).then(size=>sizes.set(name,size)).catch(()=>{})
+   }
+   const total=sizes.get(name)
+   if(total&&stat.size>=total){done=true;return onProgress({phase:'installing'})}
+   return onProgress({phase:'downloading',received:stat.size,total})
+  }
+ }
+ onProgress({phase:'starting'})
+ const timer=setInterval(report,every)
+ timer.unref()
+ return ()=>clearInterval(timer)
+}
+async function publishedSize(version,platform,compressed){
+ const response=await fetch('https://downloads.claude.ai/claude-code-releases/'+version+'/manifest'+(compressed?'.zst':'')+'.json',{signal:AbortSignal.timeout(10000)})
+ const size=(await response.json()).platforms[platform].size
+ return Number.isInteger(size)&&size>0?size:null
+}
+
 // Anthropic's own installer verifies its download and needs no administrator.
-export async function installClaude({signal,platform=process.platform,env=process.env,shell=run}={}){
+export async function installClaude({signal,onProgress,platform=process.platform,env=process.env,shell=run}={}){
  const [program,args]=platform==='win32'?
   [join(env.SystemRoot||'C:\\Windows','System32','WindowsPowerShell','v1.0','powershell.exe'),['-NoProfile','-NonInteractive','-Command','$ErrorActionPreference = "Stop"; irm https://claude.ai/install.ps1 | iex']]:
   ['/bin/bash',['-c','set -o pipefail; curl -fsSL https://claude.ai/install.sh | bash']]
+ const stopWatching=onProgress?watchClaudeDownload(onProgress):null
  try{await shell(program,args,{cwd:homedir(),windowsHide:true,timeout:900000,maxBuffer:8<<20,signal})}
  catch{throw Error('Claude Code could not be installed. Check your internet connection and try again.')}
+ finally{stopWatching?.()}
 }
 
 // Claude owns account credentials. Check the CLI's resolved billing method

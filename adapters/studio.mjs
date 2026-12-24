@@ -383,7 +383,7 @@ export function createStudio({home,projectsDir,transport=codexRPC,launchClaude,c
   client.call('account/rateLimits/read',{},10000).then(r=>{if(rpc===client){limits=limited(r.rateLimits);version++}}).catch(()=>{})
  }
  // Claude Code keeps its own sign-in, so ask it instead of guessing.
- let claudeState=!claudeChat?null:claudeStatus?'checking':'ready',claudeError='',checkingClaude,claudeWatch,installing
+ let claudeState=!claudeChat?null:claudeStatus?'checking':'ready',claudeError='',claudeProgress=null,checkingClaude,claudeWatch,installing
  const closing=new AbortController()
  function checkClaude(){
   if(!claudeChat||!claudeStatus||claudeState==='installing')return Promise.resolve()
@@ -401,8 +401,10 @@ export function createStudio({home,projectsDir,transport=codexRPC,launchClaude,c
  function addClaude(){
   requireThat(claudeState==='missing'&&installClaude&&!checkingClaude,'Claude Code is already set up here.')
   claudeState='installing';claudeError='';version++
-  installClaude({signal:closing.signal}).catch(error=>{claudeError=msg(error)}).then(()=>{
-   claudeState='checking';version++
+  installClaude({signal:closing.signal,onProgress(next){
+   if(claudeState==='installing'){claudeProgress=next;version++}
+  }}).catch(error=>{claudeError=msg(error)}).then(()=>{
+   claudeState='checking';claudeProgress=null;version++
    return checkClaude()
   })
  }
@@ -759,7 +761,7 @@ export function createStudio({home,projectsDir,transport=codexRPC,launchClaude,c
   if(session)session.canSwarm=!!swarmTarget(s)
   const waiting=new Set([...requests.values()].map(r=>r.s))
   const folders=projects.map(projectInfo)
-  return {version,account,models,limits,projects:folders,session,storageError,claudeCode:!!launchClaude,claudeChat:!!claudeChat,claude:claudeState,claudeError,chats:[...sessions.values()].map(s=>({...summary(s),pendingApproval:waiting.has(s)})).sort((a,b)=>b.updatedAt-a.updatedAt)}
+  return {version,account,models,limits,projects:folders,session,storageError,claudeCode:!!launchClaude,claudeChat:!!claudeChat,claude:claudeState,claudeError,claudeProgress,chats:[...sessions.values()].map(s=>({...summary(s),pendingApproval:waiting.has(s)})).sort((a,b)=>b.updatedAt-a.updatedAt)}
  }
  async function action(method,body={}){
   if(method==='state')return state(body)
