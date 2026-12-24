@@ -24,7 +24,8 @@ export function claudeModelList(models){
  }))
 }
 
-export async function listClaudeModels(cwd){
+// Opens Claude Code without a prompt to ask about the account. Uses no tokens.
+async function askClaude(cwd,question){
  const binary=claudeBinary()
  await claudeSubscription(binary)
  const {query}=await import('@anthropic-ai/claude-agent-sdk')
@@ -37,12 +38,27 @@ export async function listClaudeModels(cwd){
   cwd,pathToClaudeCodeExecutable:binary,abortController:controller,
   persistSession:false,tools:[],settingSources:[],strictMcpConfig:true
  }})
- try{
-  return claudeModelList(await session.supportedModels())
- }finally{
-  controller.abort();session.close();clearTimeout(timer)
- }
+ try{return await question(session)}
+ finally{controller.abort();session.close();clearTimeout(timer)}
 }
+export const listClaudeModels=cwd=>askClaude(cwd,async session=>claudeModelList(await session.supportedModels()))
+
+// Use the same shape as Codex limits. The SDK calls this reading experimental,
+// so anything missing or renamed simply shows no usage.
+export function claudeLimits(usage){
+ const window=(value,mins,name)=>{
+  if(!Number.isFinite(value?.utilization))return null
+  const resets=Date.parse(value.resets_at)
+  return {usedPercent:value.utilization,windowDurationMins:mins,...(name&&{name}),...(resets&&{resetsAt:resets/1000})}
+ }
+ const limits=usage?.rate_limits_available&&usage.rate_limits
+ if(!limits)return null
+ const primary=window(limits.five_hour,300),secondary=window(limits.seven_day,10080)
+ const scoped=(Array.isArray(limits.model_scoped)?limits.model_scoped:[]).map(m=>window(m,10080,String(m.display_name||'').slice(0,30)+' weekly')).filter(Boolean).slice(0,4)
+ return primary||secondary||scoped.length?{primary,secondary,scoped}:null
+}
+export const readClaudeUsage=cwd=>askClaude(cwd,async session=>
+ claudeLimits(await session.usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET?.({skipBehaviors:true})))
 
 function userMessage(input,history){
  const content=[]

@@ -7,7 +7,7 @@ import {cast} from './stream-ui.js'
 import {hasPrivate} from '../../shared/private.js'
 import {renderMessage,protectLinks} from './markdown.js'
 import {clipType,clipTitle,videoDialog} from './video.js'
-import {mountIcons,badge,designs,icon,since,filesChanged,workLog} from './ui.js'
+import {mountIcons,badge,designs,icon,since,filesChanged,workLog,usageRows} from './ui.js'
 import {modelPicker} from './model-picker.js'
 import {fullTalk} from './full-talk.js'
 import {talk} from './talk.js'
@@ -108,7 +108,7 @@ function setStreaming(enable){
   streamer.redraw()
  }else{
   streamer.leave()
-  board.render(s,data.limits)
+  board.render(s,planUsage(),codingAgent==='claude'?'Claude':'Codex')
   responsive()
  }
 }
@@ -281,12 +281,12 @@ function accountDialog(){
  content.append(accounts);drawAccounts()
  voice.settings(content)
  updateControls()
- if(canUseClaude())api('claude-status').catch(()=>{})
+ if(canUseClaude())api('claude-status').then(refreshUsage).catch(()=>{})
 }
 // Redraw only on a real change so a sign-in link or focused button survives polling.
 function drawAccounts(){
  if(!accounts?.isConnected)return
- const a=data.account,claude=data.claude,view=JSON.stringify([a,claude,data.claudeError,project])
+ const a=data.account,claude=data.claude,view=JSON.stringify([a,claude,data.claudeError,project,data.limits,data.claudeLimits])
  if(view===accountsView)return drawSetup()
  accountsView=view
  const section=(title,text)=>{
@@ -309,6 +309,7 @@ function drawAccounts(){
  const gpt=section('ChatGPT',{ready:'Connected with ChatGPT '+(a.plan||'')+'.',missing:a.error||'Uses Codex, which is not on this computer yet. Stream Code can add it for you.',
   installing:'Adding Codex. This can take a few minutes…',offline:a.error,signedOut:'Sign in with your ChatGPT account to use Codex.',connecting:'Connecting to Codex…',
   other:'Codex is signed in another way. Run codex login to use ChatGPT, then reconnect.'}[a.state])
+ if(a.state==='ready')gpt.box.append(...usageRows(data.limits))
  if(a.state==='missing')gpt.act('Set up ChatGPT',()=>api('install-codex'),'popup primary')
  if(a.state==='signedOut')gpt.act('Sign in with ChatGPT',async box=>{
   const {url}=await api('login')
@@ -321,6 +322,7 @@ function drawAccounts(){
  const own=section('Claude',{ready:'Connected with your Claude subscription.',checking:'Checking Claude Code…',installing:'This happens once. You can keep this open or close it.',
   signedOut:data.claudeCode?'Sign in with your Claude subscription to use Claude Code.':'Run claude in a terminal and sign in with your Claude subscription, then check again.',
   missing:data.claudeError||'Uses Claude Code, which is not on this computer yet. Stream Code can add it for you.'}[claude]||'Claude Code did not answer. Check again in a moment.')
+ if(claude==='ready')own.box.append(...usageRows(data.claudeLimits))
  if(claude==='installing'){
   setupBar={label:node('span'),bar:node('progress')}
   setupBar.bar.setAttribute('aria-label','Claude Code setup')
@@ -567,6 +569,9 @@ function efforts(effort){
  selectOptions($('#effort'),options,effort??saved??previous??m?.effort)
 }
 const selectedModel=()=>codingAgent==='claude'?claudeModels.find(m=>m.id===(claudeModel||'default')):data.models?.find(m=>m.id===$('#model').value)
+// Claude reports its limits only when asked. Codex sends them on its own.
+function planUsage(){return codingAgent==='claude'?data.claudeLimits:data.limits}
+function refreshUsage(){if(claudeReady())api('claude-usage').then(()=>refresh()).catch(()=>{})}
 function claudeDefault(){
  const name=claudeModels.find(m=>m.id==='default')?.name
  return name?'Default · '+name:'Claude default'
@@ -588,7 +593,7 @@ const picker=modelPicker({trigger:$('#modelPick'),model:$('#model'),effort:$('#e
    ...claudeModels.filter(m=>m.id!=='default'&&(!m.older||m.id===claudeModel)).map(m=>({value:m.id,label:m.name}))],
   model:()=>claudeModel,chooseModel:value=>{claudeModel=value;storage.setItem(preference('claude-model'),value);checkReview();efforts();picker.sync();renderInputs();renderQueue()},
   modelStatus:()=>claudeModelsPending?'Loading Claude models…':claudeModelsError,
-  refreshModels:loadClaudeModels}})
+  refreshModels:loadClaudeModels,usage:planUsage,refreshUsage}})
 $('#model').onchange=()=>{storage.setItem(preference('model'),$('#model').value);efforts();renderInputs();renderQueue()}
 $('#effort').addEventListener('change',()=>{storage.setItem(modelPreference('effort'),$('#effort').value);renderQueue()})
 function controls(){
@@ -983,7 +988,7 @@ function renderQueue(){
  unsent.forEach((item,i)=>draw(item,i,true))
 }
 function render(){
- if(!streamEnabled)board.render(s,data.limits)
+ if(!streamEnabled)board.render(s,planUsage(),codingAgent==='claude'?'Claude':'Codex')
  updateStream()
  if(s)project=s.project
  if(!name())project=data.projects[0].id
@@ -1004,7 +1009,7 @@ function render(){
  $('#connection').hidden=false;$('#connection').title=viaClaude?'Claude connected':ready()?'ChatGPT connected':'Connect ChatGPT or Claude'
  $('#connection').textContent=lab?'Preview':viaClaude?'Claude':ready()?'ChatGPT':pendingAccount||'Sign in'
  $('#connection').classList.toggle('ready',connected)
- drawAccounts()
+ drawAccounts();picker.renderUsage()
  if(!streamEnabled)updateProgress(s?.events?.at(-1)?.task)
  renderQueue()
  warning();decision(s?.request);messages()

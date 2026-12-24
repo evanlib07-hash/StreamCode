@@ -8,7 +8,7 @@ import {execFile} from 'node:child_process'
 import {promisify} from 'node:util'
 import {createStudio} from './adapters/studio.mjs'
 import {claudeAccount,installClaude as downloadClaude,openClaudeCode} from './adapters/claude-code.mjs'
-import {listClaudeModels,runClaudeChat} from './adapters/claude-chat.mjs'
+import {listClaudeModels,readClaudeUsage,runClaudeChat} from './adapters/claude-chat.mjs'
 import {createSpeech} from './adapters/dictation.mjs'
 import {checkForUpdate,createUpdater} from './adapters/updates.mjs'
 import {redact} from './shared/safe.js'
@@ -66,14 +66,14 @@ async function chooseFolder(){
 export async function serveStudio({port=0,home,projectsDir,transport,launchClaude=['darwin','win32'].includes(process.platform)?openClaudeCode:null,
  claudeChat=existsSync(join(root,'node_modules','@anthropic-ai','claude-agent-sdk','sdk.mjs'))?runClaudeChat:null,
  loadClaudeModels=claudeChat?listClaudeModels:null,
- claudeStatus=claudeChat===runClaudeChat?claudeAccount:null,installCodex,installClaude=downloadClaude,updates={}}={}){
+ claudeStatus=claudeChat===runClaudeChat?claudeAccount:null,claudeUsage=claudeChat===runClaudeChat?readClaudeUsage:null,installCodex,installClaude=downloadClaude,updates={}}={}){
  // Explicit fixture paths must never trigger migration of the user's data.
  const installed=process.env.STREAMCODE_PORTABLE==='1'||existsSync(join(root,'StreamCode.exe'))
  home??=join(dataDir(),'Studio')
  const instance=studioInstance(root,home)
  projectsDir??=isolatedDir()?join(isolatedDir(),'Projects'):
   process.env.LARP_PROJECTS_DIR||join(installed?dataDir():root,'Projects')
- const studio=createStudio({home,projectsDir,transport,launchClaude,claudeChat,loadClaudeModels,claudeStatus,installCodex,installClaude})
+ const studio=createStudio({home,projectsDir,transport,launchClaude,claudeChat,loadClaudeModels,claudeStatus,claudeUsage,installCodex,installClaude})
  const speech=createSpeech(join(home,'..','speech-models'))
  const nonce=key()
  const updater=createUpdater({installedVersion,root,folder:join(home,'..','updates'),busy:studio.busy,

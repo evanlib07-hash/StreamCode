@@ -625,10 +625,10 @@ body.lc-on[data-visualization=terminal]{
  .user{max-width:92%;border-left:2px solid var(--tm-dim);background:var(--tm-sel);padding:8px 12px}
  #room [data-role=assistant]::before{font:500 12px var(--tm-font);color:var(--acid)}
  .work{font-size:12px;border-color:var(--tm-line)}
- #patches,#warning,#decision,.queued-card,.file-tag,.file-labels span,.queued-file,.queue-count{border-radius:0}
+ #patches,#warning,#update,#decision,.queued-card,.file-tag,.file-labels span,.queued-file,.queue-count{border-radius:0}
  #patches{background:var(--tm-bg);border-color:var(--tm-line)}
  #latest{border-radius:0;border-color:var(--tm-line);background:var(--tm-bg);box-shadow:none}
- #pending,#progress,#warning{font-size:12px}
+ #pending,#progress,#warning,#update{font-size:12px}
 
  /* Thread drawer */
  #rail{border-right:1px solid var(--tm-line)}
@@ -686,6 +686,8 @@ body.lc-on[data-visualization=terminal] .model-pop{
  .mp-row[aria-selected=true]{border-left-color:var(--acid);color:var(--tm-ink)}
  .mp-row[aria-selected=true]::before{content:">";position:absolute;left:12px;color:var(--acid)}
  .mp-row svg{width:13px;height:13px;color:var(--acid)}
+ .mp-usage{padding:9px 12px;font-size:11px;border-color:var(--tm-line)}
+ .usage-row>i{border-radius:0}
  .mp-foot{padding:8px 12px;gap:10px;border-color:var(--tm-line)}
  .mp-current{flex-basis:52px;font-weight:600}
  .mp-slider{--mp-inset:8px;height:14px;border-radius:0;background:transparent;box-shadow:inset 0 0 0 1px var(--tm-line)}
