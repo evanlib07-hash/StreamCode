@@ -29,6 +29,7 @@ export async function saveClip(dir,source,limit=maxClipBytes){
  mkdirSync(dir,{recursive:true})
  const id=Date.now()+'-'+randomBytes(6).toString('hex')
  const file=join(dir,id+'.clip')
+ const out=createWriteStream(file,{flags:'wx',mode:0o600})
  let size=0
  try{
   await pipeline(source,async function*(chunks){
@@ -37,9 +38,14 @@ export async function saveClip(dir,source,limit=maxClipBytes){
     if(size>limit)throw Error('Choose a video up to '+Math.floor(limit/1024/1024)+' MB.')
     yield chunk
    }
-  },createWriteStream(file,{flags:'wx',mode:0o600}))
+  },out)
   if(!size)throw Error('This recording is empty. Try recording again.')
- }catch(error){removeClip(dir,id);throw error}
+ }catch(error){
+  // The file may still be opening. Removing it first would leave it behind.
+  if(!out.closed)await new Promise(done=>out.once('close',done))
+  removeClip(dir,id)
+  throw error
+ }
  prune(dir)
  return {id}
 }

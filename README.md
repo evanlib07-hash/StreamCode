@@ -54,6 +54,8 @@ The chat layout adapts [T3 Code](https://github.com/pingdotgg/t3code) under its 
 
 ## Game engine previews
 
+Unity and Unreal support is experimental and has not been tested in a real Unity or Unreal project yet.
+
 Open the engine project folder in Studio. Main detects the project and serves its web export or local streaming player. Follow the bridge guide for your engine to set up object marks, demo mode, and the build or streaming connection.
 
 - [Unity WebGL](engines/unity/README.md)

@@ -92,6 +92,6 @@ CLEAN UP
 
 ABOUT THIS COPY
 
-  It is Stream Code 2.3.5 with unreleased Unity support. Local dictation is
+  It is a separate copy of Stream Code for this test. Local dictation is
   left out. This is the first time the Unity part runs in real Unity, so a
   failure is useful. Please send it.
