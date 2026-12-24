@@ -4,7 +4,7 @@ import {mkdirSync,mkdtempSync,realpathSync,rmSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {setImmediate as flush} from 'node:timers/promises'
-import {runClaudeChat} from '../adapters/claude-chat.mjs'
+import {claudeModelList,runClaudeChat} from '../adapters/claude-chat.mjs'
 import {claudeEvents} from '../adapters/claude-events.mjs'
 import {claudeBinary,openClaudeCode} from '../adapters/claude-code.mjs'
 import {createStudio} from '../adapters/studio.mjs'
@@ -267,4 +267,14 @@ test('Windows finds the native and npm copies of Claude Code and passes paths as
  assert.doesNotMatch(args.join(' '),/calc/)
  assert.equal(options.env.STREAMCODE_PROJECT,project)
  assert.equal(options.env.STREAMCODE_CLAUDE,join(native,'claude.exe'))
+})
+
+test('Model choices follow the current list in Claude Code and keep older ones for existing chats',()=>{
+ const list=claudeModelList([
+  {value:'default',resolvedModel:'claude-opus-5-6',displayName:'Default (recommended)',supportsAutoMode:true},
+  {value:'opus',resolvedModel:'claude-opus-5-6',displayName:'Opus 5.6',supportedEffortLevels:['low','high']},
+  {value:'claude-opus-5',resolvedModel:'claude-opus-5',displayName:'Opus 5',overflow:true},{value:''}])
+ assert.deepEqual(list.map(m=>[m.id,m.name,m.older]),[['default','Opus 5.6',false],['opus','Opus 5.6',false],['claude-opus-5','Opus 5',true]])
+ assert.deepEqual(list[1].efforts,['low','high'])
+ assert.equal(claudeModelList([{value:'default',displayName:'Default'}])[0].name,'')
 })

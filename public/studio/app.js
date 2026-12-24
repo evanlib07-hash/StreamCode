@@ -579,7 +579,9 @@ const picker=modelPicker({trigger:$('#modelPick'),model:$('#model'),effort:$('#e
   renderInputs();renderQueue()
  }},
  agents:{available:canUseClaude,current:()=>codingAgent,select:selectAgent,
-  models:()=>[{value:'',label:'Claude default'},...claudeModels.filter(m=>m.id!=='default').map(m=>({value:m.id,label:m.name}))],
+  // An older model stays listed only while this chat still uses it.
+  models:()=>[{value:'',label:'Claude default'+(claudeModels.find(m=>m.id==='default')?.name?' · '+claudeModels.find(m=>m.id==='default').name:'')},
+   ...claudeModels.filter(m=>m.id!=='default'&&(!m.older||m.id===claudeModel)).map(m=>({value:m.id,label:m.name}))],
   model:()=>claudeModel,chooseModel:value=>{claudeModel=value;storage.setItem(preference('claude-model'),value);checkReview();efforts();picker.sync();renderInputs();renderQueue()},
   modelStatus:()=>claudeModelsPending?'Loading Claude models…':claudeModelsError,
   refreshModels:loadClaudeModels}})
