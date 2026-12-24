@@ -13,7 +13,7 @@
 .sc-crew .crew-bar>b{font-weight:400;margin-right:auto}
 .sc-crew .crew-overflow{color:var(--tm-ink)}
 .sc-crew .crew-stat{display:flex;align-items:baseline;gap:1ch;padding:0 1.4cqw;border-left:1px solid var(--tm-line)}
-.sc-crew .crew-stat b{font:600 clamp(16px,2.5cqw,24px)/1.25 var(--tm-font,monospace);color:var(--tm-ink);font-variant-numeric:tabular-nums}
+.sc-crew .crew-stat b{font:600 clamp(16px,2.5cqw,24px)/1.25 var(--tm-font,monospace);color:var(--crew-stat-color,var(--tm-ink));font-variant-numeric:tabular-nums}
 @container sc-deck (width < 680px){
  .sc-crew .crew-stat{flex-direction:column;gap:0;font-size:10px}
 }
