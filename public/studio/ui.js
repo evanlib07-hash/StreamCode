@@ -125,3 +125,25 @@ export function workLog(session,record,events,running){
  }
  return details
 }
+
+// Plan limits look the same everywhere: how much of each window is used.
+const span=(mins,backup)=>!mins?backup:mins===10080?'Weekly':mins===1440?'Daily':mins%1440===0?mins/1440+' days':mins%60===0?mins/60+'h':mins+'m'
+export function usageRows(limits){
+ const all=[['Primary',limits?.primary],['Secondary',limits?.secondary],...(limits?.scoped||[]).map(value=>[value.name,value])]
+ return all.filter(([,value])=>Number.isFinite(value?.usedPercent)).map(([name,value])=>{
+  const add=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;row.append(n);return n}
+  const row=document.createElement('div'),used=Math.max(0,Math.min(100,value.usedPercent))
+  row.className='usage-row';row.dataset.level=used>=90?'high':used>=75?'warm':'ok'
+  const label=value.name||span(value.windowDurationMins,name)
+  add('b',label)
+  const bar=add('i','')
+  bar.append(document.createElement('i'));bar.firstChild.style.width=used+'%'
+  for(const [key,text] of [['role','meter'],['aria-label',label+' limit used'],['aria-valuemin','0'],['aria-valuemax','100'],['aria-valuenow',String(Math.round(used))]])bar.setAttribute(key,text)
+  add('span',Math.round(used)+'% used')
+  if(value.resetsAt){
+   const date=new Date(value.resetsAt*1000),today=date.toDateString()===new Date().toDateString()
+   add('small','Resets '+date.toLocaleString(undefined,{...(!today&&{weekday:'short'}),hour:'numeric',minute:'2-digit'}))
+  }
+  return row
+ })
+}

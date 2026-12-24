@@ -1,6 +1,6 @@
 {
-  "macos": "2.3.3",
-  "windows": "2.3.3",
-  "signed": "{\"macos\":{\"version\":\"2.3.3\",\"sha256\":\"c7a58e90802593d20bb5307e56d91e8b2821dfef7954405cbb9dba79ddd8df25\",\"size\":9167731},\"windows\":{\"version\":\"2.3.3\",\"sha256\":\"f85ec81664bf92ea799bd7ceb876be83fc30eb563775e726cdbf93078b33dd3a\",\"size\":21946695}}",
-  "signature": "P3c2ASUOGgX77OlZ0Yc/Mt+7K3xkIac2WVVHgcodtX0JX/eGaSGnHY9jjw/6ySzrdGmjGBcMZwkj8ouqZaOFDw=="
+  "macos": "2.3.4",
+  "windows": "2.3.4",
+  "signed": "{\"macos\":{\"version\":\"2.3.4\",\"sha256\":\"6b87220efc96e0729e21dccf113b53c0dee4e79cab166330f584af865106a9a6\",\"size\":9171288},\"windows\":{\"version\":\"2.3.4\",\"sha256\":\"fc35f004277986d98c32305e00d525bc4728697a903bef2fabf504837154c402\",\"size\":21953463}}",
+  "signature": "jCJTItFx4WKKg33uH+JUnvnWMQGFy65w4oozLA+o20EBW9cmhAHSkxOeoZldax87RkCizgmrn8S6XYzLHStFAA=="
 }

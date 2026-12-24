@@ -13,7 +13,7 @@ $work = Join-Path $PSScriptRoot '.work'
 $stage = Join-Path $work ('build-' + [Guid]::NewGuid().ToString('N').Substring(0,10))
 $files = Join-Path $stage 'files'
 $dist = Join-Path $PSScriptRoot 'dist'
-$version = '2.3.3'
+$version = '2.3.4'
 $shellVersion = "$version.0"
 $manifest = [xml][IO.File]::ReadAllText((Join-Path $root 'desktop\StreamCode.manifest'))
 if ($manifest.assembly.assemblyIdentity.version -ne $shellVersion) {

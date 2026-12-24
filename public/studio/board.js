@@ -1,6 +1,7 @@
 import {timeline} from '../../shared/state.js'
 import {projection, amount} from '../stream/model.js'
 import {renderAgents} from '../stream/agents.js'
+import {usageRows} from './ui.js'
 
 function element(tag,cls,text=''){
  const node=document.createElement(tag)
@@ -10,27 +11,6 @@ function element(tag,cls,text=''){
 }
 const integer=n=>Math.round(n).toLocaleString()
 const elapsed=t=>[Math.floor(t/60),Math.floor(t%60)].map(x=>String(x).padStart(2,'0')).join(':')
-const windows=(mins,backup)=>!mins?backup:mins===10080?'Weekly':mins===1440?'Daily':mins%1440===0?mins/1440+' days':mins%60===0?mins/60+'h':mins+'m'
-
-function allowance(root,limits){
- root.replaceChildren()
- for(const [name,value] of [['Primary',limits?.primary],['Secondary',limits?.secondary]]){
-  if(!Number.isFinite(value?.usedPercent))continue
-  const left=Math.max(0,Math.min(100,100-value.usedPercent))
-  const row=element('div','sb-window')
-  const meter=element('meter','')
-  meter.max=100;meter.value=left
-  const label=windows(value.windowDurationMins,name)
-  meter.setAttribute('aria-label',label+' remaining')
-  row.append(element('b','',label),element('span','',Math.round(left)+'% left'),meter)
-  if(value.resetsAt){
-   const date=new Date(value.resetsAt*1000)
-   row.append(element('small','','Resets '+date.toLocaleString(undefined,{weekday:'short',hour:'numeric',minute:'2-digit'})))
-  }
-  root.append(row)
- }
- if(!root.children.length)root.append(element('div','sb-muted','No limits reported'))
-}
 
 function sessionStats(root,model,events,contexts){
  const lead=model.agents.find(agent=>!agent.parent)
@@ -151,7 +131,7 @@ export function studioBoard(root){
      </svg>
     </section>
     <section class="sb-panel sb-limits">
-     <div class="sb-heading"><b>Codex limits</b></div>
+     <div class="sb-heading"><b>Codex usage</b></div>
      <div class="sb-bars"></div>
     </section>
    </div>
@@ -287,11 +267,11 @@ export function studioBoard(root){
   }
  }
 
- function render(session,limits){
+ function render(session,limits,provider='Codex'){
   const showPlan=[limits?.primary,limits?.secondary].some(value=>Number.isFinite(value?.usedPercent))
-  const limitsKey=showPlan?JSON.stringify(limits):null
-  $('.sb-limits .sb-heading b').textContent=showPlan?'Codex limits':'Session'
-  if(showPlan&&limitsKey!==lastLimits)allowance($('.sb-bars'),limits)
+  const limitsKey=showPlan?provider+JSON.stringify(limits):null
+  $('.sb-limits .sb-heading b').textContent=showPlan?provider+' usage':'Session'
+  if(showPlan&&limitsKey!==lastLimits)$('.sb-bars').replaceChildren(...usageRows(limits))
   lastLimits=limitsKey
   const data=session?.events||[],patch=session?.diff||''
   const switched=current?.id!==session?.id

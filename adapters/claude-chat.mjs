@@ -14,7 +14,18 @@ const leadNotes=[
 const builderNotes='You own one area of a larger project. The lead gives you your files and the preview folder. Edit only your files, finish your part, then report briefly what you built and anything the lead must connect.\n\n'
 const notice='Use the preceding transcript as conversation context. Answer the final user request.'
 
-export async function listClaudeModels(cwd){
+// Claude Code marks the models it keeps out of its main list as overflow. Follow
+// that, so the choices here change with Claude Code instead of with this app.
+export function claudeModelList(models){
+ const current=models.filter(m=>m.value&&!m.overflow)
+ return models.filter(m=>m.value).map(m=>({
+  id:m.value,name:m.value==='default'?current.find(other=>other!==m&&other.resolvedModel&&other.resolvedModel===m.resolvedModel)?.displayName||'':m.displayName||m.value,
+  efforts:m.supportedEffortLevels||[],fast:!!m.supportsFastMode,auto:!!m.supportsAutoMode,older:!!m.overflow
+ }))
+}
+
+// Opens Claude Code without a prompt to ask about the account. Uses no tokens.
+async function askClaude(cwd,question){
  const binary=claudeBinary()
  await claudeSubscription(binary)
  const {query}=await import('@anthropic-ai/claude-agent-sdk')
@@ -27,15 +38,27 @@ export async function listClaudeModels(cwd){
   cwd,pathToClaudeCodeExecutable:binary,abortController:controller,
   persistSession:false,tools:[],settingSources:[],strictMcpConfig:true
  }})
- try{
-  return (await session.supportedModels()).filter(m=>m.value).map(m=>({
-   id:m.value,name:m.displayName||m.value,
-   efforts:m.supportedEffortLevels||[],fast:!!m.supportsFastMode,auto:!!m.supportsAutoMode
-  }))
- }finally{
-  controller.abort();session.close();clearTimeout(timer)
- }
+ try{return await question(session)}
+ finally{controller.abort();session.close();clearTimeout(timer)}
 }
+export const listClaudeModels=cwd=>askClaude(cwd,async session=>claudeModelList(await session.supportedModels()))
+
+// Use the same shape as Codex limits. The SDK calls this reading experimental,
+// so anything missing or renamed simply shows no usage.
+export function claudeLimits(usage){
+ const window=(value,mins,name)=>{
+  if(!Number.isFinite(value?.utilization))return null
+  const resets=Date.parse(value.resets_at)
+  return {usedPercent:value.utilization,windowDurationMins:mins,...(name&&{name}),...(resets&&{resetsAt:resets/1000})}
+ }
+ const limits=usage?.rate_limits_available&&usage.rate_limits
+ if(!limits)return null
+ const primary=window(limits.five_hour,300),secondary=window(limits.seven_day,10080)
+ const scoped=(Array.isArray(limits.model_scoped)?limits.model_scoped:[]).map(m=>window(m,10080,String(m.display_name||'').slice(0,30)+' weekly')).filter(Boolean).slice(0,4)
+ return primary||secondary||scoped.length?{primary,secondary,scoped}:null
+}
+export const readClaudeUsage=cwd=>askClaude(cwd,async session=>
+ claudeLimits(await session.usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET?.({skipBehaviors:true})))
 
 function userMessage(input,history){
  const content=[]
