@@ -1,0 +1,12 @@
+{
+  "name": "com.streamcode.bridge",
+  "version": "1.0.0",
+  "displayName": "Stream Code Bridge",
+  "description": "Live preview marks and demo mode for Stream Code WebGL builds.",
+  "unity": "2022.3",
+  "license": "MIT",
+  "dependencies": {
+    "com.unity.modules.physics": "1.0.0",
+    "com.unity.modules.ui": "1.0.0"
+  }
+}

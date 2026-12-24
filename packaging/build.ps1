@@ -13,7 +13,7 @@ $work = Join-Path $PSScriptRoot '.work'
 $stage = Join-Path $work ('build-' + [Guid]::NewGuid().ToString('N').Substring(0,10))
 $files = Join-Path $stage 'files'
 $dist = Join-Path $PSScriptRoot 'dist'
-$version = '2.3.5'
+$version = '2.3.6'
 $shellVersion = "$version.0"
 $manifest = [xml][IO.File]::ReadAllText((Join-Path $root 'desktop\StreamCode.manifest'))
 if ($manifest.assembly.assemblyIdentity.version -ne $shellVersion) {
@@ -58,7 +58,7 @@ function Copy-StreamCodeRuntimeFile([string]$SourcePath,[string]$RelativeName) {
 $required = @('Start Stream Code.cmd','setup.mjs','studio.mjs','SETUP.md','Stream Code Replay.html',
     'adapters\data.mjs','adapters\studio.mjs','adapters\studio-rpc.mjs','adapters\studio-events.mjs',
     'adapters\preview.mjs','adapters\preview-mcp.mjs','adapters\preview-tools.mjs','adapters\preview-capture.mjs','adapters\video-look.mjs','adapters\clips.mjs',
-    'adapters\preview-shapes.mjs','adapters\live.js','adapters\live-three.js',
+    'adapters\preview-shapes.mjs','adapters\engines.mjs','adapters\live.js','adapters\live-three.js',
     'adapters\codex-install.mjs','adapters\claude-code.mjs','adapters\claude-chat.mjs','adapters\claude-events.mjs','adapters\updates.mjs','adapters\apply-update.mjs',
     'adapters\dictation.mjs','adapters\speech-models.mjs','adapters\snippets.mjs',
     'shared\state.js','shared\chat.js','shared\safe.js','shared\stream-stats.js','shared\private.js',
@@ -76,6 +76,9 @@ $studio = @('app.js','audio.js','board.css','board.js','cast.css','composer.js',
     'stream.html','style.css','T3-Code.LICENSE','timeline.js','ui.js','video.js')
 foreach ($name in $studio) { $required += "public\studio\$name" }
 foreach ($file in $required) { Copy-StreamCodeRuntimeFile (Join-Path $root $file) $file }
+# Ship the engine bridges agents install into Unity, Godot and Unreal projects, without their Node tests.
+$engineFiles = git -C $root ls-files -- engines | Where-Object { $_ -notmatch '^engines/[^/]+/tests/' }
+foreach ($file in $engineFiles) { $rel = $file -replace '/','\'; Copy-StreamCodeRuntimeFile (Join-Path $root $rel) $rel }
 # Claude chats need the Agent SDK. It drives the user's own Claude Code, so the
 # SDK's optional bundled copy is left out.
 # Package only the pinned speech runtime for Windows x64. Keep the optional

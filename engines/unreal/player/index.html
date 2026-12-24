@@ -1,21 +1,25 @@
 <!doctype html><meta charset="utf-8"><title>Stream Code Unreal Player</title>
 <style>html,body{margin:0;width:100%;height:100%;background:#000;overflow:hidden}#stream{position:fixed;inset:0}#frame{position:fixed;inset:0;width:100%;height:100%;display:block;pointer-events:none}#error{position:fixed;color:white;background:#700;padding:1em;z-index:2}</style>
 <div id="error">Connecting to Pixel Streaming…</div><div id="stream"></div><canvas id="frame"></canvas>
-<script type="importmap">{"imports":{"@epicgames-ps/lib-pixelstreamingfrontend-ue5.5":"https://cdn.jsdelivr.net/npm/@epicgames-ps/lib-pixelstreamingfrontend-ue5.5/+esm"}}</script>
 <script type="module">
 // Epic's player renders and takes input in #stream. #frame mirrors the video
 // letterboxed across the window so screenshots and marks use canvas pixels;
 // it ignores pointer events so clicks still reach the stream.
 const error=document.querySelector('#error'),root=document.querySelector('#stream'),canvas=document.querySelector('#frame'),ctx=canvas.getContext('2d');
 try {
- const [{PixelStreaming,Config},relay]=await Promise.all([import('@epicgames-ps/lib-pixelstreamingfrontend-ue5.5'),import('./relay.mjs')]);
- const config=new Config({useUrlParams:true,initialSettings:{ss:new URLSearchParams(location.search).get('ss')||'ws://127.0.0.1:8888',AutoConnect:true,AutoPlayVideo:true,StartVideoMuted:true}});
+ const [{PixelStreaming,Config},relay]=await Promise.all([import('./pixelstreaming.js'),import('./relay.mjs')]);
+ // Stream Code's preview server reports the signalling URL from .streamcode/engine.json; ?ss= wins.
+ const served=await fetch('/__larp/engine').then(r=>r.ok?r.json():{}).catch(()=>({}));
+ const config=new Config({useUrlParams:true,initialSettings:{ss:new URLSearchParams(location.search).get('ss')||served.signalling||'ws://127.0.0.1:80',AutoConnect:true,AutoPlayVideo:true,StartVideoMuted:true}});
  const streaming=new PixelStreaming(config,{videoElementParent:root});
  const getVideo=()=>root.querySelector('video');
  const ratio=()=>window.streamcode?.pixelRatio||Math.min(devicePixelRatio,2);
+ // Marks from a stream that ended would point at nothing, so track and drop them.
+ const names=new Set(),api={mark(name,...rest){rest[0]?names.add(name):names.delete(name);window.streamcode.mark(name,...rest)}};
+ streaming.addEventListener('webRtcDisconnected',()=>{for(const name of [...names])api.mark(name,null)});
  // Unreal sends SendPlayerMessage(Response, json); the frontend hands listeners the string.
  streaming.addResponseEventListener('streamcode',raw=>{
-  const v=getVideo(),api=window.streamcode;if(!v||!api)return;
+  const v=getVideo();if(!window.streamcode)return;
   try{relay.handleMessage(raw,api,canvas,v,canvas.getBoundingClientRect())}catch(err){console.error(err)}
  });
  streaming.addEventListener('playStream',()=>error.remove());

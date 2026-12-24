@@ -51,3 +51,13 @@ node setup.mjs --check
 Run `npm run test:ui` with Chrome or Edge installed. The video check and `node scripts/sidecar-check.mjs --record` need FFmpeg. Set `FFMPEG` to its executable if it is unavailable on your path. The [handoff](HANDOFF.md) explains the replay and known platform limits.
 
 The chat layout adapts [T3 Code](https://github.com/pingdotgg/t3code) under its [MIT license](public/studio/T3-Code.LICENSE). Bundled fonts include [Geist](public/studio/Geist.LICENSE), [Inter](public/studio/Inter.LICENSE), [Barlow Condensed](public/studio/Race.LICENSE) and [JetBrains Mono](public/stream/fonts/jetbrains-mono.LICENSE).
+
+## Game engine previews
+
+Unity and Unreal support is experimental and has not been tested in a real Unity or Unreal project yet.
+
+Open the engine project folder in Studio. Main detects the project and serves its web export or local streaming player. Follow the bridge guide for your engine to set up object marks, demo mode, and the build or streaming connection.
+
+- [Unity WebGL](engines/unity/README.md)
+- [Godot Web](engines/godot/README.md)
+- [Unreal Pixel Streaming](engines/unreal/README.md)

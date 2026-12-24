@@ -1,5 +1,6 @@
 import {previewStart,previewScreenshot,previewErrors,previewReload,previewShip} from './preview.mjs'
 import {videoLook,maxLooks} from './video-look.mjs'
+import {engineHint} from './engines.mjs'
 import {focusTarget,previewText,wholePage} from './preview-shapes.mjs'
 
 const object=(properties,required=[])=>({type:'object',properties,required,additionalProperties:false})
@@ -14,7 +15,7 @@ const target={
 }
 const focus={...object(target),oneOf:[{required:['selector']},{required:['rect']}]}
 const tools=[
-  {name:'preview_start',description:'Call before writing features. Serve the exact absolute project folder on 127.0.0.1 and show it in Main. Use a fresh named subfolder for a new project. Ship the first visible part within two minutes.',
+  {name:'preview_start',description:'Call before writing features. Serve the exact absolute project folder on 127.0.0.1 and show it in Main. Use a fresh named subfolder for a new project. For a Unity, Godot or Unreal project pass its root: the preview serves its web build and the result names the engine and build command. Ship the first visible part within two minutes.',
    inputSchema:object({dir:{type:'string'},port:{type:'integer',minimum:1024,maximum:65535}},['dir'])},
   {name:'preview_focus',description:'Before each small edit, name the step and point your avatar at that specific object. Never target the whole canvas, body or html. Use 2d:coin for window.streamcode.outline, 3d:player for window.streamcode.three.outline or window.streamcode.mark.',
    inputSchema:{...object({note:step,...target},['note']),oneOf:focus.oneOf}},
@@ -49,9 +50,10 @@ export function previewTools(){
   async function call(name,args={}){
     if(name==='preview_start'){
       last=await previewStart(args.dir,args.port)
-      const {url,dir,stopKey}=last
+      const {url,dir,stopKey,engine}=last
+      const info={url,dir,engine:engine.engine,...(engine.engine!=='web'&&{build:engine.player||engine.build,hint:engineHint(engine)})}
       // The stop key travels only in the structured result for Studio.
-      return result({url,dir,stopKey},{url,dir})
+      return result({...info,stopKey},info)
     }
     if(name==='video_look'){
       const {duration,looks}=await videoLook(args)

@@ -1,0 +1,1 @@
+{"name":"StreamCode.Editor","rootNamespace":"StreamCode.Editor","references":["StreamCode.Runtime"],"includePlatforms":["Editor"],"autoReferenced":true}

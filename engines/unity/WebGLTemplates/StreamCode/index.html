@@ -1,0 +1,45 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  <title>Stream Code</title>
+  <style>
+    html, body, #unity-container { margin: 0; width: 100%; height: 100%; overflow: hidden; }
+    #streamcode-canvas { width: 100%; height: 100%; display: block; }
+  </style>
+</head>
+<body>
+  <div id="unity-container"><canvas id="streamcode-canvas"></canvas></div>
+  <script>
+    // Stream Code can ask for a demo before Unity has loaded. Remember it for the bridge.
+    const page = window.streamcodeUnity = { demo: new URLSearchParams(location.search).get('demo') === '1', send: null };
+    window.streamcodeDemo = () => {
+      page.demo = true;
+      page.send?.('Demo', '1');
+      return () => { page.demo = false; page.send?.('Input', '1'); };
+    };
+    // Captures wait for this, so a ship shows the game instead of Unity's loading or splash screen.
+    window.streamcodeLoading = new Promise(resolve => { page.ready = resolve; });
+  </script>
+  <script src="Build/{{{ LOADER_FILENAME }}}"></script>
+  <script>
+    const canvas = document.querySelector('#streamcode-canvas');
+    createUnityInstance(canvas, {
+      dataUrl: 'Build/{{{ DATA_FILENAME }}}',
+      frameworkUrl: 'Build/{{{ FRAMEWORK_FILENAME }}}',
+      codeUrl: 'Build/{{{ CODE_FILENAME }}}',
+      streamingAssetsUrl: 'StreamingAssets',
+      companyName: 'Stream Code', productName: 'Stream Code', productVersion: '1.0',
+      devicePixelRatio: window.streamcode?.pixelRatio || window.devicePixelRatio,
+      webglContextAttributes: { preserveDrawingBuffer: true },
+      // Unity's own handler opens an alert, which blocks the preview and its captures.
+      // Stream Code lists page errors itself.
+      errorHandler: (message, url, line) => { console.error(message); return true; }
+    }).then(instance => { window.unityInstance = instance; }, error => {
+      page.ready();
+      window.dispatchEvent(new ErrorEvent('error', { message: 'Unity could not start: ' + (error?.message || error) }));
+    });
+  </script>
+</body>
+</html>

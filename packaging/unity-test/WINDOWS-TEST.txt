@@ -1,0 +1,97 @@
+STREAM CODE UNITY TEST FOR WINDOWS
+
+You need about 25 GB of free disk space and time for a download of about 5 GB.
+You do not need to know Unity, and nothing here sends a prompt to an agent.
+
+A. GET READY
+
+ 1. If Stream Code is open, finish any running task and close it.
+ 2. Right-click the zip and choose Properties. If you see an Unblock box,
+    tick it and press OK.
+ 3. Extract the zip to a short path: C:\SCTest
+    You should then have C:\SCTest\WINDOWS-TEST.txt.
+ 4. Double-click "1 Start Stream Code.cmd". If Windows shows a warning, check
+    that this is the file you just extracted, then choose Run.
+    The first start may download Node.js. A Stream Code window should open.
+    This copy keeps its own chats, so your installed app is not changed.
+
+B. INSTALL UNITY (once)
+
+ 5. Install Unity Hub from https://unity.com/download
+ 6. Open Unity Hub and sign in or create a Unity account yourself. Accept the
+    free Personal license if it suits you.
+ 7. Paste this into your browser's address bar and allow it to open Unity Hub:
+        unityhub://6000.3.31f1/52445af23368
+    It selects the version this test uses: 6000.3.31f1.
+ 8. In the list of modules, tick "Web Build Support" (it may be called
+    "WebGL Build Support"). Leave the other choices as they are and install.
+
+C. BUILD THE GAME
+
+ 9. In Unity Hub, open Projects > Add > Add project from disk and choose
+    C:\SCTest\UnityTest
+10. Click UnityTest to open it. The first time takes several minutes.
+    If Unity mentions Safe Mode, choose Ignore, then see "If something fails".
+11. In Unity's top menu, choose Stream Code > Build WebGL.
+    The first build can take 10 to 30 minutes. Unity looks frozen; that is
+    normal. An empty scene on screen is fine too.
+12. It worked if Unity's Console (Window > General > Console) says
+    "Stream Code WebGL build written to ...".
+
+D. CHECK THE BUILD ALONE
+
+13. Double-click "2 Check Unity Build.cmd". Keep its black window open.
+    A page opens with the game on the left and a checklist on the right.
+14. Follow the checklist from top to bottom. Each line turns green by itself.
+    Also check with your own eyes that the boxes sit on the cube and the orb.
+15. Look at the test clip picture. It should show the game, not a Unity logo
+    or a black screen.
+16. Press "Copy results" and paste the text into your reply.
+
+E. CHECK IT IN STREAM CODE
+
+17. In the Stream Code window, click Connect above the preview. Enter the
+    "Address to Connect" from the black window, usually
+    http://127.0.0.1:5173, and click Load preview.
+18. Check that the game runs, that clicking it lets you move the cube, and
+    that Watch demo starts the demo. Click the game to stop the demo.
+19. Click in the chat box and type a few letters, but do not send them.
+    The orb must keep moving while you type.
+
+SEND BACK (copy this and write PASS or FAIL after each)
+
+  Stream Code opened (4):
+  Unity project opened without red errors (10):
+  Build finished (12), and roughly how long it took:
+  Check page, all lines green (14):
+  Boxes sit on the cube and orb (14):
+  Test clip shows the game (15):
+  Game runs inside Stream Code (17):
+  Controls and demo work in Stream Code (18):
+  Orb keeps moving while typing (19):
+  Windows version, and Edge or Chrome:
+  + the text from "Copy results"
+
+IF SOMETHING FAILS
+
+  Stop at that step and send back:
+   - the step number and a screenshot
+   - for steps 9 to 12, this file. Paste the path into File Explorer:
+        %LOCALAPPDATA%\Unity\Editor\Editor.log
+   - for steps 4 and 13 to 19, the text in the black window, if one is open
+  Editor.log can contain your Windows user name and folder names. Check it
+  before sharing it anywhere public.
+
+  Step 11 says to add Web Build Support: in Unity Hub open Installs, use the
+  gear beside 6000.3.31f1, choose Add modules, and tick Web Build Support.
+
+CLEAN UP
+
+  Restart the PC, then delete C:\SCTest. Remove Unity from Unity Hub under
+  Installs if you no longer want it.
+
+ABOUT THIS COPY
+
+  It is a separate copy of Stream Code for this test. Local dictation is
+  left out. This is the first time the Unity part runs in real Unity, so a
+  failure is useful. Please send it.

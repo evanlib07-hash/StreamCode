@@ -165,6 +165,10 @@ async function capture(value,{width,height,waitMs,recording}){
     if(errorText)throw new Error('Preview navigation failed: '+errorText)
     // A still-pending asset must not block capturing an otherwise usable page.
     await Promise.race([ready,delay(6000,null,{ref:false})])
+    // Engine pages finish loading long before their first frame. They expose a
+    // promise for it. Pages without one resolve at once.
+    await page.call('Runtime.evaluate',{awaitPromise:true,
+      expression:'Promise.race([window.streamcodeLoading,new Promise(done=>setTimeout(done,20000))])'})
     await delay(Math.max(0,Math.min(recording?3000:12000,Number(waitMs)||0)))
     await painted(page)
     const {data}=await page.call('Page.captureScreenshot',{format:'png',fromSurface:true})

@@ -1,15 +1,37 @@
-import {createReadStream,existsSync,mkdirSync,mkdtempSync,readdirSync,readFileSync,realpathSync,statSync,unlinkSync,watch} from 'node:fs'
+import {closeSync,createReadStream,existsSync,mkdirSync,mkdtempSync,openSync,readdirSync,readFileSync,readSync,realpathSync,statSync,unlinkSync,watch} from 'node:fs'
 import {rm} from 'node:fs/promises'
 import {createServer} from 'node:http'
-import {basename,delimiter,extname,isAbsolute,join,relative,resolve,sep} from 'node:path'
+import {basename,delimiter,dirname,extname,isAbsolute,join,relative,resolve,sep} from 'node:path'
 import {randomBytes} from 'node:crypto'
 import {spawn} from 'node:child_process'
+import {createBrotliDecompress,createGunzip} from 'node:zlib'
+import {resolveEngine} from './engines.mjs'
 import {dataDir} from './data.mjs'
 export {previewShip,previewScreenshot} from './preview-capture.mjs'
 
 const servers=new Map()
 const sessions=new Map()
-const types={'.html':'text/html','.htm':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.svg':'image/svg+xml','.wav':'audio/wav','.mp3':'audio/mpeg','.woff2':'font/woff2','.webp':'image/webp','.webm':'video/webm','.wasm':'application/wasm'}
+const types={'.html':'text/html','.htm':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.svg':'image/svg+xml','.wav':'audio/wav','.mp3':'audio/mpeg','.woff2':'font/woff2','.webp':'image/webp','.webm':'video/webm','.wasm':'application/wasm','.data':'application/octet-stream','.pck':'application/octet-stream','.mem':'application/octet-stream'}
+
+// Unity and Godot ship precompressed files. Name the underlying type and
+// encoding. Unity's .unityweb can hold gzip, brotli or raw bytes.
+export function packed(file){
+  const ext=extname(file).toLowerCase(),inner=file.slice(0,-ext.length)
+  let coding={'.br':'br','.gz':'gzip'}[ext]
+  if(ext==='.unityweb'){
+    const head=Buffer.alloc(64),fd=openSync(file,'r')
+    try{readSync(fd,head,0,64,0)}finally{closeSync(fd)}
+    coding=head[0]===0x1f&&head[1]===0x8b?'gzip':head.includes('UnityWeb Compressed Content (brotli)')?'br':undefined
+  }else if(!coding||!types[extname(inner).toLowerCase()])return {type:types[ext]||'application/octet-stream'}
+  return {type:types[extname(inner).toLowerCase()]||'application/octet-stream',coding}
+}
+function accepts(header,coding){
+  return String(header||'').split(',').some(part=>{
+    const [name,...params]=part.trim().toLowerCase().split(';')
+    return name===coding&&!params.some(p=>/^\s*q=0(?:\.0*)?\s*$/.test(p))
+  })
+}
+
 
 export function localUrl(value){
   let url
@@ -42,7 +64,7 @@ function forbidden(inside){
 
 // Share one recursive watcher between all live views of this folder. Nothing
 // stays open when the last browser disconnects or Studio releases the server.
-function updates(root){
+function updates(root,delay=150){
   const clients=new Set(),pending=new Set()
   let watcher,timer
   function flush(){
@@ -64,7 +86,7 @@ function updates(root){
     catch{} // A file may still be locked while the editor is saving it.
     pending.add(path.split(sep).join('/'))
     clearTimeout(timer)
-    timer=setTimeout(flush,150)
+    timer=setTimeout(flush,delay)
   }
   function close(){
     clearTimeout(timer)
@@ -75,13 +97,41 @@ function updates(root){
     clients.clear()
   }
   function connect(response){
-    watcher??=watch(root,{recursive:true,persistent:false},change).on('error',close)
+    if(root)watcher??=watch(root,{recursive:true,persistent:false},change).on('error',close)
     clients.add(response)
     response.on('close',()=>{if(clients.delete(response)&&!clients.size)close()})
     response.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-store','X-Accel-Buffering':'no'})
     response.write(': connected\n\n')
   }
   return {connect,close}
+}
+
+const page=(body,head='')=>'<!doctype html><html data-larp-waiting><head><style>body{margin:0;background:#0c1013;color:#c9d3d7;display:grid;place-items:center;height:100vh;font:14px system-ui;text-align:center}small{display:block;margin-top:8px;opacity:.7}</style>'+head+'</head><body role="status">'+body+'</body></html>'
+const escape=text=>String(text).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
+export function waitingPage(engine){
+  if(!engine||engine.engine==='web')return page('Waiting for the first game screen…')
+  const where=engine.player?'Start the Pixel Streaming signalling server and the game, then this player at '+engine.player+' connects.':
+    'Export the web build into '+engine.build+'.'
+  // Unreal has no file to watch, so poll the player until it answers.
+  const poll=engine.player?'<script>setInterval(()=>fetch("/index.html",{method:"HEAD"}).then(r=>{if(r.ok)location.reload()}).catch(()=>{}),3000)</script>':''
+  return page('Waiting for the first '+escape(engine.name)+' web build…<small>'+escape(where)+'</small>',poll)
+}
+// Unreal streams from its own local player. Frame it and relay its marks,
+// errors and demo toggles to window.streamcode through a stage canvas.
+export function playerPage(player){
+  const origin=new URL(player).origin
+  return '<!doctype html><html><head><style>html,body{margin:0;height:100%;background:#000;overflow:hidden}iframe,canvas{position:absolute;inset:0;width:100%;height:100%;border:0}canvas{pointer-events:none}</style></head><body>'+
+    '<iframe id="player" src="'+escape(player)+'" allow="autoplay; fullscreen; gamepad"></iframe><canvas id="streamcode-stage"></canvas><script>(()=>{'+
+    'const origin='+JSON.stringify(origin)+',frame=document.getElementById("player"),stage=document.getElementById("streamcode-stage");'+
+    'const send=data=>frame.contentWindow?.postMessage({streamcode:data},origin);'+
+    'addEventListener("message",({source,origin:from,data})=>{'+
+    'if(source!==frame.contentWindow||from!==origin||!data||typeof data!=="object")return;'+
+    'if(data.type==="mark"){stage.width=stage.clientWidth;stage.height=stage.clientHeight;'+
+    'window.streamcode?.mark(data.name,data.remove?null:{x:data.x,y:data.y,w:data.w,h:data.h},stage,data.shape)}'+
+    'else if(data.type==="error")dispatchEvent(new ErrorEvent("error",{message:String(data.message||"Unreal error")}))});'+
+    'addEventListener("streamcode:viewport",({detail})=>send({type:"viewport",...detail}));'+
+    'window.streamcodeDemo=()=>{send({type:"demo",on:true});return ()=>send({type:"demo",on:false})}'+
+    '})()</script></body></html>'
 }
 
 function inject(html){
@@ -93,13 +143,31 @@ function inject(html){
 
 export async function previewStart(dir,port=5173){
   if(typeof dir!=='string'||!isAbsolute(dir)||!statSync(dir,{throwIfNoEntry:false})?.isDirectory())throw new Error('Preview dir must be an existing absolute directory.')
-  const root=resolve(dir),realRoot=realpathSync(root)
-  const prior=servers.get(root)
+  const project=resolve(dir)
+  const prior=servers.get(project)
   if(prior)return prior
-  const stopKey=randomBytes(16).toString('hex'),live=updates(root)
+  // Engine projects serve their exported web build, created empty so a
+  // fresh export reloads the preview. Unreal frames its streaming player.
+  const engine=resolveEngine(project),root=engine.serve
+  if(root){
+    const projectRoot=realpathSync(project)
+    let parent=root
+    while(!existsSync(parent))parent=dirname(parent)
+    if(forbidden(relative(projectRoot,realpathSync(parent))))throw new Error('Engine build directory must stay inside the project.')
+    mkdirSync(root,{recursive:true})
+  }
+  if(engine.engine!=='web')engine.build=relative(project,root||project).split(sep).join('/')||'.'
+  const realRoot=root&&realpathSync(root)
+  const stopKey=randomBytes(16).toString('hex'),live=updates(root,engine.engine==='web'?150:800)
   const server=createServer((request,response)=>{
     response.setHeader('Cache-Control','no-store')
     response.setHeader('X-Content-Type-Options','nosniff')
+    // Threaded Godot needs isolation. An iframe ignores COOP and is only
+    // isolated when Studio is too, so this helps standalone captures.
+    if(engine.isolate){
+      response.setHeader('Cross-Origin-Opener-Policy','same-origin')
+      response.setHeader('Cross-Origin-Embedder-Policy','require-corp')
+    }
     const fail=(status,message)=>{response.writeHead(status);response.end(message)}
     try{
       if(request.headers.host!==new URL(session.url).host)return fail(403,'Forbidden')
@@ -118,7 +186,19 @@ export async function previewStart(dir,port=5173){
         response.writeHead(200,{'Content-Type':'text/javascript'})
         return response.end(script)
       }
+      if(pathname==='/__larp/engine'){
+        response.writeHead(200,{'Content-Type':'application/json'})
+        return response.end(JSON.stringify({engine:engine.engine,name:engine.name,...(engine.signalling&&{signalling:engine.signalling})}))
+      }
       if(!pathname.startsWith('/')||pathname.includes('\0'))return fail(400,'Bad request')
+      if(engine.player){
+        if(!['/','/index.html'].includes(pathname))return fail(404,'Not found')
+        return fetch(engine.player,{redirect:'manual',signal:AbortSignal.timeout(800)}).then(r=>{r.body?.cancel();return r.ok},()=>false).then(up=>{
+          if(!up&&request.method==='HEAD')return fail(404,'Not found')
+          response.writeHead(200,{'Content-Type':'text/html; charset=utf-8'})
+          response.end(request.method==='HEAD'?undefined:inject(up?playerPage(engine.player):waitingPage(engine)))
+        })
+      }
       let file=resolve(root,'.'+pathname)
       if(file===root||pathname.endsWith('/'))file=join(file,'index.html')
       if(forbidden(relative(root,file)))return fail(403,'Forbidden')
@@ -128,25 +208,30 @@ export async function previewStart(dir,port=5173){
         // screenshots and diagnostics must still report the missing entry.
         if(pathname==='/'&&request.headers['sec-fetch-dest']==='iframe'){
           response.writeHead(200,{'Content-Type':'text/html; charset=utf-8'})
-          return response.end(inject('<!doctype html><html data-larp-waiting><head><style>body{margin:0;background:#0c1013;color:#c9d3d7;display:grid;place-items:center;height:100vh;font:14px system-ui}</style></head><body role="status">Waiting for the first game screen…</body></html>'))
+          return response.end(inject(waitingPage(engine)))
         }
         return fail(404,'Not found')
       }
       file=realpathSync(file)
       if(forbidden(relative(realRoot,file)))return fail(403,'Forbidden')
-      const type=types[extname(file).toLowerCase()]||'application/octet-stream'
+      const {type,coding}=packed(file),direct=coding&&accepts(request.headers['accept-encoding'],coding)
       response.setHeader('Content-Type',type)
+      if(coding)response.setHeader('Vary','Accept-Encoding')
+      if(direct)response.setHeader('Content-Encoding',coding)
       if(request.method==='HEAD')return response.end()
-      if(type==='text/html')return response.end(inject(readFileSync(file,'utf8')))
-      const stream=createReadStream(file)
-      response.once('close',()=>stream.destroy())
-      stream.on('error',()=>response.destroy()).pipe(response)
+      if(type==='text/html'&&!coding)return response.end(inject(readFileSync(file,'utf8')))
+      // Decode for clients that did not offer this encoding.
+      const stream=createReadStream(file),decode=coding&&!direct?(coding==='br'?createBrotliDecompress():createGunzip()):null
+      response.once('close',()=>{stream.destroy();decode?.destroy()})
+      stream.on('error',()=>response.destroy())
+      if(decode)stream.pipe(decode).on('error',()=>response.destroy()).pipe(response)
+      else stream.pipe(response)
     }catch{fail(400,'Bad request')}
   })
   function cleanup(){
     live.close()
     if(sessions.get(session.url)===session)sessions.delete(session.url)
-    if(servers.get(root)===session)servers.delete(root)
+    if(servers.get(project)===session)servers.delete(project)
   }
   function close(){
     if(!server.listening)return
@@ -155,9 +240,9 @@ export async function previewStart(dir,port=5173){
     server.closeAllConnections()
   }
   const actual=await listen(server,port)
-  const session={url:'http://127.0.0.1:'+actual+'/',dir:root,server,stopKey,close}
+  const session={url:'http://127.0.0.1:'+actual+'/',dir:project,engine,server,stopKey,close}
   server.once('close',cleanup)
-  servers.set(root,session)
+  servers.set(project,session)
   sessions.set(session.url,session)
   return session
 }

@@ -32,7 +32,7 @@ if [ "$portable" = true ]; then
   rm "$TMP/arm64" "$TMP/x86_64"
   runtime="$BUNDLE/Contents/Resources/runtime"
   mkdir "$runtime"
-  git -C "$REPO" ls-files -- adapters public shared setup.sh setup.mjs studio.mjs package.json |
+  git -C "$REPO" ls-files -- adapters engines public shared setup.sh setup.mjs studio.mjs package.json |
     while IFS= read -r file; do
       mkdir -p "$runtime/$(dirname "$file")"
       cp "$REPO/$file" "$runtime/$file"
@@ -69,7 +69,7 @@ cat > "$BUNDLE/Contents/Info.plist" <<EOF
 <key>CFBundleIdentifier</key><string>local.streamcode.app</string>
 <key>CFBundleExecutable</key><string>StreamCode</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>2.3.5</string>
+<key>CFBundleShortVersionString</key><string>2.3.6</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
 <key>NSHighResolutionCapable</key><true/>

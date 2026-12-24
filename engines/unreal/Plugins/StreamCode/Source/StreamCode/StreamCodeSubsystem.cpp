@@ -306,28 +306,27 @@ void UStreamCodeSubsystem::UpdateMarks()
 		FBox Box(ForceInit);
 		if (const AActor* Actor = Cast<AActor>(Object))
 		{
-			if (Actor->IsHidden())
+			if (!Actor->IsHidden())
 			{
-				continue;
+				Box = Actor->GetComponentsBoundingBox(/*bNonColliding=*/true);
 			}
-			Box = Actor->GetComponentsBoundingBox(/*bNonColliding=*/true);
 		}
 		else if (const UPrimitiveComponent* Component = Cast<UPrimitiveComponent>(Object))
 		{
-			if (!Component->IsVisible())
+			if (Component->IsVisible())
 			{
-				continue;
+				Box = Component->Bounds.GetBox();
 			}
-			Box = Component->Bounds.GetBox();
-		}
-		if (!Box.IsValid)
-		{
-			continue;
 		}
 		FMarkRect Rect;
-		if (!ProjectBounds(Box, Rect))
+		if (!Box.IsValid || !ProjectBounds(Box, Rect))
 		{
-			continue;  // behind the camera or off screen: keep the last rect
+			if (Entry.bSent)
+			{
+				SendUnmark(It.Key());
+				Entry.bSent = false;
+			}
+			continue;
 		}
 		if (!Entry.bSent || bResend || !(Rect == Entry.Last))
 		{
