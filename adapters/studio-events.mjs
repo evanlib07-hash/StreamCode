@@ -19,7 +19,7 @@ export function eventThread(method,p){
 const previewTasks=new Map([
  ['preview_start','Start preview'],['preview_focus','Focus preview'],['preview_ship','Record demo'],
  ['preview_errors','Check preview errors'],['preview_screenshot','Inspect preview'],['preview_reload','Reload preview'],
- ['preview_test','Preview test']
+ ['preview_test','Preview test'],['video_look','Watch video']
 ])
 const checks=new Map([
  ['preview_screenshot','Checking the screen'],['preview_errors','Checking for errors'],

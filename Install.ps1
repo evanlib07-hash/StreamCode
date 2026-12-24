@@ -19,12 +19,12 @@ $expected = $Matches[1]
 if ((Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash -ne $expected) {
     throw 'The installer does not match the packaged checksum. Obtain a fresh release or rebuild from a trusted checkout.'
 }
-Write-Output 'Verified the SHA-256 checksum of the unsigned Stream Code 2.3.4 installer.'
+Write-Output 'Verified the SHA-256 checksum of the unsigned Stream Code 2.3.5 installer.'
 if ($CheckOnly) { return }
 $target = Join-Path $env:LOCALAPPDATA 'Programs\Stream Code\StreamCode.exe'
 if (Test-Path -LiteralPath $target) {
     $installed = [version](Get-Item -LiteralPath $target).VersionInfo.FileVersion
-    if ($installed -gt [version]'2.3.4.0') { throw 'A newer version is already installed. Keep the newer version.' }
+    if ($installed -gt [version]'2.3.5.0') { throw 'A newer version is already installed. Keep the newer version.' }
 }
 $process = Start-Process -FilePath $exe -ArgumentList '/S','/LAUNCH' -WindowStyle Hidden -PassThru
 $process.WaitForExit()

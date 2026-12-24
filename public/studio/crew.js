@@ -12,6 +12,18 @@ const stamp=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
 const put=(el,text)=>{if(originalText(el)!==text)el.textContent=text}
 const ink=a=>/^#[a-f0-9]{6}$/i.test(a.color)?a.color:'#68c9ff'
 const label=a=>a.status==='done'?'Done':a.status==='crashed'?'Stopped':a.testing?'Testing':'Working'
+const metricColors=['var(--tm-ink)','#f4d765','#ff9d54','#ff7272']
+
+// Blend through the colors as value passes each anchor. logScale spaces large ranges evenly.
+function metricColor(value,anchors,logScale){
+ if(!(value>0))return metricColors[0]
+ const upper=anchors.findIndex(anchor=>value<anchor)
+ if(upper===-1)return metricColors.at(-1)
+ const position=n=>logScale?Math.log1p(n/logScale):n
+ const start=position(anchors[upper-1]??0)
+ const progress=(position(value)-start)/(position(anchors[upper])-start)
+ return `color-mix(in oklab,${metricColors[upper]},${metricColors[upper+1]} ${(progress*100).toFixed(2)}%)`
+}
 
 // The open inspector keeps the full live readout for one agent.
 function terminal(el){
@@ -171,7 +183,8 @@ export function crew(root,choose,replay=false){
  const close=$('.crew-close')
  const [subagents,tokens,cost]=root.querySelectorAll('.crew-stat b')
  const motion=matchMedia('(prefers-reduced-motion: no-preference)')
- function metric(el,value){
+ function metric(el,value,color){
+  el.style.setProperty('--crew-stat-color',color)
   if(el.textContent===value)return
   if(el.textContent&&motion.matches&&!el.getAnimations().length)
    el.animate([{transform:'translateY(1px)'},{transform:'translateY(0)'}],{duration:220,easing:'ease-out'})
@@ -199,9 +212,9 @@ export function crew(root,choose,replay=false){
     .filter(a=>a.status!=='retired'||motion.matches&&stats.elapsed-a.retiredAt<.7)
   const shotFor=id=>events.findLast(e=>e.id===id&&(e.kind==='shot'||e.kind==='ship')&&e.file)
   const focus=stats.agents.find(a=>a.id===picked&&a.status!=='retired')
-  metric(subagents,String(stats.crewCount))
-  metric(tokens,stats.total.toLocaleString('en-US'))
-  metric(cost,(stats.estimated?'≈':'')+'$'+stats.cost.toFixed(2))
+  metric(subagents,String(stats.crewCount),metricColor(stats.crewCount,[2,4,6]))
+  metric(tokens,stats.total.toLocaleString('en-US'),metricColor(stats.total,[500_000,1_000_000,5_000_000],500_000))
+  metric(cost,(stats.estimated?'≈':'')+'$'+stats.cost.toFixed(2),metricColor(stats.cost,[100,1_000,5_000],100))
   cost.title=stats.estimated?'Estimated token cost in USD, excluding discounts. Actual billing may differ.':'Reported cost in USD'
   const lasts=new Map()
   for(let i=events.length-1;i>=0;i--){

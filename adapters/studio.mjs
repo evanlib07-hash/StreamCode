@@ -6,6 +6,7 @@ import {installCodex as downloadCodex} from './codex-install.mjs'
 import {studioEvents,eventThread} from './studio-events.mjs'
 import {trackSnippet} from './snippets.mjs'
 import {previewTools} from './preview-tools.mjs'
+import {clipFile,removeClip} from './clips.mjs'
 import {isClipAudio,maxWavBytes} from './dictation.mjs'
 import {redact} from '../shared/safe.js'
 
@@ -75,7 +76,7 @@ function attachmentName(value){
  return label&&!/^\.+$/.test(label)?redact(label.slice(0,128)):'Attachment'
 }
 // Keep the provider payload separate from saved messages, including while queued.
-function preparePrompt({text='',attachments=[]}){
+function preparePrompt({text='',attachments=[]},clips){
  requireThat(Array.isArray(attachments)&&attachments.length<=4,'Attach up to four files.')
  requireThat(typeof text==='string'&&text.length<=48000,'Enter a prompt of up to 48,000 characters.')
  text=text.trim()
@@ -111,6 +112,10 @@ function preparePrompt({text='',attachments=[]}){
    requireThat(Number.isFinite(duration)&&duration>0&&duration<=60,'Video duration must be greater than zero and at most 60 seconds.')
    requireThat(Array.isArray(data)&&data.length>=1&&data.length<=10,'Attach 1 to 10 sampled JPEG frames.')
    const label={name,type,duration,count:data.length}
+   if(file.clip!==undefined){
+    requireThat(clipFile(clips,file.clip),'The saved video is unavailable. Remove it and attach it again.')
+    label.clip=file.clip
+   }
    if(file.audio!==undefined){
     requireThat(isClipAudio(decode('audio/wav',file.audio)),'Use up to 60 seconds of mono 16 kHz PCM16 WAV audio.')
     label.audio=true
@@ -124,7 +129,9 @@ function preparePrompt({text='',attachments=[]}){
    }
    const context=label.audio?'. The accompanying audio contains the clip’s narration on the same timeline.':
     label.transcript?'. Local transcript of the recording:\n'+file.transcript.trim():', without audio.'
-   input.push(textInput('Video attachment: '+name+' ('+duration+' seconds). The following images are sampled frames in chronological order'+context))
+   input.push(textInput('Video attachment: '+name+' ('+duration+' seconds). '+(label.clip?
+    'The original recording is available as video ID '+label.clip+'. Call the larp_preview video_look tool with this ID to watch any part of it, and do so before answering about motion, timing or small details. The following images are only an overview in chronological order':
+    'The following images are sampled frames in chronological order')+context))
    let previous=-1
    for(const frame of data){
     const time=frame?.time
@@ -207,7 +214,7 @@ const PREVIEW_GUIDE=[
  'Around every test pass call preview_test with action "start" and a short note like “Testing the double jump”, then action "stop" as soon as you finish, including after errors. The lead checks preview_errors, fixes issues, ships the integration and inspects the result.'
 ].join('\n')
 
-export function createStudio({home,projectsDir,transport=codexRPC,launchClaude,claudeChat,loadClaudeModels,claudeStatus,claudeUsage,installCodex=downloadCodex,installClaude}){
+export function createStudio({home,projectsDir,clips=join(home,'..','clips'),transport=codexRPC,launchClaude,claudeChat,loadClaudeModels,claudeStatus,claudeUsage,installCodex=downloadCodex,installClaude}){
  mkdirSync(home,{recursive:true})
  const db=join(home,'chats.json')
  let disk=existsSync(db)?JSON.parse(readFileSync(db,'utf8')):{projects:[],sessions:[]}
@@ -602,7 +609,7 @@ export function createStudio({home,projectsDir,transport=codexRPC,launchClaude,c
  function chooseProvider(provider,model,prompt){
   if(provider==='claude'){
    requireThat(claudeChat,'Install Claude Code and connect your Claude subscription to continue.')
-   requireThat(!prompt.labels.some(file=>file.audio),'Claude accepts the clip frames and a transcript. Reopen the clip to transcribe it locally.')
+   requireThat(!prompt.labels.some(file=>file.audio),'Claude accepts the video and a transcript. Reopen the clip to transcribe it locally.')
    const choice=claudeModels.find(entry=>entry.id===(model||'default'))
    requireThat(!model||choice,'Choose an available Claude model.')
    return choice
@@ -788,12 +795,14 @@ export function createStudio({home,projectsDir,transport=codexRPC,launchClaude,c
    const s=sessions.get(body.id)
    requireThat(s,'Chat not found.')
    requireThat(!running(s)&&!steering.has(s.id),'Stop the running task before deleting this chat.')
+   const sent=[...s.messages.map(m=>m.attachments),...(s.unsent||[]).map(d=>d.attachments),...(queues.get(s.id)||[]).map(q=>q.prompt.labels)]
+   for(const file of sent.flat())if(file?.clip)removeClip(clips,file.clip)
    forget(s);queues.delete(s.id);sessions.delete(s.id);claudeChats.delete(s.id)
    changed();save()
    await releasePreviews(s.id)
    return {}
   }
-  if(method==='send'){requireThat(!steering.has(body.id),'Steering in progress.');return startSession({...body,prompt:preparePrompt(body)})}
+  if(method==='send'){requireThat(!steering.has(body.id),'Steering in progress.');return startSession({...body,prompt:preparePrompt(body,clips)})}
   if(['queue','steer','unqueue','move'].includes(method)){
    const {id,model,effort,key}=body,s=sessions.get(id)
    requireThat(s&&!steering.has(id),'Chat unavailable or steering in progress.')
@@ -816,7 +825,7 @@ export function createStudio({home,projectsDir,transport=codexRPC,launchClaude,c
     item={mode:s.mode,provider:s.provider,prompt:preparePrompt({text:SWARM_HARD})}
    }
    if(!item){
-    const mode=permissionMode(body,s),prompt=preparePrompt(body),provider=body.provider==='claude'?'claude':'codex'
+    const mode=permissionMode(body,s),prompt=preparePrompt(body,clips),provider=body.provider==='claude'?'claude':'codex'
     const choice=chooseProvider(provider,model,prompt)
     item={key:randomUUID(),id,model:choice?.id==='default'?'':choice?.id,effort,fast:choice?.fast&&typeof body.fast==='boolean'?body.fast:undefined,mode,provider,confirmFullAccess:mode==='full',prompt}
    }

@@ -7,7 +7,7 @@ import {browserLifetime,browserPath,localUrl,prune,releaseProfile,shotsDir} from
 
 // Chromium's DevTools pipe uses NUL-terminated JSON on two private handles.
 // No debugging port or installed browser automation package is needed.
-function chromium(executable,profile,observe){
+export function chromium(executable,profile,observe){
   const child=spawn(executable,[
     '--headless=new','--remote-debugging-pipe','--disable-background-networking',
     // Some headless GPU drivers return a WebM header without video frames.

@@ -5,6 +5,7 @@ import {join,resolve} from 'node:path'
 import {execFileSync} from 'node:child_process'
 import {createRequire} from 'node:module'
 import {serveStudio} from '../studio.mjs'
+import {videoLook} from '../adapters/video-look.mjs'
 import {isClipAudio} from '../adapters/dictation.mjs'
 import {browser} from './browser.mjs'
 mkdirSync('.tmp',{recursive:true})
@@ -50,6 +51,7 @@ const transport=({onNotification})=>({async start(){},close(){},async call(metho
   default:throw Error(method)
  }
 }})
+const look=args=>videoLook({clip:turn.input.map(x=>x.text?.match(/video ID (\S+)\./)?.[1]).find(Boolean),...args},join(root,'clips'))
 const b=await browser(['--disable-accelerated-video-encode'])
 const server=await serveStudio({home,projectsDir,transport})
 try{
@@ -66,7 +68,7 @@ try{
  const seen=async css=>p.locator(css).first().waitFor({state:'visible'})
  const text=async()=>console.log((await p.locator('.clip-status').allTextContents()).join(' ').slice(0,180))
  const review=async()=>{
-  try{await seen('.frame')}catch(e){await text();throw e}
+  try{await p.getByRole('button',{name:/^(Attach|Update) clip$/}).waitFor()}catch(e){await text();throw e}
   assert.equal(await p.locator('.clip-stage video').evaluate(v=>v.muted),false)
  }
  const transcript='The track disappears when I turn left.'
@@ -130,6 +132,10 @@ try{
   await button('Send').click();await seen('.file-labels')
   assert.equal(turn.input.at(-1).type,'audio')
   checkTones(turn.input.at(-1).url,[440])
+  // Browser recordings have no length in their header.
+  const recorded=await look({count:3})
+  assert(recorded.duration>.8&&recorded.duration<5,'Recorded length '+recorded.duration)
+  assert.equal(new Set(recorded.looks.map(x=>x.data)).size,3)
   assert.equal(dictated.length,0)
   finish();await button('Send').waitFor()
   await p.evaluate(()=>window.noSharedSound=true)
@@ -210,7 +216,17 @@ try{
  {
   assert.equal(turn.input.at(-1).type,'audio')
   checkTones(turn.input.at(-1).url,[520])
-  assert.equal(turn.input.filter(x=>x.type==='image').length,await p.locator('.file-labels').last().innerText().then(t=>Number(t.match(/(\d+) frames/)[1])))
+  assert.doesNotMatch(await p.locator('.file-labels').last().innerText(),/frame/)
+  // The uploaded original is blue for one second, then yellow.
+  const {looks}=await look({from:.5,to:1.5,count:2})
+  assert.equal(looks.length,2)
+  const blue=await p.evaluate(async images=>Promise.all(images.map(async data=>{
+   const image=new Image();image.src='data:image/jpeg;base64,'+data;await image.decode()
+   const c=document.createElement('canvas').getContext('2d');c.drawImage(image,0,0)
+   const [r,,b]=c.getImageData(9,9,1,1).data
+   return b>r
+  })),looks.map(x=>x.data))
+  assert.deepEqual(blue,[true,false])
   await p.locator('#file').setInputFiles(video);await review()
   await p.locator('.clip-audio input').uncheck()
   await button('Attach clip').click();await seen('.clip-badge')
@@ -223,5 +239,5 @@ try{
   for(const words of [transcript,corrected,manual])assert(!history.includes(words))
  }
  assert.deepEqual(errors,[])
- console.log('Passed camera mic, mixed screen mic + tab tones, discard, unmuted review, local transcript download/cancel, corrections, manual narration, model changes, queued uploads and private history.')
+ console.log('Passed camera mic, mixed screen mic + tab tones, discard, unmuted review, local transcript download/cancel, corrections, manual narration, model changes, queued uploads, original clips the agent can revisit and private history.')
 }finally{await b.close();server.close()}
