@@ -21,7 +21,7 @@ const crew = [
   {name: 'Scout', color: '#dfb4ff', face: '000010000 001111100 011111110 110111011 111010111 111111111 001111100 001000100', jobs: [
     {start: 0, end: 0.8, target: 'skip-build-control', task: 'Style the skip button', diff: '+ Skip build'},
     {start: 0.8, end: 1.6, target: 'install-mac', task: 'Add Mac setup options', diff: '+ Set up for MacBook'},
-    {start: 1.6, end: 2.45, target: 'install-windows', task: 'Add Windows beta setup', diff: '+ Windows x64 · Agent prompt'},
+    {start: 1.6, end: 2.45, target: 'install-windows', task: 'Add the Windows download', diff: '+ Download for Windows'},
     {start: 6.8, end: 7.8, target: 'install-heading', task: 'Open the setup section', diff: '+ Setup'},
     {start: 10.3, end: 12.1, target: 'source-setup', task: 'Add the Mac setup guide', diff: '+ Mac setup options'},
   ]},
