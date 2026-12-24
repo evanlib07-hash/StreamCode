@@ -67,6 +67,40 @@ try{
  const testCard=q('.crew-card[data-testing=true]').filter({hasText:'Geo'})
  const runner=page.frameLocator('.sc-media iframe').locator('#runner')
  const notice=q('.sc-test-notice')
+ // Park the agent on the notice, then hit-test what is painted there. Neither
+ // layer takes pointer events, so enable them only while sampling.
+ const noticeWins=async name=>{
+  await runner.click()
+  await notice.waitFor()
+  await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
+  const result=await page.evaluate(()=>{
+   const $=s=>document.querySelector(s),notice=$('.sc-test-notice'),n=notice.getBoundingClientRect()
+   const cursor=$('.sc-cursor'),tag=$('.sc-focus span'),passive=getComputedStyle(notice).pointerEvents
+   const park=(el,x,y)=>{
+    el.style.translate='none'
+    const r=el.getBoundingClientRect()
+    el.style.translate=(x-r.left)+'px '+(y-r.top)+'px'
+    return el.getBoundingClientRect()
+   }
+   const c=park(cursor,n.left+20,n.top-10),t=park(tag,n.right-40,n.top+8)
+   const style=document.createElement('style')
+   style.textContent='.sc-test-notice,.sc-presence *{pointer-events:auto!important}'
+   document.head.append(style)
+   const hit=(x,y)=>document.elementFromPoint(x,y),covered=new Set()
+   for(let x=n.left+1;x<n.right;x+=4)for(let y=n.top+1;y<n.bottom;y+=4){
+    const el=hit(x,y)
+    if(el!==notice)covered.add(el?.className||el?.tagName)
+   }
+   const overlaps=r=>r.left<n.right&&r.right>n.left&&r.top<n.bottom&&r.bottom>n.top
+   const outside=!!hit(c.left+4,n.top-5)?.closest('.sc-cursor')
+   style.remove()
+   return {passive,overlaps:overlaps(c)&&overlaps(t),covered:[...covered],outside}
+  })
+  await save('notice-'+name)
+  await q('.sc-cursor').evaluate(el=>el.style.translate='')
+  await q('.sc-focus span').evaluate(el=>el.style.translate='')
+  assert.deepEqual(result,{passive:'none',overlaps:true,covered:[],outside:true},name+' notice is covered')
+ }
  finish(call('preview_start'),{url,dir,stopKey})
  await q('.sc-game[data-source=starting]').waitFor()
  // A worker writes a module before the lead creates the entry page.
@@ -101,6 +135,31 @@ try{
  await notice.waitFor()
  await testing()
  await save('testing-input')
+ await noticeWins('main')
+ assert(await page.evaluate(()=>{
+  const message=document.querySelector('.sc-message'),n=document.querySelector('.sc-test-notice').getBoundingClientRect(),was=[message.hidden,message.textContent]
+  message.hidden=false;message.textContent='Preview message'
+  const m=message.getBoundingClientRect();[message.hidden,message.textContent]=was
+  return m.height>0&&m.bottom<=n.top
+ }),'A preview message covers the notice')
+ await q('.sc-mini').click()
+ await q('.sc-game.sc-floating').waitFor()
+ await noticeWins('floating')
+ await q('.sc-mini').click()
+ await q('.sc-game:not(.sc-floating)').waitFor()
+ await q('.sc-game').evaluate(el=>el.requestFullscreen())
+ await page.waitForFunction(()=>document.fullscreenElement?.querySelector('.sc-presence'))
+ await noticeWins('fullscreen')
+ await page.evaluate(()=>document.exitFullscreen())
+ await page.waitForFunction(()=>!document.fullscreenElement)
+ // A phone shows the preview only while Stream safe hides the chat.
+ await q('#prompt').press('Control+Shift+s')
+ await q('body.stream-safe').waitFor({state:'attached'})
+ await page.setViewportSize({width:390,height:844})
+ await noticeWins('narrow')
+ await page.setViewportSize({width:1440,height:900})
+ await q('.lc-safe').click()
+ await q('body:not(.stream-safe)').waitFor({state:'attached'})
  step('stop')
  await playable()
  assert(await notice.isHidden())
