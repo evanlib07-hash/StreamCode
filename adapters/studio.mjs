@@ -868,5 +868,5 @@ export function createStudio({home,projectsDir,transport=codexRPC,launchClaude,c
   }
   throw Error('Unknown action.')
  }
- return {connect,action,workspaceOpen,close(){closing.abort();clearTimeout(claudeWatch);const stopped=releasePreviews();for(const run of claudeRuns.values())run.controller.abort();save(3);rpc?.close();return stopped}}
+ return {connect,action,workspaceOpen,busy:()=>[...sessions.values()].some(running),close(){closing.abort();clearTimeout(claudeWatch);const stopped=releasePreviews();for(const run of claudeRuns.values())run.controller.abort();save(3);rpc?.close();return stopped}}
 }

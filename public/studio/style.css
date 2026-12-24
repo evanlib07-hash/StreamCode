@@ -230,11 +230,15 @@ summary::-webkit-details-marker{display:none}
 .file-tag img{width:32px;height:32px;object-fit:cover;border-radius:4px}
 .file-tag svg,.file-labels svg{width:14px;height:14px}
 .file-tag button{padding:3px}
-#pending,#progress,#warning{color:var(--dim);gap:.55em;padding:6px 5px 10px;font-size:13px;overflow-wrap:anywhere}
-#warning{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;margin:0 0 8px;padding:8px 10px;background:var(--panel);border:1px solid var(--edge);border-radius:var(--pane-radius);color:var(--fg)}
-#warning span{flex:1 1 140px}
-#warning button{min-height:27px;padding:2px 8px;border:1px solid var(--edge);background:var(--raised);font-weight:550}
-#warning button:enabled:hover{border-color:var(--dim)}
+#pending,#progress,#warning,#update{color:var(--dim);gap:.55em;padding:6px 5px 10px;font-size:13px;overflow-wrap:anywhere}
+#warning,#update{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;margin:0 0 8px;padding:8px 10px;background:var(--panel);border:1px solid var(--edge);border-radius:var(--pane-radius);color:var(--fg)}
+#update{gap:6px}
+#update a{color:inherit;text-decoration:none;border-radius:var(--ctl-radius);line-height:1.7}
+#update button:last-child{background:var(--cta);border-color:transparent;color:#fff}
+[data-design=carbon] body.lc-on #update button:last-child{color:#11190c}
+#warning span,#update span{flex:1 1 140px}
+#warning button,#update :is(button,a){min-height:27px;padding:2px 8px;border:1px solid var(--edge);background:var(--raised);font-weight:550}
+#warning button:enabled:hover,#update :is(button,a):hover{border-color:var(--dim)}
 #pending button{display:inline;color:var(--fg);font-weight:550;text-decoration:underline;margin:0 7px;flex:none}
 #progress:before{animation:pulse 1.3s ease-in-out infinite alternate}
 @keyframes pulse{from{opacity:.34}to{opacity:1}}

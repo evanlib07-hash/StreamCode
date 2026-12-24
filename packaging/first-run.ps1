@@ -36,3 +36,28 @@ Write-Output 'Stream Code added Codex, which is ready for sign-in.'
 $null = Invoke-StreamCode 'install-claude'
 $null = Wait-StreamCode { param($s) $s.claude -eq 'signedOut' } 400
 Write-Output 'Stream Code added Claude Code, which is ready for sign-in.'
+
+# Update in place while the app window and its server are both running.
+$window = Start-Process -FilePath (Join-Path $app 'StreamCode.exe') -PassThru
+Start-Sleep -Seconds 12
+if ($window.HasExited) { throw 'The app window did not stay open.' }
+$server = (Get-NetTCPConnection -LocalPort ([Uri]$base).Port -State Listen).OwningProcess
+$data = Join-Path $env:LOCALAPPDATA 'Stream Code\updates'
+$null = New-Item -ItemType Directory -Path $data -Force
+Copy-Item -LiteralPath $setup -Destination (Join-Path $data 'Stream Code Setup.exe')
+Copy-Item -LiteralPath (Join-Path $app 'adapters\apply-update.mjs') -Destination $data
+Set-Content -LiteralPath (Join-Path $app 'setup.mjs') -Value 'old version'
+$result = Join-Path $data 'result.json'
+$job = @{ platform='win32'; app=$app; file=(Join-Path $data 'Stream Code Setup.exe'); result=$result; version='9.9.9'; pid=$server } | ConvertTo-Json
+[IO.File]::WriteAllText((Join-Path $data 'job.json'),$job)
+$node = (Get-Process -Id $server).Path
+Start-Process -FilePath $node -ArgumentList ('"' + (Join-Path $data 'apply-update.mjs') + '" "' + (Join-Path $data 'job.json') + '"') -WorkingDirectory $data -WindowStyle Hidden
+$until = [DateTime]::UtcNow.AddSeconds(90)
+while (!(Test-Path -LiteralPath $result) -and [DateTime]::UtcNow -lt $until) { Start-Sleep -Milliseconds 300 }
+if (!(Test-Path -LiteralPath $result) -or !(Get-Content -LiteralPath $result -Raw | ConvertFrom-Json).ok) { throw 'The update was not installed.' }
+if (!$window.HasExited -or (Get-Process -Id $server -ErrorAction SilentlyContinue)) { throw 'The old app was still running during the update.' }
+if ((Get-Content -LiteralPath (Join-Path $app 'setup.mjs') -Raw) -match '^old version') { throw 'The update did not replace the app.' }
+$until = [DateTime]::UtcNow.AddSeconds(60)
+do { Start-Sleep -Seconds 1; $health = try { Invoke-RestMethod "$base/health" -TimeoutSec 3 } catch { $null } } while (!$health -and [DateTime]::UtcNow -lt $until)
+if ($health.app -ne 'stream-code' -or !(Get-Process StreamCode -ErrorAction SilentlyContinue)) { throw 'The updated app did not reopen.' }
+Write-Output 'The app closed, updated itself and reopened.'

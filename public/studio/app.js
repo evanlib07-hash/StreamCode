@@ -1,3 +1,4 @@
+import {updater} from './updates.js'
 import {permissions,dictation} from './composer.js'
 import {storage} from './preferences.js'
 import {splitter} from './resize.js'
@@ -31,7 +32,7 @@ let id=lab?mock.initial:location.hash.slice(1),project=lab?'harbor':storage.getI
 let codingAgent='codex',agentPicked=false,agentOwner,claudeModel='',claudeModels=[],claudeModelsAt=0,claudeModelsPending,claudeModelsError=''
 const isActive=()=>['running','stopping'].includes(s?.status)
 const tablet=matchMedia('(max-width:1010px)'),small=matchMedia('(max-width:850px)')
-const drafts=new Map(),queuedDrafts=new Map(),closed=new Set()
+const drafts=new Map(),savedDrafts=lab?null:takeDrafts(),queuedDrafts=new Map(),closed=new Set()
 let paper=[],filter='all',reading=false
 const preference=k=>(lab?'lab:':'live:')+k
 let modeOwner=null,loading=true
@@ -239,27 +240,38 @@ function appearance(){
  }
 }
 $('#themes').onclick=appearance
+// Text that was not sent yet survives the restart for an update.
+function takeDrafts(){
+ try{return JSON.parse(storage.getItem('updateDrafts')||'null')}catch{return null}
+ finally{storage.setItem('updateDrafts','')}
+}
+function saveDrafts(){
+ const all=new Map(drafts)
+ all.set(id||project,{text:box.value,files:paper,provider:codingAgent,claudeModel})
+ if([...all.values()].some(d=>d.files.length))throw Error('Send or remove your attachments, then update.')
+ storage.setItem('updateDrafts',JSON.stringify({id,project,drafts:[...all].filter(([,d])=>d.text.trim()).map(([key,{text,provider,claudeModel}])=>[key,{text,provider,claudeModel}])}))
+}
 function updateControls(){
  const status=node('p','','notice')
  status.setAttribute('role','status')
  status.hidden=true
- const download=node('a','Download update ↗')
- download.target='_blank';download.rel='noopener noreferrer';download.hidden=true
  const check=appendButton(content,'Check for Updates',async()=>{
-  check.disabled=true;download.hidden=true;download.removeAttribute('href')
+  check.disabled=true;install.hidden=true
   status.textContent='Checking for updates…';status.hidden=false
   try{
-   const {status:result,installedVersion,latestVersion,url}=await api('updates')
+   const {status:result,installedVersion,latestVersion}=await api('updates')
    if(result==='available'){
     status.textContent='Stream Code '+latestVersion+' is available. Installed version: '+installedVersion+'.'
-    download.href=url;download.hidden=false
+    install.hidden=false
    }else if(result==='current')status.textContent='Stream Code '+installedVersion+' is up to date.'
    else if(result==='source')status.textContent='This copy runs from a source checkout. Update the checkout to get a newer version.'
    else status.textContent='Desktop updates are unavailable for this system.'
   }catch(e){status.textContent=alertText(e)}
   finally{check.disabled=false}
  })
- content.append(status,download)
+ const install=appendButton(content,'Update now',()=>{sheet.close();updates.start()},'popup primary')
+ install.hidden=true
+ content.append(status)
 }
 let accounts,accountsView,claudeWas
 function accountDialog(){
@@ -1006,6 +1018,14 @@ document.onkeydown=e=>{
  if(lab&&!e.target.matches('textarea,input,select')&&/^[1-5]$/.test(e.key))$('#lab [data-theme="'+designs[Number(e.key)-1][0]+'"]').click()
  if(e.key.toLowerCase()==='n'&&(e.metaKey||e.ctrlKey)&&e.shiftKey){e.preventDefault();switchTo('',project)}
  if(e.key==='Escape'&&small.matches){showBoard(false);studio.classList.add('collapsed')}
+}
+const updates=lab?null:updater({bar:$('#update'),api,save:saveDrafts,discard:()=>storage.setItem('updateDrafts','')})
+if(savedDrafts){
+ for(const [key,draft] of savedDrafts.drafts)drafts.set(key,{...draft,files:[]})
+ if(!location.hash)id=savedDrafts.id
+ project=savedDrafts.project
+ const draft=drafts.get(id||project)
+ if(draft){box.value=draft.text;agentPicked=true;agentOwner=id||project;codingAgent=draft.provider;claudeModel=draft.claudeModel;resize()}
 }
 privacy.restore()
 full.restore()
