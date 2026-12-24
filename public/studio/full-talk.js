@@ -179,7 +179,7 @@ export function fullTalk({header,stage,voice,lab,showMain,privacy,talk,replay=fa
     if(!hasBuild&&stage.querySelector('.sc-game:is([data-source="url"],[data-source="capture"])')){
      // A previous turn's game stays mounted. Wait for activity from this
      // turn before revealing it so the next plan can still be seen.
-     hasBuild=session.events.slice(user?.eventStart||0).some(e=>['focus','file','ship','preview'].includes(e.kind))
+     hasBuild=!!session?.events.slice(user?.eventStart||0).some(e=>['focus','file','ship','preview'].includes(e.kind))
     }
     if(!active&&live!=='talk')override=null
     live=active?(hasBuild?'build':'plan'):'talk'

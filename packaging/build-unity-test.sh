@@ -12,7 +12,7 @@ stage=$(mktemp -d "${TMPDIR:-/tmp}/stream-code-unity.XXXXXX")
 trap 'rm -rf "$stage"' EXIT
 mkdir "$stage/kit" "$stage/kit/StreamCode"
 git -C "$root" archive HEAD:packaging/unity-test | tar -xf - -C "$stage/kit"
-git -C "$root" archive HEAD adapters engines public shared setup.mjs setup.ps1 studio.mjs package.json SETUP.md \
+git -C "$root" archive HEAD adapters engines public shared setup.mjs setup.ps1 studio.mjs package.json \
   'Start Stream Code.cmd' 'Stream Code Replay.html' | tar -xf - -C "$stage/kit/StreamCode"
 # Claude chats need the Agent SDK, which has no native parts of its own.
 # Bundling it means the tester never needs npm.
