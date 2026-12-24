@@ -166,4 +166,13 @@ test('Claude setup reports download progress from the installer file and its pub
  rmSync(file)
  await new Promise(ok=>setTimeout(ok,30))
  assert.equal(seen.at(-1).phase,'installing')
+ // A compressed download is unpacked next to itself before installing.
+ const more=[],unpack=watchClaudeDownload(p=>more.push(p),{folder,every:5,fetchSize:async()=>1000})
+ t.after(unpack)
+ const packed=join(folder,'claude-2.1.357-darwin-arm64')
+ writeFileSync(packed+'.zst',Buffer.alloc(400))
+ for(let n=0;n<200&&more.at(-1).total!==1000;n++)await new Promise(ok=>setTimeout(ok,5))
+ rmSync(packed+'.zst');writeFileSync(packed,Buffer.alloc(100))
+ for(let n=0;n<200&&more.at(-1).phase!=='installing';n++)await new Promise(ok=>setTimeout(ok,5))
+ assert.deepEqual(more.map(p=>p.phase).filter((phase,i,all)=>phase!==all[i-1]),['starting','downloading','installing'])
 })

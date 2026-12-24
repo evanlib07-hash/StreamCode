@@ -72,6 +72,8 @@ export function watchClaudeDownload(onProgress,{folder=join(homedir(),'.claude',
   for(const name of files){
    const match=name.match(downloadName),stat=match&&statSync(join(folder,name),{throwIfNoEntry:false})
    if(!stat?.size||stat.mtimeMs<since)continue
+   // A full-size file beside a compressed download is being unpacked.
+   if(!match[3]&&[...sizes.keys()].some(other=>other===name+'.zst')){done=true;return onProgress({phase:'installing'})}
    if(!sizes.has(name)){
     sizes.set(name,null)
     fetchSize(match[1],match[2],!!match[3]).then(size=>sizes.set(name,size)).catch(()=>{})
