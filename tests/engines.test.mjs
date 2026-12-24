@@ -4,6 +4,7 @@ import {createServer,request} from 'node:http'
 import {existsSync,mkdirSync,mkdtempSync,rmSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
+import {fileURLToPath} from 'node:url'
 import {brotliCompressSync,gzipSync} from 'node:zlib'
 import {detectEngine,resolveEngine,engineHint} from '../adapters/engines.mjs'
 import {previewStart,packed} from '../adapters/preview.mjs'
@@ -173,7 +174,7 @@ test('MCP preview_start reports the engine, build folder and build command',asyn
   const {spawn}=await import('node:child_process')
   const {createInterface}=await import('node:readline')
   const dir=project(t,{'project.godot':''})
-  const child=spawn(process.execPath,[new URL('../adapters/preview-mcp.mjs',import.meta.url).pathname],{stdio:['pipe','pipe','ignore']})
+  const child=spawn(process.execPath,[fileURLToPath(new URL('../adapters/preview-mcp.mjs',import.meta.url))],{stdio:['pipe','pipe','ignore']})
   t.after(()=>child.kill())
   const lines=createInterface({input:child.stdout})[Symbol.asyncIterator]()
   child.stdin.write(JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'preview_start',arguments:{dir,port:0}}})+'\n')
