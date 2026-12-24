@@ -43,7 +43,10 @@ $null = Wait-StreamCode {
     $s.claude -eq 'signedOut'
 } 400
 $script:seen | Format-Table | Out-String | Write-Output
-if (!($script:seen | Where-Object { $_.Phase -eq 'downloading' -and $_.Total -gt $_.Received -and $_.Received -gt 0 })) { throw 'Claude Code setup did not report its download.' }
+# A fast machine can finish between two readings. The installing phase starts only
+# once the file reaches its published size, so it proves the size was known.
+if (!($script:seen | Where-Object { $_.Phase -eq 'downloading' -and $_.Received -gt 0 }) -or
+    !($script:seen | Where-Object { $_.Phase -eq 'installing' })) { throw 'Claude Code setup did not report its download.' }
 Write-Output 'Stream Code added Claude Code, which is ready for sign-in.'
 
 # Update in place while the app window and its server are both running.
