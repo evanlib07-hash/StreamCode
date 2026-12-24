@@ -1,0 +1,76 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Unity build check</title>
+<style>
+body{margin:0;background:#0f1417;color:#dce5e8;font:15px system-ui;display:grid;grid-template-columns:1fr 330px;height:100vh}
+#game{position:relative;margin:14px;background:#000;overflow:hidden}iframe{width:100%;height:100%;border:0}
+.box{position:absolute;border:3px solid;box-sizing:border-box;pointer-events:none;display:none}.box b{position:absolute;bottom:100%;left:-3px;color:#000;padding:1px 6px;font-size:13px}
+aside{padding:14px 18px 14px 4px;overflow:auto}h1{font-size:18px;margin:4px 0 10px}li{margin:9px 0;list-style:none}ul{padding:0}li::before{content:"○ "}li.ok{color:#baff3d}li.ok::before{content:"✓ "}
+button{font:inherit;padding:8px 12px;margin:0 6px 8px 0;border:0;border-radius:6px;background:#2a363c;color:#fff;cursor:pointer}button:focus-visible{outline:2px solid #baff3d}
+#errors,#note{font:12px ui-monospace,monospace;white-space:pre-wrap;color:#ff9d8a;max-height:130px;overflow:auto}#note{color:#9fb0b7}img{width:100%;margin-top:6px}
+</style></head><body>
+<div id="game"><iframe id="frame" title="Unity build" sandbox="allow-scripts allow-same-origin allow-pointer-lock" allow="gamepad"></iframe></div>
+<aside><h1>Unity build check</h1>
+<button id="demo">Start demo</button><button id="clip">Take test clip</button><button id="copy">Copy results</button>
+<ul>
+<li id="load">Game loads</li>
+<li id="follow">Blue box follows the moving orb</li>
+<li id="input">Click the game, then use arrow keys. The cube and its green box move</li>
+<li id="demoOn">Start demo: the cube moves by itself</li>
+<li id="demoOff">Click the game: the demo stops</li>
+<li id="error">Click the game and press E: the error appears below</li>
+<li id="shot">Take test clip: the picture shows the game</li>
+</ul><div id="errors"></div><div id="note"></div><div id="picture"></div></aside>
+<script>
+const data="__DATA__",$=id=>document.getElementById(id),frame=$('frame'),origin=new URL(data.preview).origin,started=Date.now()
+const marks={player:{color:'#baff3d'},orb:{color:'#68c9ff'}},log=[]
+let demo=false,errors=[],clip='not taken',waiting=true
+for(const [name,mark] of Object.entries(marks)){
+  mark.box=document.createElement('div');mark.box.className='box';mark.box.style.borderColor=mark.color
+  const label=document.createElement('b');label.textContent=name;label.style.background=mark.color
+  mark.box.append(label);$('game').append(mark.box)
+}
+function pass(id){if($(id).classList.contains('ok'))return;$(id).classList.add('ok');log.push(id+' after '+Math.round((Date.now()-started)/1000)+' s')}
+const post=message=>frame.contentWindow.postMessage(message,origin)
+function setDemo(on){demo=on;$('demo').textContent=on?'Stop demo':'Start demo';marks.player.moves=0;marks.player.last=null}
+frame.onload=()=>{
+  post({larp:'hello',demo:false,scale:1,visible:true})
+  for(const [name,mark] of Object.entries(marks))post({larp:'focus',id:name,selector:'3d:'+name,style:'box',color:mark.color})
+}
+addEventListener('message',({source,origin:from,data:m})=>{
+  if(source!==frame.contentWindow||from!==origin||!m)return
+  if(m.larp==='ready'){waiting=!!m.waiting;$('note').textContent=waiting?'Waiting for the Unity build. This page updates by itself.':''}
+  if(m.larp==='mode'||m.larp==='ready'){
+    if(typeof m.demo==='boolean'&&m.demo!==demo){if(!m.demo&&$('demoOn').classList.contains('ok'))pass('demoOff');setDemo(m.demo)}
+  }
+  if(m.larp==='errors'){errors=m.errors;$('errors').textContent=errors.map(e=>e.message).join('\n\n');if(errors.some(e=>/null/i.test(e.message)))pass('error')}
+  if(m.larp==='rect'&&marks[m.id]){
+    const mark=marks[m.id]
+    if(m.hidden){mark.box.style.display='none';return}
+    const r=m.rect,at=v=>v*100+'%'
+    Object.assign(mark.box.style,{display:'block',left:at(r.x/m.width),top:at(r.y/m.height),width:at(r.w/m.width),height:at(r.h/m.height)})
+    pass('load')
+    if(mark.last&&mark.size===m.width+'x'+m.height&&Math.hypot(r.x-mark.last.x,r.y-mark.last.y)>1)mark.moves=(mark.moves||0)+1
+    mark.last=r;mark.size=m.width+'x'+m.height
+    if(m.id==='orb'&&mark.moves>20)pass('follow')
+    if(m.id==='player'&&mark.moves>5)pass(demo?'demoOn':'input')
+  }
+})
+$('demo').onclick=()=>post({larp:'demo',demo:!demo})
+$('clip').onclick=async()=>{
+  $('clip').disabled=true;$('clip').textContent='Taking clip…'
+  try{
+    const result=await (await fetch('/clip',{method:'POST'})).json()
+    if(result.error)throw Error(result.error)
+    clip='taken, '+result.errors.length+' errors'+result.errors.map(e=>'\n  '+e.message).join('')
+    $('picture').innerHTML='<img alt="Test clip picture">';$('picture').firstChild.src='data:image/png;base64,'+result.data
+    pass('shot')
+  }catch(error){clip='failed: '+error.message;$('note').textContent='Test clip '+clip}
+  $('clip').disabled=false;$('clip').textContent='Take test clip'
+}
+$('copy').onclick=async()=>{
+  const lines=[...document.querySelectorAll('li')].map(li=>(li.classList.contains('ok')?'PASS ':'not seen ')+li.id)
+  const text=['Unity build check','Unity '+data.version+', '+data.platform+', Node '+data.node,navigator.userAgent,...lines,'Clip: '+clip,'Times: '+log.join(', '),'Errors:',...errors.map(e=>e.message)].join('\n')
+  try{await navigator.clipboard.writeText(text);$('note').textContent='Results copied. Paste them into your reply.'}
+  catch{$('note').textContent=text}
+}
+frame.src=data.preview
+</script></body></html>
