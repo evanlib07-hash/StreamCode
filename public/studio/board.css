@@ -52,10 +52,6 @@
 .sb-bars {display:flex;min-height:0;flex-direction:column;justify-content:space-evenly;flex:1;gap:6px;overflow:auto}
 .sb-window {display:grid;grid-template-columns:auto 1fr;align-items:center;gap:.35em}
 .sb-window span {justify-self:end;color:var(--g)}
-.sb-window meter {width:100%;grid-column:span 2;appearance:none;background:transparent;border:none;display:block;height:.55em}
-.sb-window meter::-webkit-meter-bar {background:#243442;box-shadow:none;border:0;border-radius:2px;height:100%}
-.sb-window meter::-webkit-meter-optimum-value {background:var(--g);border-radius:2px}
-.sb-window meter::-moz-meter-bar {background:var(--g)}
 .sb-window small {grid-column:span 2;color:var(--sb-faint);font:500 .95em var(--sans)}
 .sb-console,.sb-monitor {display:flex;flex:1;flex-direction:column;min-height:0;gap:.65em}
 .sb-console {font:400 var(--sb-size)/1.65 var(--mono)}

@@ -46,7 +46,7 @@ const title=(name,event)=>name.toLowerCase()+': '+(event.selector?String(event.d
 
 export function presence(layout){
  const game=layout.querySelector('.sc-game'),media=game.querySelector('.sc-media')
- const feed=game.querySelector('.sc-feed')
+ const feed=game.querySelector('.sc-feed'),notice=media.querySelector('.sc-test-notice')
  const frame=media.querySelector('iframe'),overflow=layout.querySelector('.crew-overflow')
  const layer=document.createElement('div')
  layer.className='sc-presence'
@@ -414,11 +414,22 @@ export function presence(layout){
   setShown(!shown)
  })
 
+ // The testing notice always wins. When docked, .sc-game isolates it from this
+ // layer, so no z-index can lift it. Leave a hole in the layer instead.
+ function uncover(){
+  const n=notice.getBoundingClientRect(),o=layer.getBoundingClientRect()
+  const left=Math.floor(n.left-o.left),right=Math.ceil(n.right-o.left)
+  const top=Math.floor(n.top-o.top),bottom=Math.ceil(n.bottom-o.top)
+  layer.style.clipPath=n.width&&o.width
+   ?`path(evenodd,"M0 0H${o.width}V${o.height}H0ZM${left} ${top}H${right}V${bottom}H${left}Z")`:''
+ }
+
  function mount(){
   const parent=document.fullscreenElement===game||game.classList.contains('sc-floating')?game:layout
   if(layer.parentElement!==parent)parent.append(layer)
   layer.hidden=game.matches('.sc-viewing,.sc-detached')
   if(!game.classList.contains('sc-manual'))shown=false
+  uncover()
   paintStatus()
   schedule()
  }
@@ -427,6 +438,8 @@ export function presence(layout){
  new MutationObserver(refresh).observe(document.body,{attributes:true,attributeFilter:['data-visualization']})
  new MutationObserver(schedule).observe(frame,{attributes:true,attributeFilter:['style']})
  if(feed)resize.observe(feed)
+ const covering=new ResizeObserver(uncover)
+ for(const el of [notice,media,layer])covering.observe(el)
  new MutationObserver(mount).observe(game,{attributes:true,attributeFilter:['class']})
  reduced.addEventListener('change',()=>{
   if(reduced.matches)for(const a of team.values())if(a.flight?.playState==='running')a.flight.finish()

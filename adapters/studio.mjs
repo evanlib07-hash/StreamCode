@@ -207,7 +207,7 @@ const PREVIEW_GUIDE=[
  'Around every test pass call preview_test with action "start" and a short note like “Testing the double jump”, then action "stop" as soon as you finish, including after errors. The lead checks preview_errors, fixes issues, ships the integration and inspects the result.'
 ].join('\n')
 
-export function createStudio({home,projectsDir,transport=codexRPC,launchClaude,claudeChat,loadClaudeModels,claudeStatus,installCodex=downloadCodex,installClaude}){
+export function createStudio({home,projectsDir,transport=codexRPC,launchClaude,claudeChat,loadClaudeModels,claudeStatus,claudeUsage,installCodex=downloadCodex,installClaude}){
  mkdirSync(home,{recursive:true})
  const db=join(home,'chats.json')
  let disk=existsSync(db)?JSON.parse(readFileSync(db,'utf8')):{projects:[],sessions:[]}
@@ -383,13 +383,21 @@ export function createStudio({home,projectsDir,transport=codexRPC,launchClaude,c
   client.call('account/rateLimits/read',{},10000).then(r=>{if(rpc===client){limits=limited(r.rateLimits);version++}}).catch(()=>{})
  }
  // Claude Code keeps its own sign-in, so ask it instead of guessing.
- let claudeState=!claudeChat?null:claudeStatus?'checking':'ready',claudeError='',checkingClaude,claudeWatch,installing
+ let claudeState=!claudeChat?null:claudeStatus?'checking':'ready',claudeError='',claudeProgress=null,checkingClaude,claudeWatch,installing
  const closing=new AbortController()
  function checkClaude(){
   if(!claudeChat||!claudeStatus||claudeState==='installing')return Promise.resolve()
   return checkingClaude??=Promise.resolve().then(()=>claudeStatus()).catch(()=>'unknown').then(state=>{
-   if(state!==claudeState){claudeState=state;version++}
+   if(state!==claudeState){claudeState=state;if(state!=='ready'){claudeLimits=null;claudeUsageAt=0}version++}
   }).finally(()=>{checkingClaude=null})
+ }
+ // Plan usage for the account, refreshed when shown and after Claude works.
+ let claudeLimits=null,claudeUsageAt=0,readingUsage
+ function readUsage(maxAge=60000){
+  if(!claudeUsage||claudeState!=='ready'||closing.signal.aborted||Date.now()-claudeUsageAt<maxAge)return Promise.resolve()
+  return readingUsage??=Promise.resolve().then(()=>claudeUsage(home)).then(next=>{
+   if(JSON.stringify(next)!==JSON.stringify(claudeLimits)){claudeLimits=next;version++}
+  }).catch(()=>{}).finally(()=>{readingUsage=null;claudeUsageAt=Date.now()})
  }
  // Notice when the user finishes signing in from the Claude Code window.
  function watchClaude(until=Date.now()+600000){
@@ -401,8 +409,10 @@ export function createStudio({home,projectsDir,transport=codexRPC,launchClaude,c
  function addClaude(){
   requireThat(claudeState==='missing'&&installClaude&&!checkingClaude,'Claude Code is already set up here.')
   claudeState='installing';claudeError='';version++
-  installClaude({signal:closing.signal}).catch(error=>{claudeError=msg(error)}).then(()=>{
-   claudeState='checking';version++
+  installClaude({signal:closing.signal,onProgress(next){
+   if(claudeState==='installing'){claudeProgress=next;version++}
+  }}).catch(error=>{claudeError=msg(error)}).then(()=>{
+   claudeState='checking';claudeProgress=null;version++
    return checkClaude()
   })
  }
@@ -694,6 +704,7 @@ export function createStudio({home,projectsDir,transport=codexRPC,launchClaude,c
     }})
   }catch(e){error=e}
   finally{
+   void readUsage(15000)
    claudeRuns.delete(s.id);closeRequests(s)
    s.claudeHistoryOffset=s.messages.length
    if(error)s.claudeSession=undefined
@@ -759,7 +770,7 @@ export function createStudio({home,projectsDir,transport=codexRPC,launchClaude,c
   if(session)session.canSwarm=!!swarmTarget(s)
   const waiting=new Set([...requests.values()].map(r=>r.s))
   const folders=projects.map(projectInfo)
-  return {version,account,models,limits,projects:folders,session,storageError,claudeCode:!!launchClaude,claudeChat:!!claudeChat,claude:claudeState,claudeError,chats:[...sessions.values()].map(s=>({...summary(s),pendingApproval:waiting.has(s)})).sort((a,b)=>b.updatedAt-a.updatedAt)}
+  return {version,account,models,limits,projects:folders,session,storageError,claudeCode:!!launchClaude,claudeChat:!!claudeChat,claude:claudeState,claudeError,claudeProgress,claudeLimits,chats:[...sessions.values()].map(s=>({...summary(s),pendingApproval:waiting.has(s)})).sort((a,b)=>b.updatedAt-a.updatedAt)}
  }
  async function action(method,body={}){
   if(method==='state')return state(body)
@@ -856,6 +867,7 @@ export function createStudio({home,projectsDir,transport=codexRPC,launchClaude,c
    return {}
   }
   if(method==='connect'){await connect();return {}}
+  if(method==='claude-usage'){await readUsage();return {}}
   if(method==='claude-status'){await checkClaude();return {}}
   if(method==='install-codex'){addCodex();return {}}
   if(method==='install-claude'){await checkingClaude;addClaude();return {}}

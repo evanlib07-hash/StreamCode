@@ -1,7 +1,7 @@
 // One quiet trigger and popover for model + reasoning effort. The hidden native
 // <select id="model"> and <select id="effort"> stay the source of truth: app.js
 // fills and reads them, the picker mirrors them and writes back with 'change'.
-import {icon} from './ui.js'
+import {icon,usageRows} from './ui.js'
 
 const short={none:'None',minimal:'Min',low:'Low',medium:'Med',high:'High',xhigh:'XHigh'}
 const effortLabel=value=>short[value]||(value?value[0].toUpperCase()+value.slice(1):'')
@@ -32,7 +32,7 @@ export function modelPicker({trigger,model,effort,agents,speed}){
   button.title=label;button.setAttribute('aria-label',label);button.append(icon(value))
   button.onclick=()=>{
    input.value=''
-   agents.select(value);sync()
+   agents.select(value);agents.refreshUsage();sync();renderUsage()
    input.focus({preventScroll:true})
   }
   rail.append(button)
@@ -53,7 +53,9 @@ export function modelPicker({trigger,model,effort,agents,speed}){
  fast.append(icon('fast'),document.createTextNode('Fast'))
  fast.onclick=()=>{speed.toggle();renderSpeed()}
  foot.append(current,slider,fast)
- pop.append(search,body,foot)
+ const usage=el('div','mp-usage')
+ usage.setAttribute('role','group');usage.setAttribute('aria-label','Plan usage')
+ pop.append(search,body,usage,foot)
  document.body.append(pop)
 
  let rows=[],active=-1
@@ -77,6 +79,13 @@ export function modelPicker({trigger,model,effort,agents,speed}){
   fast.setAttribute('aria-pressed',String(speed.enabled()))
   foot.hidden=fast.hidden&&slider.hidden
   label()
+ }
+ let usageView
+ function renderUsage(){
+  if(pop.hidden)return
+  const limits=agents?.usage()||null,view=JSON.stringify(limits)
+  if(view!==usageView){usageView=view;usage.replaceChildren(...usageRows(limits))}
+  if(usage.hidden!==!usage.children.length){usage.hidden=!usage.children.length;place()}
  }
  function setActive(i,scroll){
   active=rows.length?Math.max(0,Math.min(rows.length-1,i)):-1
@@ -171,6 +180,7 @@ export function modelPicker({trigger,model,effort,agents,speed}){
   pop.hidden=false;trigger.setAttribute('aria-expanded','true')
   place();sync()
   if(claude())agents.refreshModels()
+  agents?.refreshUsage();renderUsage()
   input.focus({preventScroll:true})
  }
  function close(refocus){
@@ -218,5 +228,5 @@ export function modelPicker({trigger,model,effort,agents,speed}){
  const watch=new MutationObserver(sync)
  for(const s of [model,effort]){watch.observe(s,{childList:true,subtree:true,attributes:true});s.addEventListener('change',sync)}
  sync()
- return {open,close,sync}
+ return {open,close,sync,renderUsage}
 }

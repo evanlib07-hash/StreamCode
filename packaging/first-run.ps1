@@ -34,7 +34,19 @@ $null = Invoke-StreamCode 'install-codex'
 $null = Wait-StreamCode { param($s) $s.account.state -eq 'signedOut' } 400
 Write-Output 'Stream Code added Codex, which is ready for sign-in.'
 $null = Invoke-StreamCode 'install-claude'
-$null = Wait-StreamCode { param($s) $s.claude -eq 'signedOut' } 400
+$script:seen = @()
+$clock = [Diagnostics.Stopwatch]::StartNew()
+$null = Wait-StreamCode {
+    param($s)
+    $p = $s.claudeProgress
+    if ($p) { $script:seen += [pscustomobject]@{ At=[int]$clock.Elapsed.TotalSeconds; Phase=$p.phase; Received=$p.received; Total=$p.total } }
+    $s.claude -eq 'signedOut'
+} 400
+$script:seen | Format-Table | Out-String | Write-Output
+# A fast machine can finish between two readings. The installing phase starts only
+# once the file reaches its published size, so it proves the size was known.
+if (!($script:seen | Where-Object { $_.Phase -eq 'downloading' -and $_.Received -gt 0 }) -or
+    !($script:seen | Where-Object { $_.Phase -eq 'installing' })) { throw 'Claude Code setup did not report its download.' }
 Write-Output 'Stream Code added Claude Code, which is ready for sign-in.'
 
 # Update in place while the app window and its server are both running.
