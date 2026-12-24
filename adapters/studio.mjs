@@ -207,7 +207,7 @@ const PREVIEW_GUIDE=[
  'Around every test pass call preview_test with action "start" and a short note like “Testing the double jump”, then action "stop" as soon as you finish, including after errors. The lead checks preview_errors, fixes issues, ships the integration and inspects the result.'
 ].join('\n')
 
-export function createStudio({home,projectsDir,transport=codexRPC,launchClaude,claudeChat,loadClaudeModels,claudeStatus,installCodex=downloadCodex}){
+export function createStudio({home,projectsDir,transport=codexRPC,launchClaude,claudeChat,loadClaudeModels,claudeStatus,installCodex=downloadCodex,installClaude}){
  mkdirSync(home,{recursive:true})
  const db=join(home,'chats.json')
  let disk=existsSync(db)?JSON.parse(readFileSync(db,'utf8')):{projects:[],sessions:[]}
@@ -383,10 +383,10 @@ export function createStudio({home,projectsDir,transport=codexRPC,launchClaude,c
   client.call('account/rateLimits/read',{},10000).then(r=>{if(rpc===client){limits=limited(r.rateLimits);version++}}).catch(()=>{})
  }
  // Claude Code keeps its own sign-in, so ask it instead of guessing.
- let claudeState=!claudeChat?null:claudeStatus?'checking':'ready',checkingClaude,claudeWatch,installing
+ let claudeState=!claudeChat?null:claudeStatus?'checking':'ready',claudeError='',checkingClaude,claudeWatch,installing
  const closing=new AbortController()
  function checkClaude(){
-  if(!claudeChat||!claudeStatus)return Promise.resolve()
+  if(!claudeChat||!claudeStatus||claudeState==='installing')return Promise.resolve()
   return checkingClaude??=Promise.resolve().then(()=>claudeStatus()).catch(()=>'unknown').then(state=>{
    if(state!==claudeState){claudeState=state;version++}
   }).finally(()=>{checkingClaude=null})
@@ -397,6 +397,14 @@ export function createStudio({home,projectsDir,transport=codexRPC,launchClaude,c
   if(claudeState==='ready'||Date.now()>until||closing.signal.aborted)return
   claudeWatch=setTimeout(()=>checkClaude().then(()=>watchClaude(until)),4000)
   claudeWatch.unref()
+ }
+ function addClaude(){
+  requireThat(claudeState==='missing'&&installClaude&&!checkingClaude,'Claude Code is already set up here.')
+  claudeState='installing';claudeError='';version++
+  installClaude({signal:closing.signal}).catch(error=>{claudeError=msg(error)}).then(()=>{
+   claudeState='checking';version++
+   return checkClaude()
+  })
  }
  function addCodex(){
   requireThat(account.state==='missing'&&!installing,'Codex is already set up here.')
@@ -751,7 +759,7 @@ export function createStudio({home,projectsDir,transport=codexRPC,launchClaude,c
   if(session)session.canSwarm=!!swarmTarget(s)
   const waiting=new Set([...requests.values()].map(r=>r.s))
   const folders=projects.map(projectInfo)
-  return {version,account,models,limits,projects:folders,session,storageError,claudeCode:!!launchClaude,claudeChat:!!claudeChat,claude:claudeState,chats:[...sessions.values()].map(s=>({...summary(s),pendingApproval:waiting.has(s)})).sort((a,b)=>b.updatedAt-a.updatedAt)}
+  return {version,account,models,limits,projects:folders,session,storageError,claudeCode:!!launchClaude,claudeChat:!!claudeChat,claude:claudeState,claudeError,chats:[...sessions.values()].map(s=>({...summary(s),pendingApproval:waiting.has(s)})).sort((a,b)=>b.updatedAt-a.updatedAt)}
  }
  async function action(method,body={}){
   if(method==='state')return state(body)
@@ -850,6 +858,7 @@ export function createStudio({home,projectsDir,transport=codexRPC,launchClaude,c
   if(method==='connect'){await connect();return {}}
   if(method==='claude-status'){await checkClaude();return {}}
   if(method==='install-codex'){addCodex();return {}}
+  if(method==='install-claude'){await checkingClaude;addClaude();return {}}
   if(method==='login'){
    requireThat(account.state==='signedOut'&&rpc,'Refresh the account connection first.')
    const result=await rpc.call('account/login/start',{type:'chatgpt'})

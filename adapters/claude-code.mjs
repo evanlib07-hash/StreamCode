@@ -59,6 +59,15 @@ export async function openClaudeCode(project,{env=process.env,userHome=homedir()
  }
 }
 
+// Anthropic's own installer verifies its download and needs no administrator.
+export async function installClaude({signal,platform=process.platform,env=process.env,shell=run}={}){
+ const [program,args]=platform==='win32'?
+  [join(env.SystemRoot||'C:\\Windows','System32','WindowsPowerShell','v1.0','powershell.exe'),['-NoProfile','-NonInteractive','-Command','$ErrorActionPreference = "Stop"; irm https://claude.ai/install.ps1 | iex']]:
+  ['/bin/bash',['-c','set -o pipefail; curl -fsSL https://claude.ai/install.sh | bash']]
+ try{await shell(program,args,{cwd:homedir(),windowsHide:true,timeout:900000,maxBuffer:8<<20,signal})}
+ catch{throw Error('Claude Code could not be installed. Check your internet connection and try again.')}
+}
+
 // Claude owns account credentials. Check the CLI's resolved billing method
 // before a turn so a configured API key cannot silently bill the user.
 export async function claudeAccount(binary){

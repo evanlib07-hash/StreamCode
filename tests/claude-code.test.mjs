@@ -117,9 +117,10 @@ test('Codex and Claude share a transcript, pass context when switching, and use 
 
 test('A missing Codex is offered for setup while Claude keeps working',async t=>{
  const root=workspace(t)
- let installed=false,fail=true,claude='missing'
+ let installed=false,fail=true,claude='missing',claudeFails=true
  const studio=createStudio({home:join(root,'Studio'),projectsDir:join(root,'Projects'),
   claudeStatus:async()=>claude,async claudeChat({onText}){onText('Done')},
+  async installClaude(){if(claudeFails)throw Error('No network');claude='signedOut'},
   async installCodex(){if(fail)throw Error('Offline');installed=true},
   transport:({onDisconnect})=>({close(){},async start(){
    if(installed)return
@@ -130,6 +131,12 @@ test('A missing Codex is offered for setup while Claude keeps working',async t=>
  const until=async check=>{for(let n=0;n<200;n++){const s=await studio.action('state');if(check(s))return s;await new Promise(ok=>setTimeout(ok,10))}assert.fail('No matching state')}
  await studio.connect()
  const {projects:[project]}=await until(s=>s.account.state==='missing'&&s.claude==='missing')
+ await studio.action('install-claude')
+ assert.equal((await until(s=>s.claude==='missing'&&s.claudeError)).claudeError,'No network')
+ claudeFails=false
+ await studio.action('install-claude')
+ await until(s=>s.claude==='signedOut'&&!s.claudeError)
+ await assert.rejects(studio.action('install-claude'),/already set up/)
  claude='ready'
  await studio.action('claude-status')
  assert.equal((await studio.action('state')).claude,'ready')

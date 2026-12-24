@@ -31,7 +31,7 @@ Save drafts and close any previous version first. The new release installs in it
 
 Run `& '.\Install.ps1'` from the checkout to verify the checksum, install and launch. The script checks `packaging\dist` first, then `install`. Use `-CheckOnly` to verify without installing.
 
-For a guided installation, open **Stream Code Setup.exe**. The wizard adds a shortcut to the current user's Start menu and offers to open Stream Code. The app uses Microsoft Edge WebView2 Runtime. The first launch installs Node.js for this account if needed. The user then chooses ChatGPT, for which the app can add Codex, or Claude, which uses their own Claude Code, and completes sign-in.
+For a guided installation, open **Stream Code Setup.exe**. The wizard adds a shortcut to the current user's Start menu and offers to open Stream Code. The app uses Microsoft Edge WebView2 Runtime. The first launch installs Node.js for this account if needed. The user then chooses ChatGPT or Claude. The app can add Codex or Claude Code, and the user completes sign-in.
 
 Pop out the game preview to move it to another monitor or keep it visible while the main window is minimized. Drag the title bar to move it and drag any edge to resize it. Clear **Always on top** to unpin it. The app saves this preference and each window’s position and size separately in `%LOCALAPPDATA%\Stream Code`.
 

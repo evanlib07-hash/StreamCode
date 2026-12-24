@@ -274,7 +274,7 @@ function accountDialog(){
 // Redraw only on a real change so a sign-in link or focused button survives polling.
 function drawAccounts(){
  if(!accounts?.isConnected)return
- const a=data.account,claude=data.claude,view=JSON.stringify([a,claude,project])
+ const a=data.account,claude=data.claude,view=JSON.stringify([a,claude,data.claudeError,project])
  if(view===accountsView)return
  accountsView=view
  const section=(title,text)=>{
@@ -306,17 +306,18 @@ function drawAccounts(){
  if(['ready','offline','other','signedOut'].includes(a.state))gpt.act('Reconnect',()=>api('connect'))
  accounts.replaceChildren(gpt.box)
  if(!canUseClaude())return
- const own=section('Claude',{ready:'Connected with your Claude subscription.',checking:'Checking Claude Code…',signedOut:'Sign in to Claude Code with your Claude subscription.',
-  missing:'Uses Claude Code, which is not on this computer yet. Install it, then sign in here.'}[claude]||'Claude Code did not answer. Check again in a moment.')
- if(claude==='missing')link(own.box,'Get Claude Code ↗','https://code.claude.com/docs/en/setup').classList.add('primary')
+ const own=section('Claude',{ready:'Connected with your Claude subscription.',checking:'Checking Claude Code…',installing:'Adding Claude Code. This can take a few minutes…',
+  signedOut:data.claudeCode?'Sign in with your Claude subscription to use Claude Code.':'Run claude in a terminal and sign in with your Claude subscription, then check again.',
+  missing:data.claudeError||'Uses Claude Code, which is not on this computer yet. Stream Code can add it for you.'}[claude]||'Claude Code did not answer. Check again in a moment.')
+ if(claude==='missing')own.act('Set up Claude',()=>api('install-claude'),'popup primary')
  if(claude==='signedOut'&&data.claudeCode)own.act('Sign in with Claude',()=>api('claude-code',{project}),'popup primary')
- if(claude!=='ready'&&claude!=='checking')own.act('Check again',()=>api('claude-status'))
+ if(!['ready','checking','installing','missing'].includes(claude))own.act('Check again',()=>api('claude-status'))
  if(claude==='ready'&&codingAgent!=='claude')own.act('Use Claude',async()=>{selectAgent('claude');sheet.close()})
  accounts.append(own.box)
 }
 $('#connection').onclick=$('#account').onclick=accountDialog
 const canUseClaude=()=>!lab&&!!data.claudeChat
-const claudeBlocked=()=>['missing','signedOut'].includes(data.claude)
+const claudeBlocked=()=>['missing','installing','signedOut'].includes(data.claude)
 const claudeReady=()=>canUseClaude()&&data.claude==='ready'
 function loadClaudeModels(){
  if(!canUseClaude()||claudeModelsPending||Date.now()-claudeModelsAt<300000)return
@@ -862,8 +863,9 @@ function warning(){
  const target=$('#warning')
  // Only ask for the account the selected agent uses.
  const usesClaude=codingAgent==='claude'&&canUseClaude(),state=data.account?.state
- const waiting=!usesClaude&&{connecting:'Connecting to Codex…',installing:'Adding Codex. This can take a few minutes…'}[state]
- const needs=usesClaude?claudeBlocked()&&(data.claude==='missing'?'Install Claude Code to start coding with Claude.':'Sign in to Claude Code to start coding with Claude.'):
+ const waiting=usesClaude?data.claude==='installing'&&'Adding Claude Code. This can take a few minutes…':
+  {connecting:'Connecting to Codex…',installing:'Adding Codex. This can take a few minutes…'}[state]
+ const needs=usesClaude?claudeBlocked()&&(waiting||(data.claude==='missing'?'Set up Claude to start coding.':'Sign in with Claude to start coding.')):
   !ready()&&(waiting||(canUseClaude()?'Connect ChatGPT or Claude to start coding.':'Connect ChatGPT to start coding.'))
  const message=err||data.storageError||needs||''
  const action=stale?(reconnecting?'Reconnecting…':'Reconnect'):err===offlineMessage?'Retry':!err&&needs&&!waiting?'Connect':''
@@ -959,7 +961,7 @@ function render(){
  const a=data.account
  const plan=a.plan&&a.plan!=='unknown'?a.plan[0].toUpperCase()+a.plan.slice(1):''
  const viaClaude=claudeReady()&&(codingAgent==='claude'||!ready()),connected=ready()||claudeReady()
- const pendingAccount={connecting:'Connecting…',installing:'Adding Codex…'}[a.state]
+ const pendingAccount=data.claude==='installing'?'Adding Claude…':{connecting:'Connecting…',installing:'Adding Codex…'}[a.state]
  $('#accountName').textContent=lab?'Preview':viaClaude?'Claude':ready()?('ChatGPT '+plan):pendingAccount||'Connect an account'
  $('#account').classList.toggle('ready',connected)
  $('#connection').hidden=false;$('#connection').title=viaClaude?'Claude connected':ready()?'ChatGPT connected':'Connect ChatGPT or Claude'

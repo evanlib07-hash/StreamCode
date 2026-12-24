@@ -33,3 +33,6 @@ Write-Output 'The app opened without Codex or Claude and offered both.'
 $null = Invoke-StreamCode 'install-codex'
 $null = Wait-StreamCode { param($s) $s.account.state -eq 'signedOut' } 400
 Write-Output 'Stream Code added Codex, which is ready for sign-in.'
+$null = Invoke-StreamCode 'install-claude'
+$null = Wait-StreamCode { param($s) $s.claude -eq 'signedOut' } 400
+Write-Output 'Stream Code added Claude Code, which is ready for sign-in.'

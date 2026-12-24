@@ -2,7 +2,7 @@
 
 ## Windows desktop
 
-Open [Stream Code Setup.exe](<install/Stream Code Setup.exe?raw=1>) on Windows x64 with Microsoft Edge WebView2 Runtime. The installer adds a Start menu shortcut for your account. Leave **Open Stream Code** checked to start the app. The first launch installs Node.js for your account if it is missing. Then choose ChatGPT or Claude under Accounts and complete sign-in yourself. Stream Code can add Codex for ChatGPT. Claude needs [Claude Code](https://code.claude.com/docs/en/setup). If Windows blocks the unsigned installer, use [the source launcher](#source-checkout).
+Open [Stream Code Setup.exe](<install/Stream Code Setup.exe?raw=1>) on Windows x64 with Microsoft Edge WebView2 Runtime. The installer adds a Start menu shortcut for your account. Leave **Open Stream Code** checked to start the app. The first launch installs Node.js for your account if it is missing. Then choose ChatGPT or Claude under Accounts and complete sign-in yourself. Stream Code can add Codex or [Claude Code](https://code.claude.com/docs/en/setup) for you. If Windows blocks the unsigned installer, use [the source launcher](#source-checkout).
 
 ## macOS desktop
 
@@ -120,7 +120,7 @@ In the installed desktop app, open **Account and settings → Check for Updates*
 
 Codex manages your ChatGPT sign-in. If prompted, use the account button in Stream Code and complete sign-in in your own browser. Keep credentials out of agent messages. If your CLI uses an API key, switch to ChatGPT with `codex login` and reconnect. The launcher only checks sign-in status. It sends no prompts.
 
-Install [Claude Code](https://code.claude.com/docs/en/setup) and sign in through Claude Code with your Claude subscription. Open the chat's model picker, choose **Claude Code** or **Codex**, then select a model from that provider. Both use the same composer and transcript. Switching providers sends relevant conversation history to the newly selected provider. From a source checkout, run `npm ci` to enable Claude chat.
+Choose **Set up Claude** under Accounts to add [Claude Code](https://code.claude.com/docs/en/setup) with Anthropic's installer, then **Sign in with Claude** to use your Claude subscription. Open the chat's model picker, choose **Claude Code** or **Codex**, then select a model from that provider. Both use the same composer and transcript. Switching providers sends relevant conversation history to the newly selected provider. From a source checkout, run `npm ci` to enable Claude chat.
 
 Claude shows its work the same way Codex does: live game preview, several agents at once, agent labels, code snippets, steering and Swarm hard. Under Default permissions Claude edits files inside the project without asking. On macOS and Linux it also runs commands in a sandbox limited to the project, and asks before a command uses the network or leaves the sandbox. On Windows, and anywhere the sandbox is unavailable, Claude asks before running commands. **Approve for me** appears for Claude models that support automatic review. Claude Code keeps its own session history for the project. The cost shown for Claude is an estimate at API list prices. Your subscription covers these turns.
 

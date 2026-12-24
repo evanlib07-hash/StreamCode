@@ -7,7 +7,7 @@ import {randomBytes} from 'node:crypto'
 import {execFile} from 'node:child_process'
 import {promisify} from 'node:util'
 import {createStudio} from './adapters/studio.mjs'
-import {claudeAccount,openClaudeCode} from './adapters/claude-code.mjs'
+import {claudeAccount,installClaude as downloadClaude,openClaudeCode} from './adapters/claude-code.mjs'
 import {listClaudeModels,runClaudeChat} from './adapters/claude-chat.mjs'
 import {createSpeech} from './adapters/dictation.mjs'
 import {checkForUpdate} from './adapters/updates.mjs'
@@ -66,14 +66,14 @@ async function chooseFolder(){
 export async function serveStudio({port=0,home,projectsDir,transport,launchClaude=['darwin','win32'].includes(process.platform)?openClaudeCode:null,
  claudeChat=existsSync(join(root,'node_modules','@anthropic-ai','claude-agent-sdk','sdk.mjs'))?runClaudeChat:null,
  loadClaudeModels=claudeChat?listClaudeModels:null,
- claudeStatus=claudeChat===runClaudeChat?claudeAccount:null,installCodex}={}){
+ claudeStatus=claudeChat===runClaudeChat?claudeAccount:null,installCodex,installClaude=downloadClaude}={}){
  // Explicit fixture paths must never trigger migration of the user's data.
  const installed=process.env.STREAMCODE_PORTABLE==='1'||existsSync(join(root,'StreamCode.exe'))
  home??=join(dataDir(),'Studio')
  const instance=studioInstance(root,home)
  projectsDir??=isolatedDir()?join(isolatedDir(),'Projects'):
   process.env.LARP_PROJECTS_DIR||join(installed?dataDir():root,'Projects')
- const studio=createStudio({home,projectsDir,transport,launchClaude,claudeChat,loadClaudeModels,claudeStatus,installCodex})
+ const studio=createStudio({home,projectsDir,transport,launchClaude,claudeChat,loadClaudeModels,claudeStatus,installCodex,installClaude})
  const speech=createSpeech(join(home,'..','speech-models'))
  const nonce=key()
  // The desktop launchers can share a detached Studio. Track workspace
