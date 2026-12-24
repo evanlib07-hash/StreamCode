@@ -10,13 +10,13 @@ import {createStudio} from './adapters/studio.mjs'
 import {claudeAccount,installClaude as downloadClaude,openClaudeCode} from './adapters/claude-code.mjs'
 import {listClaudeModels,runClaudeChat} from './adapters/claude-chat.mjs'
 import {createSpeech} from './adapters/dictation.mjs'
-import {checkForUpdate} from './adapters/updates.mjs'
+import {checkForUpdate,createUpdater} from './adapters/updates.mjs'
 import {redact} from './shared/safe.js'
 
 const root=fileURLToPath(new URL('.',import.meta.url))
 const installedVersion=JSON.parse(readFileSync(new URL('package.json',import.meta.url),'utf8')).version
 const content={'.js':'text/javascript; charset=utf-8','.css':'text/css','.html':'text/html; charset=utf-8','.woff2':'font/woff2','.ttf':'font/ttf','.svg':'image/svg+xml'}
-const assets=/^\/(?:studio\/(?:(?:inter|geist|race)\.woff2|instrument\.ttf|(?:typography|app|model-picker|full-talk|talk|composer|speech|stream-safe|visualizations|resize|board|markdown|ui|lab|style|mark|index|video|frames|audio|private-info|private-text|private-fields|preferences|stream-code|cast|stream|stream-ui|stream-demo|preview|crew|sidecar|timeline|presence|player|float|race|replay)\.(?:html|js|css|svg))|stream\/(?:agents\.(?:js|css)|model\.js|fonts\/(?:figtree|jetbrains-mono)-[4-9]00\.woff2)|shared\/(?:state|chat|stream-stats|safe|private)\.js)$/
+const assets=/^\/(?:studio\/(?:(?:inter|geist|race)\.woff2|instrument\.ttf|(?:typography|app|model-picker|full-talk|talk|composer|speech|stream-safe|visualizations|resize|board|markdown|ui|lab|style|mark|index|video|frames|audio|private-info|private-text|private-fields|preferences|stream-code|cast|stream|stream-ui|stream-demo|updates|preview|crew|sidecar|timeline|presence|player|float|race|replay)\.(?:html|js|css|svg))|stream\/(?:agents\.(?:js|css)|model\.js|fonts\/(?:figtree|jetbrains-mono)-[4-9]00\.woff2)|shared\/(?:state|chat|stream-stats|safe|private)\.js)$/
 // WebKit uses range requests even to start a short clip. Stream only the
 // requested bytes so hovering a chip never buffers every clip on the server.
 function serveClip(req,res,file,size){
@@ -66,7 +66,7 @@ async function chooseFolder(){
 export async function serveStudio({port=0,home,projectsDir,transport,launchClaude=['darwin','win32'].includes(process.platform)?openClaudeCode:null,
  claudeChat=existsSync(join(root,'node_modules','@anthropic-ai','claude-agent-sdk','sdk.mjs'))?runClaudeChat:null,
  loadClaudeModels=claudeChat?listClaudeModels:null,
- claudeStatus=claudeChat===runClaudeChat?claudeAccount:null,installCodex,installClaude=downloadClaude}={}){
+ claudeStatus=claudeChat===runClaudeChat?claudeAccount:null,installCodex,installClaude=downloadClaude,updates={}}={}){
  // Explicit fixture paths must never trigger migration of the user's data.
  const installed=process.env.STREAMCODE_PORTABLE==='1'||existsSync(join(root,'StreamCode.exe'))
  home??=join(dataDir(),'Studio')
@@ -76,6 +76,8 @@ export async function serveStudio({port=0,home,projectsDir,transport,launchClaud
  const studio=createStudio({home,projectsDir,transport,launchClaude,claudeChat,loadClaudeModels,claudeStatus,installCodex,installClaude})
  const speech=createSpeech(join(home,'..','speech-models'))
  const nonce=key()
+ const updater=createUpdater({installedVersion,root,folder:join(home,'..','updates'),busy:studio.busy,
+  quit:async()=>{await Promise.race([close(),new Promise(done=>setTimeout(done,3000))]);process.exit(0)},...updates})
  // The desktop launchers can share a detached Studio. Track workspace
  // connections separately so closing one window or refreshing is harmless.
  let windows=0,releaseTimer,closing=false
@@ -118,9 +120,15 @@ export async function serveStudio({port=0,home,projectsDir,transport,launchClaud
     if(method==='speech')return send(200,await speech.action(body.action))
     if(method==='updates'){
      if(!installed)return send(200,{status:'source',installedVersion})
-     try{return send(200,await checkForUpdate({installedVersion}))}
+     const last=updater.status()
+     try{return send(200,{...await checkForUpdate({installedVersion,...updates}),...(last.phase==='failed'&&{failed:last.error})})}
      catch{return send(503,{error:'Could not check for updates. Try again in a moment.'})}
     }
+    if(method==='update-install'){
+     if(!installed)throw Error('Update this source checkout with git.')
+     return send(200,updater.start())
+    }
+    if(method==='update-status')return send(200,updater.status())
     if(method==='dictate')return send(200,{text:await speech.transcribe(body.data,body.windows===true)})
     if(method==='browse'&&process.platform==='win32')return send(200,await chooseFolder())
     return send(200,await studio.action(method,body))
@@ -147,11 +155,12 @@ export async function serveStudio({port=0,home,projectsDir,transport,launchClaud
  })
  await new Promise((ok,no)=>app.once('error',no).listen(port,'127.0.0.1',ok))
  const ready=studio.connect()
- return {ready,url:'http://127.0.0.1:'+app.address().port,close(){
+ function close(){
   closing=true;clearTimeout(releaseTimer)
   app.close();app.closeAllConnections()
   return Promise.all([studio.close(),speech.close()])
- }}
+ }
+ return {ready,url:'http://127.0.0.1:'+app.address().port,close}
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const s=await serveStudio({port:Number(process.env.STUDIO_PORT??(isolatedDir()?0:4174))})

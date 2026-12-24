@@ -33,11 +33,11 @@ VIAddVersionKey /LANG=1033 "LegalCopyright" "Stream Code contributors"
 !define MUI_BGCOLOR 101311
 !define MUI_TEXTCOLOR F0F5EF
 !define MUI_WELCOMEPAGE_TITLE "Install Stream Code"
-!define MUI_WELCOMEPAGE_TEXT "Build games live. Let chat watch the agents work.$\r$\n$\r$\nSetup adds Stream Code to your Start menu for this Windows account.$\r$\n$\r$\nOn first launch, Stream Code checks for Node.js and Codex and downloads them if needed."
+!define MUI_WELCOMEPAGE_TEXT "Build games live. Let chat watch the agents work.$\r$\n$\r$\nSetup adds Stream Code to your Start menu for this Windows account.$\r$\n$\r$\nOn first launch, Stream Code downloads Node.js if needed. Then choose ChatGPT or Claude."
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_TITLE "Ready to open Stream Code"
-!define MUI_FINISHPAGE_TEXT "Start a conversation or watch a sample run in Main.$\r$\n$\r$\nIf prompted, sign in to ChatGPT in your own browser."
+!define MUI_FINISHPAGE_TEXT "Start a conversation or watch a sample run in Main.$\r$\n$\r$\nConnect your own ChatGPT or Claude account when asked."
 !define MUI_FINISHPAGE_RUN
 !define MUI_FINISHPAGE_RUN_TEXT "Open Stream Code"
 !define MUI_FINISHPAGE_RUN_FUNCTION Launch

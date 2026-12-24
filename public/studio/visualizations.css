@@ -50,10 +50,10 @@ body.lc-on[data-visualization=terminal]{
  .user{max-width:92%;border-left:2px solid var(--tm-dim);background:var(--tm-sel);padding:8px 12px}
  #room [data-role=assistant]::before{font:500 12px var(--tm-font);color:var(--acid)}
  .work{font-size:12px;border-color:var(--tm-line)}
- #patches,#warning,#decision,.queued-card,.file-tag,.file-labels span,.queued-file,.queue-count{border-radius:0}
+ #patches,#warning,#update,#decision,.queued-card,.file-tag,.file-labels span,.queued-file,.queue-count{border-radius:0}
  #patches{background:var(--tm-bg);border-color:var(--tm-line)}
  #latest{border-radius:0;border-color:var(--tm-line);background:var(--tm-bg);box-shadow:none}
- #pending,#progress,#warning{font-size:12px}
+ #pending,#progress,#warning,#update{font-size:12px}
 
  /* Thread drawer */
  #rail{border-right:1px solid var(--tm-line)}
