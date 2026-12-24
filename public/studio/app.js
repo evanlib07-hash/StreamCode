@@ -567,6 +567,10 @@ function efforts(effort){
  selectOptions($('#effort'),options,effort??saved??previous??m?.effort)
 }
 const selectedModel=()=>codingAgent==='claude'?claudeModels.find(m=>m.id===(claudeModel||'default')):data.models?.find(m=>m.id===$('#model').value)
+function claudeDefault(){
+ const name=claudeModels.find(m=>m.id==='default')?.name
+ return name?'Default · '+name:'Claude default'
+}
 const modelPreference=key=>preference(codingAgent+':'+(selectedModel()?.id||'default')+':'+key)
 const fastSetting=()=>selectedModel()?.fast?storage.getItem(modelPreference('fast'))==='true':undefined
 const canReview=()=>codingAgent==='codex'||!!selectedModel()?.auto
@@ -580,7 +584,7 @@ const picker=modelPicker({trigger:$('#modelPick'),model:$('#model'),effort:$('#e
  }},
  agents:{available:canUseClaude,current:()=>codingAgent,select:selectAgent,
   // An older model stays listed only while this chat still uses it.
-  models:()=>[{value:'',label:'Claude default'+(claudeModels.find(m=>m.id==='default')?.name?' · '+claudeModels.find(m=>m.id==='default').name:'')},
+  models:()=>[{value:'',label:claudeDefault()},
    ...claudeModels.filter(m=>m.id!=='default'&&(!m.older||m.id===claudeModel)).map(m=>({value:m.id,label:m.name}))],
   model:()=>claudeModel,chooseModel:value=>{claudeModel=value;storage.setItem(preference('claude-model'),value);checkReview();efforts();picker.sync();renderInputs();renderQueue()},
   modelStatus:()=>claudeModelsPending?'Loading Claude models…':claudeModelsError,
