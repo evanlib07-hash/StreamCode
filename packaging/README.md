@@ -48,3 +48,11 @@ if ($setup.ExitCode -ne 0) { throw "Setup returned $($setup.ExitCode)." }
 The installer exits after starting the app. Check that the native window has opened and finished startup. To install without opening the app, omit `/LAUNCH`. Return code 32 means the existing app is in use. A different folder already at the target location returns 183. Avoid closing a running session without the user's consent.
 
 Application files live in `%LOCALAPPDATA%\Programs\Stream Code`. Uninstall through Windows Settings under **Apps → Installed apps**. The uninstaller removes the packaged files and Start menu shortcut. Projects, chat history, private runtimes and the Codex user's login remain on the machine. This build does not include a code-signing certificate.
+
+## Release an update
+
+The app checks `landing/releases.json` and offers new versions above the prompt. It only installs a release signed with the maintainer's private key, kept outside this repository at `~/.config/stream-code/update-signing-key.pem`. Without that key, installed copies cannot update themselves, so keep a backup.
+
+1. Change the version, push the branch and wait for the Windows workflow.
+2. Put its installer and checksum in `install/`, and run `sh packaging/build-mac.sh`.
+3. Run `node packaging/sign-release.mjs`, commit the result and deploy the site.
