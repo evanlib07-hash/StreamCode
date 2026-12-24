@@ -39,12 +39,10 @@ test('marks are skipped until video, layout and message are usable',()=>{
   assert.deepEqual(calls,[]);
 });
 test('error and demo messages are handled',()=>{
-  const logs=[],events=[];const orig=console.error;console.error=x=>logs.push(x);
-  globalThis.window=new EventTarget();window.addEventListener('streamcode:unreal-demo',e=>events.push(e.detail));
-  try{
-    assert.equal(handleMessage({type:'error',message:'bad'},{},canvas,vid,bounds),'error');
-    assert.equal(handleMessage({type:'demo',on:false},{},canvas,vid,bounds),'demo');
-  }finally{console.error=orig}
+  const logs=[],events=[];globalThis.ErrorEvent??=class extends Event{constructor(type,init){super(type);this.message=init.message}};
+  globalThis.window=new EventTarget();window.addEventListener('streamcode:unreal-demo',e=>events.push(e.detail));window.addEventListener('error',e=>logs.push(e.message));
+  assert.equal(handleMessage({type:'error',message:'bad'},{},canvas,vid,bounds),'error');
+  assert.equal(handleMessage({type:'demo',on:false},{},canvas,vid,bounds),'demo');
   assert.deepEqual(logs,['bad']);
   assert.deepEqual(events,[{demo:false}]);
 });

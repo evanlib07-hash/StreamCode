@@ -1,6 +1,9 @@
 using System.Runtime.InteropServices;
 using UnityEngine;
 
+// Nothing in a scene has to reference this package, so keep it in stripped builds.
+[assembly: UnityEngine.Scripting.AlwaysLinkAssembly]
+
 namespace StreamCode
 {
     public static class StreamCode
@@ -54,8 +57,11 @@ namespace StreamCode
 #endif
         }
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-        static void RuntimeInit() { var go=new GameObject("StreamCodeBridge"); Object.DontDestroyOnLoad(go); go.AddComponent<StreamCodeBridge>(); Init(); }
-        internal static void Init() { if (hooked) return; hooked=true; SC_Init("StreamCodeBridge"); Application.logMessageReceived += (m,s,t)=>SC_Log(m,s,(int)t); }
+        static void RuntimeInit() { var go=new GameObject("StreamCodeBridge"); Object.DontDestroyOnLoad(go); go.AddComponent<StreamCodeBridge>();
+            // The chat usually has the keyboard. Without this Unity pauses the game whenever it does.
+            Application.runInBackground=true;
+            if (!hooked) { hooked=true; Application.logMessageReceived += (m,s,t)=>SC_Log(m,s,(int)t); } }
+        internal static void Init() => SC_Init("StreamCodeBridge");
         public static void SetDemo(string value) { IsDemo=true; DemoRequested?.Invoke(); }
         public static void StopDemo(string value) { if(!IsDemo)return; IsDemo=false; DemoStopped?.Invoke(); }
         public static void SetViewport(string value) { var p=value.Split('|'); if(p.Length==2){Visible=p[0]=="1";if(float.TryParse(p[1],System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out var ratio))PixelRatio=ratio;} }

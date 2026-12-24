@@ -29,7 +29,7 @@ export function handleMessage(raw, api, canvas, video, bounds) {
   }else if(msg.type==='unmark'){
     if(typeof msg.name!=='string')return null;
     api.mark(msg.name,null);
-  }else if(msg.type==='error')console.error(String(msg.message||'Unreal error'));
+  }else if(msg.type==='error')window.dispatchEvent(new ErrorEvent('error',{message:String(msg.message||'Unreal error')}));
   // Unreal stopped its demo itself (real input reached the game).
   else if(msg.type==='demo')window.dispatchEvent(new CustomEvent('streamcode:unreal-demo',{detail:{demo:!!msg.on}}));
   else return null;

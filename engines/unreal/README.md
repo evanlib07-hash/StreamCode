@@ -8,7 +8,7 @@ Copy `Plugins/StreamCode` into `<project>/Plugins/StreamCode`. Enable **Stream C
 
 Build the project from its `.uproject` or IDE. Start the Epic Pixel Streaming signalling server from the matching engine distribution's `Engine/Plugins/Runtime/PixelStreaming/Resources/WebServers/SignallingWebServer` scripts, with its streamer port on 8888 and its player HTTP/WebSocket port on 80. Launch the packaged game with `-PixelStreamingURL=ws://127.0.0.1:8888 -RenderOffScreen -ResX=1280 -ResY=720`.
 
-Serve this directory's `player/` through Stream Code's preview server. The player uses Epic's UE 5.5 frontend package from jsDelivr, connects to `ws://127.0.0.1:80` by default, and exposes a canvas mirror so browser screenshots and marks use capturable canvas pixels. Configure `<project>/.streamcode/engine.json` as:
+Serve this directory's `player/` through Stream Code's preview server. The player uses a bundled copy of Epic's UE 5.5 frontend package (`player/pixelstreaming.js`, `@epicgames-ps/lib-pixelstreamingfrontend-ue5.5` 1.3.0), connects to `ws://127.0.0.1:80` by default, and exposes a canvas mirror so browser screenshots and marks use capturable canvas pixels. Configure `<project>/.streamcode/engine.json` as:
 
 ```json
 {"engine":"unreal","player":"StreamCodePlayer","signalling":"ws://127.0.0.1:80"}

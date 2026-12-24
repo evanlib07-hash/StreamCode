@@ -201,7 +201,7 @@ const SWARM_HARD='Swarm hard now. Split the current request across 3–4 subagen
 const bridges=fileURLToPath(new URL('../engines/',import.meta.url))
 // Kept short: preview_start also returns the detected engine and its build command.
 export const ENGINE_GUIDE=[
- 'For a Unity, Godot or Unreal project call preview_start on the project root. It serves the engine web build, shows a waiting page until the first export and reloads after each export. Install the bridge from '+bridges+'<engine>/ (see its README.md) and name key objects with StreamCode.Mark (Unity C#), StreamCode.mark() (Godot) or the StreamCode subsystem Mark (Unreal), then focus "3d:<name>". After each small change build, wait for the reload, then preview_ship.',
+ 'For a Unity, Godot or Unreal project call preview_start on the project root. It serves the engine web build, shows a waiting page until the first export and reloads after each export. Install the bridge from '+bridges+'<engine>/ (see its README.md) and name key objects with StreamCode.StreamCode.Mark (Unity C#), StreamCode.mark() (Godot) or the StreamCode subsystem Mark (Unreal), then focus "3d:<name>". After each small change build, wait for the reload, then preview_ship.',
  'Builds: Unity `'+engines.unity.command+'` (Editor closed, or use its Stream Code > Build WebGL menu) writes '+engines.unity.build+'. Godot `'+engines.godot.command+'` (Web preset with Thread Support off) writes '+engines.godot.build+'. Unreal: '+engines.unreal.command+'; copy '+bridges+'unreal/player/ to <project>/StreamCodePlayer and write .streamcode/engine.json {"engine":"unreal","player":"StreamCodePlayer","signalling":"ws://127.0.0.1:80"}.'
 ]
 const PREVIEW_GUIDE=[
