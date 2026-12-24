@@ -9,6 +9,7 @@ import {promisify} from 'node:util'
 import {createStudio} from './adapters/studio.mjs'
 import {claudeAccount,installClaude as downloadClaude,openClaudeCode} from './adapters/claude-code.mjs'
 import {listClaudeModels,runClaudeChat} from './adapters/claude-chat.mjs'
+import {saveClip} from './adapters/clips.mjs'
 import {createSpeech} from './adapters/dictation.mjs'
 import {checkForUpdate,createUpdater} from './adapters/updates.mjs'
 import {redact} from './shared/safe.js'
@@ -73,7 +74,8 @@ export async function serveStudio({port=0,home,projectsDir,transport,launchClaud
  const instance=studioInstance(root,home)
  projectsDir??=isolatedDir()?join(isolatedDir(),'Projects'):
   process.env.LARP_PROJECTS_DIR||join(installed?dataDir():root,'Projects')
- const studio=createStudio({home,projectsDir,transport,launchClaude,claudeChat,loadClaudeModels,claudeStatus,installCodex,installClaude})
+ const clips=join(home,'..','clips')
+ const studio=createStudio({home,clips,projectsDir,transport,launchClaude,claudeChat,loadClaudeModels,claudeStatus,installCodex,installClaude})
  const speech=createSpeech(join(home,'..','speech-models'))
  const nonce=key()
  const updater=createUpdater({installedVersion,root,folder:join(home,'..','updates'),busy:studio.busy,
@@ -98,7 +100,9 @@ export async function serveStudio({port=0,home,projectsDir,transport,launchClaud
   const route=req.url.split('?')[0]
   try{
    if(req.method==='POST'&&route.startsWith('/api/')){
-    if(req.headers.origin!=='http://'+host||req.headers['x-studio']!==nonce||req.headers['content-type']!=='application/json')return denied()
+    const upload=route==='/api/clip'
+    if(req.headers.origin!=='http://'+host||req.headers['x-studio']!==nonce||req.headers['content-type']!==(upload?'application/octet-stream':'application/json'))return denied()
+    if(upload)return send(200,await saveClip(clips,req))
     let size=0,chunks=[]
     for await(const chunk of req){
      size+=chunk.length

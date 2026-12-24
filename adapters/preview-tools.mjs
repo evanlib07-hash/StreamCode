@@ -1,4 +1,5 @@
 import {previewStart,previewScreenshot,previewErrors,previewReload,previewShip} from './preview.mjs'
+import {videoLook,maxLooks} from './video-look.mjs'
 import {focusTarget,previewText,wholePage} from './preview-shapes.mjs'
 
 const object=(properties,required=[])=>({type:'object',properties,required,additionalProperties:false})
@@ -26,7 +27,10 @@ const tools=[
   {name:'preview_errors',description:'Inspect errors and console output. Run before the lead’s final integration ship.',
    inputSchema:object({url})},
   {name:'preview_reload',description:'Explicitly refresh the preview if needed. File edits already update live.',
-   inputSchema:object({})}
+   inputSchema:object({})},
+  {name:'video_look',description:'Watch a video the user attached. Returns still images from any part of the original recording. Scan the whole clip first, then look again with a narrow from/to range to follow motion or read detail. Up to 4 moments return at higher resolution.',
+   inputSchema:object({clip:{type:'string',description:'Video ID from the prompt.'},from:{type:'number',minimum:0,description:'Start in seconds. Defaults to the beginning.'},
+    to:{type:'number',minimum:0,description:'End in seconds. Defaults to the end.'},count:{type:'integer',minimum:1,maximum:maxLooks,default:6,description:'Evenly spaced moments between from and to.'}},['clip'])}
 ]
 
 function result(value,description=value,data){
@@ -48,6 +52,13 @@ export function previewTools(){
       const {url,dir,stopKey}=last
       // The stop key travels only in the structured result for Studio.
       return result({url,dir,stopKey},{url,dir})
+    }
+    if(name==='video_look'){
+      const {duration,looks}=await videoLook(args)
+      return {structuredContent:{duration,times:looks.map(look=>look.time)},content:[
+        {type:'text',text:'Video length: '+duration+' seconds'},
+        ...looks.flatMap(({time,data})=>[{type:'text',text:'At '+time+' seconds'},{type:'image',data,mimeType:'image/jpeg'}])
+      ]}
     }
     const note=previewText(args.note)
     if(name==='preview_test'){

@@ -57,7 +57,7 @@ function Copy-StreamCodeRuntimeFile([string]$SourcePath,[string]$RelativeName) {
 }
 $required = @('Start Stream Code.cmd','setup.mjs','studio.mjs','SETUP.md','Stream Code Replay.html',
     'adapters\data.mjs','adapters\studio.mjs','adapters\studio-rpc.mjs','adapters\studio-events.mjs',
-    'adapters\preview.mjs','adapters\preview-mcp.mjs','adapters\preview-tools.mjs','adapters\preview-capture.mjs',
+    'adapters\preview.mjs','adapters\preview-mcp.mjs','adapters\preview-tools.mjs','adapters\preview-capture.mjs','adapters\video-look.mjs','adapters\clips.mjs',
     'adapters\preview-shapes.mjs','adapters\live.js','adapters\live-three.js',
     'adapters\codex-install.mjs','adapters\claude-code.mjs','adapters\claude-chat.mjs','adapters\claude-events.mjs','adapters\updates.mjs','adapters\apply-update.mjs',
     'adapters\dictation.mjs','adapters\speech-models.mjs','adapters\snippets.mjs',

@@ -35,7 +35,7 @@ Watch the 17-second intro in [landscape](marketing/intro/out/stream-code-intro-n
 - The shield under the prompt offers **Read only**, **Default permissions**, **Approve for me** and **Full access**. Full access permits changes outside the project without prompting and requires explicit confirmation.
 - **Private info** covers detected keys, emails, payment details and other sensitive text by default, even with chat visible. Toggle it with **Ctrl+Shift+H** (**⌘⇧H** on Mac). Copy buttons, saved chats and sent prompts retain the originals.
 - Select **Style** for Terminal, Arcade or Broadcast. Press **Ctrl+Shift+S** for **Stream safe** before capturing the window. Stream safe hides the chat itself and filters Studio labels. Check the game pixels yourself. Pause capture before revealing private details or approvals.
-- Use the video button next to the paperclip to record a screen, use the camera or attach a clip. Review the sampled frames and sound before sending. Models without audio support receive the locally transcribed narration.
+- Use the video button next to the paperclip to record a screen, use the camera or attach a clip. Review the video and sound before sending. Your agent can look at any moment in the clip. Models without audio support receive the locally transcribed narration.
 
 ## Build and test
 

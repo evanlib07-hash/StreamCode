@@ -3,7 +3,7 @@ import {clipAudio} from './audio.js'
 
 export const clipType='video/frames'
 const clock=seconds=>Math.floor(seconds/60)+':'+String(Math.floor(seconds%60)).padStart(2,'0')
-export const clipTitle=clip=>clock(Math.max(1,Math.round(clip.duration)))+' · '+(clip.count||clip.data.length)+((clip.count||clip.data.length)===1?' frame':' frames')+(clip.audio||clip.transcript?' + audio':'')
+export const clipTitle=clip=>clock(Math.max(1,Math.round(clip.duration)))+(clip.audio||clip.transcript?' + audio':'')
 const noCapture='Recording isn’t available in this browser. Open Stream Code in Edge or Chrome, or choose a video.'
 const picks={screen:'Record screen',video:'Record camera',upload:'Choose a video'}
 const closeStream=stream=>stream?.getTracks().forEach(t=>t.stop())
@@ -13,7 +13,7 @@ const closeStream=stream=>stream?.getTracks().forEach(t=>t.stop())
 export function videoDialog({sheet,content,node,appendButton,icon,save,model,voice,lab,file,existing}){
  const lifecycle=new AbortController(),{signal}=lifecycle
  const status=node('p','','clip-status'),actions=node('div','','clip-actions'),note=node('div','','clip-note')
- const stage=node('div','','clip-stage'),player=node('video'),strip=node('div','','clip-strip')
+ const stage=node('div','','clip-stage'),player=node('video')
  const audioRow=node('label'),audio=node('input'),audioLabel=node('span')
  const editor=node('textarea','','clip-transcript-editor')
  editor.hidden=true;editor.rows=3;editor.maxLength=80000
@@ -28,15 +28,15 @@ export function videoDialog({sheet,content,node,appendButton,icon,save,model,voi
  sheet.classList.add('video-dialog')
  player.playsInline=true;player.muted=true;player.disablePictureInPicture=true
  caption.hidden=true;caption.setAttribute('aria-live','polite')
- stage.append(player,caption);stage.hidden=true;strip.hidden=true
+ stage.append(player,caption);stage.hidden=true
  picker.type='file';picker.accept='video/*';picker.hidden=true
  audio.type='checkbox';audio.checked=true
  audioRow.append(audio,audioLabel);audioRow.className='clip-audio'
  status.setAttribute('role','status')
- content.append(stage,strip,status,audioRow,editor,picker,actions,note)
+ content.append(stage,status,audioRow,editor,picker,actions,note)
  const setNote=()=>{
   const narration=model?.audio?'audio':'a local transcript of the audio'
-  note.textContent=lab?'Style lab uses a local preview. Nothing is sent to Codex.':'When you send, your agent receives up to 10 timed frames'+(audio.checked?' and '+narration:'')+'. The video stays in this tab.'
+  note.textContent=lab?'Style lab uses a local preview. Nothing is sent to Codex.':'When you send, your agent gets this video'+(audio.checked?' and '+narration:'')+' and can look at any moment in it.'
  }
  function updateReview(){
   editor.hidden=!editing||!audio.checked
@@ -53,7 +53,7 @@ export function videoDialog({sheet,content,node,appendButton,icon,save,model,voi
  audio.onchange=()=>{
   if(editing){
    status.className='clip-status'
-   status.textContent=audio.checked?'Review your transcript before attaching the clip.':'Only the sampled frames will be attached.'
+   status.textContent=audio.checked?'Review your transcript before attaching the clip.':'The video will be attached without sound.'
   }
   updateReview()
  }
@@ -94,7 +94,7 @@ export function videoDialog({sheet,content,node,appendButton,icon,save,model,voi
   release()
   selected=null;previewing=false;editing=false
   editor.hidden=true;editor.value=''
-  stage.hidden=true;strip.hidden=true;audioRow.hidden=true
+  stage.hidden=true;audioRow.hidden=true
   audio.disabled=false;audio.checked=true
   actions.replaceChildren();actions.className='clip-actions sources'
   status.className='clip-status'+(error?' notice':'')
@@ -209,12 +209,13 @@ export function videoDialog({sheet,content,node,appendButton,icon,save,model,voi
   }catch(e){choices(e.message||noCapture)}
  }
  async function review(blob,recording){
+  if(blob.size>500*1024*1024)return choices('Choose a video up to 500 MB.')
   actions.replaceChildren();actions.className='clip-actions'
-  audioRow.hidden=true;stage.hidden=false;strip.hidden=true
+  audioRow.hidden=true;stage.hidden=false
   player.controls=true;player.muted=false
   objectURL=URL.createObjectURL(blob);player.src=objectURL
   status.textContent='Preparing preview…';status.className='clip-status'
-  const onProgress=(done,total)=>{status.textContent='Preparing frames · '+done+' / '+total}
+  const onProgress=(done,total)=>{status.textContent='Preparing video · '+Math.round(done/total*100)+'%'}
   try{
    const sample=existing&&blob===existing.blob?existing:await sampleClip(blob,{duration:recording?.duration,signal,onProgress})
    if(!alive())return
@@ -223,13 +224,7 @@ export function videoDialog({sheet,content,node,appendButton,icon,save,model,voi
    audioRow.hidden=selected.recorded
    audioLabel.textContent='Include video audio'
    setNote()
-   strip.replaceChildren();strip.hidden=false
-   for(const {url,time} of sample.data){
-    const b=appendButton(strip,'',()=>{player.pause();player.currentTime=time},'frame')
-    const image=node('img');image.alt='Frame at '+time+' seconds';image.src=url
-    b.title=time+'s';b.append(image,node('span',time.toFixed(1)+'s'))
-   }
-   status.textContent=clock(Math.max(1,Math.round(sample.duration)))+' · '+sample.data.length+' sampled '+(sample.data.length===1?'frame':'frames')
+   status.textContent=clock(Math.max(1,Math.round(sample.duration)))
    action('Start over',()=>{existing=null;choices()})
    attach=action(existing?'Update clip':'Attach clip',commit,true)
    if(audio.checked&&!model?.audio&&!lab&&existing){
@@ -272,7 +267,7 @@ export function videoDialog({sheet,content,node,appendButton,icon,save,model,voi
   }catch(e){
    if(!alive())return
    status.textContent=e.message||'Couldn’t read audio. Check your recording and try again.'
-   if(!selected.recorded&&/No (readable )?audio/.test(status.textContent))status.textContent='No readable audio track. Uncheck “Include video audio” to attach only the frames.'
+   if(!selected.recorded&&/No (readable )?audio/.test(status.textContent))status.textContent='No readable audio track. Uncheck “Include video audio” to attach the video without sound.'
    status.className='clip-status notice'
   }finally{
    previewing=false

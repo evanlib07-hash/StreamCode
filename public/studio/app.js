@@ -149,13 +149,13 @@ if(!lab){
  window.addEventListener('pageshow',e=>{if(e.persisted)register()})
  register()
 }
-async function api(method,body={}){
+async function api(method,body={},type='application/json'){
  if(lab)return mock.action(method,body)
  if(stale)throw Error(err)
  const token=header
  let r
  try{
-  r=await fetch('/api/'+method,{method:'POST',redirect:'error',headers:{'content-type':'application/json','x-studio':token},body:JSON.stringify(body)})
+  r=await fetch('/api/'+method,{method:'POST',redirect:'error',headers:{'content-type':type,'x-studio':token},body:body instanceof Blob?body:JSON.stringify(body)})
  }catch{
   throw Error(offlineMessage)
  }
@@ -721,6 +721,11 @@ $('#compose').onsubmit=async e=>{
    const {name,type,data,duration}=item,attachment={name,type,data,duration}
    if(item.audio&&allowAudio)attachment.audio=item.audio
    else if(item.transcript)attachment.transcript=item.transcript
+   // Hand over the original recording only once the author sends it.
+   if(item.type===clipType&&item.blob&&!lab){
+    item.clip??=(await api('clip',item.blob,'application/octet-stream')).id
+    attachment.clip=item.clip
+   }
    args.attachments.push(attachment)
   }
   const queueOnly=e.submitter?.id==='queue'||!canSteer()
