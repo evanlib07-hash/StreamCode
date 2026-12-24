@@ -5,7 +5,7 @@ const crew = [
     {start: 1.55, end: 2.5, target: 'studio-header', task: 'Add workspace controls', diff: '+ Main · Preview'},
     {start: 2.5, end: 3.65, target: 'build-chat', task: 'Add the chat panel', diff: '+ Prompt · Codex response'},
     {start: 3.65, end: 4.65, target: 'workspace-navigation', task: 'Link the workspace section', diff: '+ Workspace navigation'},
-    {start: 5.4, end: 6.95, target: 'feature-agent-activity', task: 'Add the agent activity card', diff: '+ Agent focus screenshot'},
+    {start: 5.4, end: 6.95, target: 'feature-agent-activity', task: 'Add the agent activity card', diff: '+ Six-agent demo video'},
     {start: 8.0, end: 9.75, target: 'feature-stack', task: 'Add the Stack card', diff: '+ Agent tasks and code changes'},
   ]},
   {name: 'Nova', color: '#c8fa75', face: '010000010 001111100 011111110 110010011 110010011 111111111 010101010 100000001', jobs: [
@@ -52,6 +52,20 @@ const game = document.querySelector('iframe.game-render')
 const recording = document.querySelector('video.game-render')
 const gameToggle = document.querySelector('.game-toggle')
 const phoneLayout = matchMedia('(max-width: 820px)')
+const agentsDemo = document.querySelector('#agents-demo')
+// Play the clip while it is on screen, unless the visitor paused it or prefers less motion.
+if (!reducedMotion) {
+  let pausedOffscreen = true
+  new IntersectionObserver(([entry]) => {
+    if (entry.isIntersecting && pausedOffscreen) {
+      pausedOffscreen = false
+      agentsDemo.play().catch(() => {})
+    } else if (!entry.isIntersecting && !agentsDemo.paused) {
+      pausedOffscreen = true
+      agentsDemo.pause()
+    }
+  }, {threshold: 0.35}).observe(agentsDemo)
+}
 let autoReplay = !reducedMotion && !location.hash && window.scrollY === 0
 let replaySpeed = 1
 
