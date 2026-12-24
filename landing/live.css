@@ -180,7 +180,7 @@ video.game-render { height: auto; object-fit: contain; }
 .feature-copy h3 { margin-bottom: 5px; font: 900 clamp(19px, 2.3vw, 27px)/1.2 var(--display); letter-spacing: -.035em; }
 .feature-copy p { font-size: 14px; }
 .feature-grid figure { display: flex; flex-direction: column; justify-content: end; min-width: 0; background: var(--bg); }
-.feature-grid img { display: block; width: 100%; height: auto; border-block: 1px solid var(--line); }
+.feature-grid :is(img, video) { display: block; width: 100%; height: auto; border-block: 1px solid var(--line); }
 .feature-grid figcaption { padding: 7px 10px; color: var(--muted); font: 10px/1.5 var(--mono); }
 .install { padding-block: 30px 44px; }
 .install h2 { font: 900 clamp(26px, 3.6vw, 42px)/1.05 var(--display); letter-spacing: -.04em; }
@@ -197,6 +197,7 @@ video.game-render { height: auto; object-fit: contain; }
   display: grid;
   grid-template-rows: auto auto;
   align-items: start;
+  align-content: start;
   gap: 6px;
   padding: 9px;
   border: 1px solid var(--line);
@@ -220,6 +221,7 @@ video.game-render { height: auto; object-fit: contain; }
 .install-grid .download:hover { background: var(--poster-yellow); color: var(--ink); }
 .install-help { color: var(--muted); font-size: 11px; }
 .install-help:hover { text-decoration: underline; }
+.install-needs { max-width: 440px; margin-top: 12px; color: var(--muted); font-size: 13px; }
 :is(#mac-setup, #windows-setup) { margin-block: 24px; scroll-margin-block: 24px; }
 .mac-heading { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
 .mac-heading h3 { margin: 0; font: 900 clamp(1.9rem, 5vw, 3.5rem)/1 var(--display); letter-spacing: -.055em; }

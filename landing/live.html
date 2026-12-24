@@ -50,9 +50,11 @@
           </article>
           <article class="target build-component" id="install-windows">
             <p>Windows x64</p>
-            <a class="download" href="#windows-setup"><span>Set up for Windows</span><span aria-hidden="true">↓</span></a>
+            <a class="download" href="../install/Stream%20Code%20Setup.exe" download><span>Download for Windows</span><span aria-hidden="true">↓</span></a>
+            <a class="install-help" href="#windows-setup">Windows setup help</a>
           </article>
         </div>
+        <p class="install-needs">You’ll need a ChatGPT account. Stream Code runs Codex on your computer, and you sign in with your own account the first time you open it.</p>
       </div>
 
       <div class="studio-demo">
@@ -145,8 +147,8 @@
               <p>Colored boxes show where agents are working.</p>
             </div>
             <figure>
-              <img src="../docs/refinement/video-preview/placing.png" width="1600" height="1000" loading="lazy" decoding="async" fetchpriority="low" alt="Star Run in Main, with a chat thread on the left and colored agent boxes around the score counter and moons.">
-              <figcaption>Star Run</figcaption>
+              <video id="agents-demo" src="./six-agents-demo.mp4" poster="./six-agents-demo.jpg" width="1600" height="900" muted loop playsinline controls preload="none" aria-label="Six labeled agents working on Harbor City, a racing game that changes from day to neon night and gains a minimap and leaderboard."></video>
+              <figcaption>Harbor City · scripted demo</figcaption>
             </figure>
           </article>
           <article class="target build-component" id="feature-playtest">
@@ -252,6 +254,21 @@
               </div>
             </div>
             <div class="mac-options">
+              <section class="mac-option" aria-labelledby="windows-native-title">
+                <div>
+                  <h4 id="windows-native-title">Install the desktop app</h4>
+                  <p class="mac-description">Run the installer and leave <strong>Open Stream Code</strong> checked. The first launch adds Node.js and Codex if they’re missing, then you sign in with your ChatGPT account. This preview is unsigned, so Windows may show a warning. If Windows blocks it, use one of the options below.</p>
+                  <div class="mac-controls"><a class="mac-primary" href="../install/Stream%20Code%20Setup.exe" download>Download for Windows</a></div>
+                </div>
+                <div class="mac-visual" aria-label="Illustration of the Windows installer">
+                  <div class="window-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="window-name">Stream Code Setup</span></div>
+                  <div class="finder-flow">
+                    <div><i aria-hidden="true">▰</i><span>Setup.exe</span></div>
+                    <i aria-hidden="true">→</i>
+                    <div><img src="../public/studio/stream-code.svg" alt=""><span>Stream Code</span></div>
+                  </div>
+                </div>
+              </section>
               <section class="mac-option" aria-labelledby="windows-agent-title">
                 <div>
                   <h4 id="windows-agent-title">Try with your agent</h4>

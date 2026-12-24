@@ -5,7 +5,7 @@ const crew = [
     {start: 1.55, end: 2.5, target: 'studio-header', task: 'Add workspace controls', diff: '+ Main · Preview'},
     {start: 2.5, end: 3.65, target: 'build-chat', task: 'Add the chat panel', diff: '+ Prompt · Codex response'},
     {start: 3.65, end: 4.65, target: 'workspace-navigation', task: 'Link the workspace section', diff: '+ Workspace navigation'},
-    {start: 5.4, end: 6.95, target: 'feature-agent-activity', task: 'Add the agent activity card', diff: '+ Agent focus screenshot'},
+    {start: 5.4, end: 6.95, target: 'feature-agent-activity', task: 'Add the agent activity card', diff: '+ Six-agent demo video'},
     {start: 8.0, end: 9.75, target: 'feature-stack', task: 'Add the Stack card', diff: '+ Agent tasks and code changes'},
   ]},
   {name: 'Nova', color: '#c8fa75', face: '010000010 001111100 011111110 110010011 110010011 111111111 010101010 100000001', jobs: [
@@ -21,7 +21,7 @@ const crew = [
   {name: 'Scout', color: '#dfb4ff', face: '000010000 001111100 011111110 110111011 111010111 111111111 001111100 001000100', jobs: [
     {start: 0, end: 0.8, target: 'skip-build-control', task: 'Style the skip button', diff: '+ Skip build'},
     {start: 0.8, end: 1.6, target: 'install-mac', task: 'Add Mac setup options', diff: '+ Set up for MacBook'},
-    {start: 1.6, end: 2.45, target: 'install-windows', task: 'Add Windows beta setup', diff: '+ Windows x64 · Agent prompt'},
+    {start: 1.6, end: 2.45, target: 'install-windows', task: 'Add the Windows download', diff: '+ Download for Windows'},
     {start: 6.8, end: 7.8, target: 'install-heading', task: 'Open the setup section', diff: '+ Setup'},
     {start: 10.3, end: 12.1, target: 'source-setup', task: 'Add the Mac setup guide', diff: '+ Mac setup options'},
   ]},
@@ -52,6 +52,20 @@ const game = document.querySelector('iframe.game-render')
 const recording = document.querySelector('video.game-render')
 const gameToggle = document.querySelector('.game-toggle')
 const phoneLayout = matchMedia('(max-width: 820px)')
+const agentsDemo = document.querySelector('#agents-demo')
+// Play the clip while it is on screen, unless the visitor paused it or prefers less motion.
+if (!reducedMotion) {
+  let pausedOffscreen = true
+  new IntersectionObserver(([entry]) => {
+    if (entry.isIntersecting && pausedOffscreen) {
+      pausedOffscreen = false
+      agentsDemo.play().catch(() => {})
+    } else if (!entry.isIntersecting && !agentsDemo.paused) {
+      pausedOffscreen = true
+      agentsDemo.pause()
+    }
+  }, {threshold: 0.35}).observe(agentsDemo)
+}
 let autoReplay = !reducedMotion && !location.hash && window.scrollY === 0
 let replaySpeed = 1
 
