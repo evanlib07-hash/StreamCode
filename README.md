@@ -8,7 +8,7 @@
 
 ## Install and open
 
-On Windows x64, run **Start Stream Code.cmd** from the checkout. On macOS or Linux, [clone the preview branch](SETUP.md#macos-desktop) and run `sh setup.sh`. The launcher checks for Node.js and Codex. Complete ChatGPT sign-in yourself.
+On Windows x64, run **Start Stream Code.cmd** from the checkout. On macOS or Linux, [clone the preview branch](SETUP.md#macos-desktop) and run `sh setup.sh`. The launcher checks for Node.js. Choose ChatGPT or Claude in the app and complete sign-in yourself.
 
 Download the [Windows x64 installer](<install/Stream Code Setup.exe?raw=1>). From a Windows checkout, `& '.\Install.ps1'` verifies the included checksum and installs the preview. If Windows blocks the unsigned installer, keep your security settings and use the source launcher.
 

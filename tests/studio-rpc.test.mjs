@@ -11,7 +11,7 @@ async function connected(t,callbacks={}){
   child.stdin.on('data',bytes=>sent.push(JSON.parse(bytes.toString())))
   const rpc=codexRPC({
     ...callbacks,onDisconnect:error=>errors.push(error),
-    isolation:()=>({args:[],env:{}}),
+    isolation:()=>({args:[],env:{}}),program:()=>'codex',
     spawnImpl:(_exe,args,options)=>{
       assert.deepEqual(args,['app-server','--stdio'])
       assert.equal(options.shell,false)

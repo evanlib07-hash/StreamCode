@@ -114,3 +114,31 @@ test('Codex and Claude share a transcript, pass context when switching, and use 
  assert.deepEqual((await studio.action('state',{id})).session.messages.map(m=>m.text),
   ['Codex first','Codex reply','Claude second','Claude reply','Codex third','Codex reply'])
 })
+
+test('A missing Codex is offered for setup while Claude keeps working',async t=>{
+ const root=workspace(t)
+ let installed=false,fail=true,claude='missing'
+ const studio=createStudio({home:join(root,'Studio'),projectsDir:join(root,'Projects'),
+  claudeStatus:async()=>claude,async claudeChat({onText}){onText('Done')},
+  async installCodex(){if(fail)throw Error('Offline');installed=true},
+  transport:({onDisconnect})=>({close(){},async start(){
+   if(installed)return
+   const error=Object.assign(Error('Codex is not installed'),{code:'CODEX_MISSING'})
+   onDisconnect(error);throw error
+  },async call(method){return method==='account/read'?{account:null}:{}}})})
+ t.after(()=>studio.close())
+ const until=async check=>{for(let n=0;n<200;n++){const s=await studio.action('state');if(check(s))return s;await new Promise(ok=>setTimeout(ok,10))}assert.fail('No matching state')}
+ await studio.connect()
+ const {projects:[project]}=await until(s=>s.account.state==='missing'&&s.claude==='missing')
+ claude='ready'
+ await studio.action('claude-status')
+ assert.equal((await studio.action('state')).claude,'ready')
+ await studio.action('install-codex')
+ assert.equal((await until(s=>s.account.state==='missing')).account.error,'Offline')
+ const {id}=await studio.action('send',{project:project.id,provider:'claude',text:'Go',mode:'read'})
+ assert.equal((await until(s=>s.chats.find(c=>c.id===id)?.status==='idle')).account.state,'missing')
+ fail=false
+ await studio.action('install-codex')
+ await until(s=>s.account.state==='signedOut')
+ await assert.rejects(studio.action('install-codex'),/already set up/)
+})

@@ -28,7 +28,7 @@ let header=document.querySelector('[name=studio]').content
 let stale=false,reconnecting=false,reopenWorkspace
 const board=studioBoard($('#board')),studio=$('#studio'),box=$('#prompt'),sheet=$('#sheet'),content=$('#sheetBody')
 let id=lab?mock.initial:location.hash.slice(1),project=lab?'harbor':storage.getItem('project'),data={},s=null,revision=0,epoch=0,busy=false,toastTimer,pollTimer,err='',lastPrompt='',lastDecision,lastNav,lastChoice
-let codingAgent='codex',agentOwner,claudeModel='',claudeModels=[],claudeModelsAt=0,claudeModelsPending,claudeModelsError=''
+let codingAgent='codex',agentPicked=false,agentOwner,claudeModel='',claudeModels=[],claudeModelsAt=0,claudeModelsPending,claudeModelsError=''
 const isActive=()=>['running','stopping'].includes(s?.status)
 const tablet=matchMedia('(max-width:1010px)'),small=matchMedia('(max-width:850px)')
 const drafts=new Map(),queuedDrafts=new Map(),closed=new Set()
@@ -37,7 +37,7 @@ const preference=k=>(lab?'lab:':'live:')+k
 let modeOwner=null,loading=true
 const streamHeader=$('#lc-bar'),streamStage=$('#lc-stage')
 let streamEnabled=false,compactSplit=false
-const access=permissions({openSheet,sheet,content,button:appendButton,box,isClaude:()=>codingAgent==='claude'})
+const access=permissions({openSheet,sheet,content,button:appendButton,box,canReview:()=>canReview()})
 const voice=dictation({box,api,resize,lab})
 if(!lab)splitter(studio,$('#splitter'),storage)
 const streamer=cast({header:streamHeader,stage:streamStage,wrapper:document.body,exit:()=>setStreaming(false)})
@@ -261,40 +261,63 @@ function updateControls(){
  })
  content.append(status,download)
 }
+let accounts,accountsView,claudeWas
 function accountDialog(){
- openSheet(data.claudeCode?'Accounts':'ChatGPT subscription')
+ openSheet(lab?'ChatGPT subscription':'Accounts')
  if(lab){content.append(node('p','The style preview uses sample conversations and never sends your prompts to Codex.'));return}
+ accounts=node('div',null,'accounts');accountsView=null
+ content.append(accounts);drawAccounts()
  voice.settings(content)
- const a=data.account
- const label={ready:'Connected through Codex using ChatGPT '+(a?.plan||'')+'.',offline:a?.error,other:'Codex is configured for a different sign-in method. Use codex login to sign in through ChatGPT, then reconnect.',signedOut:'Sign in with your ChatGPT account to use Codex.',connecting:'Connecting to Codex…'}
- content.append(node('p',label[a?.state]||'Start the Stream Code server to connect.'))
- content.append(node('p','Codex handles authentication and model requests. Studio saves chat history and patches on this computer.'))
- if(a?.state==='signedOut'){
-  appendButton(content,'Sign in with ChatGPT',async e=>{
-   e.currentTarget.disabled=true
-   try{
-    const {url}=await api('login')
-    const link=node('a','Continue to ChatGPT ↗')
-    link.href=url;link.target='_blank';link.rel='noopener noreferrer';content.append(link);link.click()
-   }catch(e){content.append(node('p',alertText(e),'notice'))}
-  },'popup primary')
- }
- appendButton(content,'Reconnect',async()=>{try{await api('connect');sheet.close();refresh(true)}catch(e){content.append(node('p',alertText(e),'notice'))}})
- if(data.claudeCode&&name()){
-  content.append(node('p','Sign in through Claude Code to use your Claude subscription here.'))
-  const status=node('p','','notice');status.setAttribute('role','status');status.hidden=true
-  const launch=appendButton(content,'Open Claude Code to sign in',async()=>{
-   launch.disabled=true;status.hidden=true
-   try{await api('claude-code',{project});sheet.close()}
-   catch(error){status.textContent=alertText(error);status.hidden=false}
-   finally{launch.disabled=false}
-  })
-  content.append(status)
- }
  updateControls()
+ if(canUseClaude())api('claude-status').catch(()=>{})
+}
+// Redraw only on a real change so a sign-in link or focused button survives polling.
+function drawAccounts(){
+ if(!accounts?.isConnected)return
+ const a=data.account,claude=data.claude,view=JSON.stringify([a,claude,project])
+ if(view===accountsView)return
+ accountsView=view
+ const section=(title,text)=>{
+  const box=node('section'),error=node('p','','notice')
+  error.setAttribute('role','status');error.hidden=true
+  box.append(node('h3',title),node('p',text))
+  const act=(label,fn,cls)=>{
+   const button=appendButton(box,label,async()=>{
+    button.disabled=true;error.hidden=true
+    try{await fn(box);refresh(true)}catch(e){error.textContent=alertText(e);error.hidden=false}
+    finally{button.disabled=false}
+   },cls)
+   box.append(error)
+  }
+  return {box,act}
+ }
+ const link=(box,label,href)=>{
+  const n=node('a',label,'popup');n.href=href;n.target='_blank';n.rel='noopener noreferrer';box.append(n);return n
+ }
+ const gpt=section('ChatGPT',{ready:'Connected with ChatGPT '+(a.plan||'')+'.',missing:a.error||'Uses Codex, which is not on this computer yet. Stream Code can add it for you.',
+  installing:'Adding Codex. This can take a few minutes…',offline:a.error,signedOut:'Sign in with your ChatGPT account to use Codex.',connecting:'Connecting to Codex…',
+  other:'Codex is signed in another way. Run codex login to use ChatGPT, then reconnect.'}[a.state])
+ if(a.state==='missing')gpt.act('Set up ChatGPT',()=>api('install-codex'),'popup primary')
+ if(a.state==='signedOut')gpt.act('Sign in with ChatGPT',async box=>{
+  const {url}=await api('login')
+  box.querySelector('a')?.remove()
+  link(box,'Continue to ChatGPT ↗',url).click()
+ },'popup primary')
+ if(['ready','offline','other','signedOut'].includes(a.state))gpt.act('Reconnect',()=>api('connect'))
+ accounts.replaceChildren(gpt.box)
+ if(!canUseClaude())return
+ const own=section('Claude',{ready:'Connected with your Claude subscription.',checking:'Checking Claude Code…',signedOut:'Sign in to Claude Code with your Claude subscription.',
+  missing:'Uses Claude Code, which is not on this computer yet. Install it, then sign in here.'}[claude]||'Claude Code did not answer. Check again in a moment.')
+ if(claude==='missing')link(own.box,'Get Claude Code ↗','https://code.claude.com/docs/en/setup').classList.add('primary')
+ if(claude==='signedOut'&&data.claudeCode)own.act('Sign in with Claude',()=>api('claude-code',{project}),'popup primary')
+ if(claude!=='ready'&&claude!=='checking')own.act('Check again',()=>api('claude-status'))
+ if(claude==='ready'&&codingAgent!=='claude')own.act('Use Claude',async()=>{selectAgent('claude');sheet.close()})
+ accounts.append(own.box)
 }
 $('#connection').onclick=$('#account').onclick=accountDialog
 const canUseClaude=()=>!lab&&!!data.claudeChat
+const claudeBlocked=()=>['missing','signedOut'].includes(data.claude)
+const claudeReady=()=>canUseClaude()&&data.claude==='ready'
 function loadClaudeModels(){
  if(!canUseClaude()||claudeModelsPending||Date.now()-claudeModelsAt<300000)return
  claudeModelsError=''
@@ -307,12 +330,13 @@ function loadClaudeModels(){
  })
  picker.sync()
 }
-function selectAgent(agent){
+function selectAgent(agent,auto){
+ agentPicked=!auto
  codingAgent=agent==='claude'&&canUseClaude()?'claude':'codex'
  agentOwner=id||project
- if(codingAgent==='claude'&&access.params().mode==='auto')access.restore('edit')
+ checkReview()
  if(codingAgent==='claude')loadClaudeModels()
- efforts();picker.sync();renderInputs()
+ efforts();picker.sync();warning();renderInputs()
 }
 function projectDialog(createOnly=false){
  openSheet(createOnly?'New project':'Project folder')
@@ -415,7 +439,7 @@ function switchTo(chat,pid,moveDraft=false){
  updateStream()
  if(!lab)history.replaceState(null,'',location.pathname+(streamEnabled?'?stream=1':'?stream=0')+(id?'#'+id:''))
  const draft=moveDraft?current:drafts.get(id||project)
- agentOwner=draft?id||project:null;codingAgent=draft?.provider==='claude'&&canUseClaude()?'claude':'codex'
+ agentOwner=draft?id||project:null;agentPicked=!!draft;codingAgent=draft?.provider==='claude'&&canUseClaude()?'claude':'codex'
  claudeModel=draft?.claudeModel??storage.getItem(preference('claude-model'))??''
  if(codingAgent==='claude')loadClaudeModels()
  efforts();picker.sync()
@@ -513,7 +537,10 @@ function efforts(effort){
 const selectedModel=()=>codingAgent==='claude'?claudeModels.find(m=>m.id===(claudeModel||'default')):data.models?.find(m=>m.id===$('#model').value)
 const modelPreference=key=>preference(codingAgent+':'+(selectedModel()?.id||'default')+':'+key)
 const fastSetting=()=>selectedModel()?.fast?storage.getItem(modelPreference('fast'))==='true':undefined
-const canSteer=()=>codingAgent==='codex'&&s?.provider!=='claude'&&(fastSetting()===undefined||fastSetting()===!!s?.fast)
+const canReview=()=>codingAgent==='codex'||!!selectedModel()?.auto
+// Automatic review depends on the Claude model. Ask about commands without it.
+const checkReview=()=>{if(access.params().mode==='auto'&&!canReview())access.restore('edit')}
+const canSteer=()=>codingAgent===(s?.provider==='claude'?'claude':'codex')&&(fastSetting()===undefined||fastSetting()===!!s?.fast)
 const picker=modelPicker({trigger:$('#modelPick'),model:$('#model'),effort:$('#effort'),
  speed:{available:()=>!!selectedModel()?.fast,enabled:()=>fastSetting()===true,toggle:()=>{
   storage.setItem(modelPreference('fast'),String(!fastSetting()))
@@ -521,7 +548,7 @@ const picker=modelPicker({trigger:$('#modelPick'),model:$('#model'),effort:$('#e
  }},
  agents:{available:canUseClaude,current:()=>codingAgent,select:selectAgent,
   models:()=>[{value:'',label:'Claude default'},...claudeModels.filter(m=>m.id!=='default').map(m=>({value:m.id,label:m.name}))],
-  model:()=>claudeModel,chooseModel:value=>{claudeModel=value;storage.setItem(preference('claude-model'),value);efforts();picker.sync();renderInputs();renderQueue()},
+  model:()=>claudeModel,chooseModel:value=>{claudeModel=value;storage.setItem(preference('claude-model'),value);checkReview();efforts();picker.sync();renderInputs();renderQueue()},
   modelStatus:()=>claudeModelsPending?'Loading Claude models…':claudeModelsError,
   refreshModels:loadClaudeModels}})
 $('#model').onchange=()=>{storage.setItem(preference('model'),$('#model').value);efforts();renderInputs();renderQueue()}
@@ -530,11 +557,20 @@ function controls(){
  const current=id||project
  if(modeOwner!==current){access.restore(s?.mode);modeOwner=current}
  if(agentOwner!==current){
-  agentOwner=current;codingAgent=s?.provider==='claude'&&canUseClaude()?'claude':'codex'
+  agentOwner=current;agentPicked=!!s;codingAgent=s?.provider==='claude'&&canUseClaude()?'claude':'codex'
   claudeModel=s?.claudeModel??storage.getItem(preference('claude-model'))??''
-  if(codingAgent==='claude'&&access.params().mode==='auto')access.restore('edit')
+  checkReview()
   if(codingAgent==='claude')loadClaudeModels()
   efforts();picker.sync()
+ }
+ // Start new chats with the account that is connected.
+ if(!agentPicked&&!lab&&!busy){
+  const agent=!ready()&&!['connecting','installing'].includes(data.account.state)&&claudeReady()?'claude':ready()?'codex':codingAgent
+  if(agent!==codingAgent)selectAgent(agent,true)
+ }
+ if(claudeWas!==data.claude){
+  claudeWas=data.claude
+  if(codingAgent==='claude'&&claudeReady())loadClaudeModels()
  }
  const list=data.models
  const key=JSON.stringify([id,list])
@@ -550,7 +586,7 @@ function renderInputs(){
  suggestProject()
  const active=isActive()
  const steering=active&&canSteer()
- const providerReady=codingAgent==='claude'?canUseClaude():ready()
+ const providerReady=codingAgent==='claude'?canUseClaude()&&!claudeBlocked():ready()
  swarm.hidden=!swarmTarget()
  swarm.disabled=busy
  $('#send').disabled=stale||loading||voice.active||busy||reading||!providerReady||(!box.value.trim()&&!paper.length)||s?.status==='stopping'||(active&&!steering&&s?.queue?.length>=5)
@@ -566,7 +602,7 @@ function renderInputs(){
  if(reason)$('#send').disabled=true
  const label=active?(steering?'Steer':'Queue follow-up'):'Send'
  attr($('#send'),'aria-label',label);$('#send').title=label
- box.placeholder=active?(steering?'Steer Codex, or press Tab to queue…':'Queue a follow-up…'):s?'Ask for a follow-up…':'Ask anything, or drop files here…'
+ box.placeholder=active?(steering?'Steer '+(codingAgent==='claude'?'Claude':'Codex')+', or press Tab to queue…':'Queue a follow-up…'):s?'Ask for a follow-up…':'Ask anything, or drop files here…'
 }
 function fitPrompt(){
  box.style.height='auto'
@@ -824,9 +860,13 @@ $('#latest').onclick=()=>$('#chat').scrollTo({top:$('#chat').scrollHeight,behavi
 let warningView
 function warning(){
  const target=$('#warning')
- const message=err||data.storageError||(data.account?.state==='connecting'?'Connecting to Codex…':!ready()?'Connect ChatGPT to start coding.':'')
- const action=stale?(reconnecting?'Reconnecting…':'Reconnect'):err===offlineMessage?'Retry':
-  !err&&!ready()&&data.account?.state!=='connecting'?'Account':''
+ // Only ask for the account the selected agent uses.
+ const usesClaude=codingAgent==='claude'&&canUseClaude(),state=data.account?.state
+ const waiting=!usesClaude&&{connecting:'Connecting to Codex…',installing:'Adding Codex. This can take a few minutes…'}[state]
+ const needs=usesClaude?claudeBlocked()&&(data.claude==='missing'?'Install Claude Code to start coding with Claude.':'Sign in to Claude Code to start coding with Claude.'):
+  !ready()&&(waiting||(canUseClaude()?'Connect ChatGPT or Claude to start coding.':'Connect ChatGPT to start coding.'))
+ const message=err||data.storageError||needs||''
+ const action=stale?(reconnecting?'Reconnecting…':'Reconnect'):err===offlineMessage?'Retry':!err&&needs&&!waiting?'Connect':''
  const view=JSON.stringify([message,action])
  if(view===warningView)return
  warningView=view
@@ -885,7 +925,7 @@ function renderQueue(){
    if(i>0)attr(appendButton(bar,'↑',()=>act('move',false,true),''),'aria-label','Move up')
    if(i<queue.length-1)attr(appendButton(bar,'↓',()=>act('move'),''),'aria-label','Move down')
    const steer=appendButton(bar,'Steer now',()=>act('steer'),'')
-   steer.disabled=!!s.request||mode!==s.mode||s.status!=='running'||provider==='claude'||s.provider==='claude'||(fast!==undefined&&fast!==!!s.fast)
+   steer.disabled=!!s.request||mode!==s.mode||s.status!=='running'||(provider==='claude')!==(s.provider==='claude')||(fast!==undefined&&fast!==!!s.fast)
    if(steer.disabled)steer.title=s.request?'Resolve the request before steering':'Steering requires matching running permissions'
   }
   appendButton(bar,draft?'Restore':'Edit',()=>act('unqueue',true),'')
@@ -918,11 +958,14 @@ function render(){
  $('#title').title=s?.title||p.path
  const a=data.account
  const plan=a.plan&&a.plan!=='unknown'?a.plan[0].toUpperCase()+a.plan.slice(1):''
- $('#accountName').textContent=lab?'Preview':ready()?('ChatGPT '+plan):a.state==='connecting'?'Connecting…':'Connect ChatGPT'
- $('#account').classList.toggle('ready',ready())
- $('#connection').hidden=false;$('#connection').title=ready()?'ChatGPT connected':'Connect ChatGPT'
- $('#connection').textContent=lab?'Preview':ready()?'ChatGPT':a.state==='connecting'?'Connecting…':'Sign in'
- $('#connection').classList.toggle('ready',ready())
+ const viaClaude=claudeReady()&&(codingAgent==='claude'||!ready()),connected=ready()||claudeReady()
+ const pendingAccount={connecting:'Connecting…',installing:'Adding Codex…'}[a.state]
+ $('#accountName').textContent=lab?'Preview':viaClaude?'Claude':ready()?('ChatGPT '+plan):pendingAccount||'Connect an account'
+ $('#account').classList.toggle('ready',connected)
+ $('#connection').hidden=false;$('#connection').title=viaClaude?'Claude connected':ready()?'ChatGPT connected':'Connect ChatGPT or Claude'
+ $('#connection').textContent=lab?'Preview':viaClaude?'Claude':ready()?'ChatGPT':pendingAccount||'Sign in'
+ $('#connection').classList.toggle('ready',connected)
+ drawAccounts()
  if(!streamEnabled)updateProgress(s?.events?.at(-1)?.task)
  renderQueue()
  warning();decision(s?.request);messages()

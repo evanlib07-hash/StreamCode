@@ -2,8 +2,10 @@ import {randomUUID} from 'node:crypto'
 import {existsSync,mkdirSync,readFileSync,renameSync,writeFileSync,statSync,realpathSync} from 'node:fs'
 import {join,basename,isAbsolute,parse,relative} from 'node:path'
 import {codexRPC} from './studio-rpc.mjs'
+import {installCodex as downloadCodex} from './codex-install.mjs'
 import {studioEvents,eventThread} from './studio-events.mjs'
 import {trackSnippet} from './snippets.mjs'
+import {previewTools} from './preview-tools.mjs'
 import {isClipAudio,maxWavBytes} from './dictation.mjs'
 import {redact} from '../shared/safe.js'
 
@@ -186,7 +188,7 @@ export function patchText(cwd,changes){
 
 const SWARM_HARD='Swarm hard now. Split the current request across 3–4 subagents in parallel by area, reusing suitable owners or spawning new ones. Give each separate files and the preview_start, preview_focus, edit, preview_test and preview_ship loop. Keep the lead on integration.'
 
-// Standing guidance for the larp_preview tools that Stream Code gives its Codex.
+// Standing guidance for the larp_preview tools that Stream Code gives its agents.
 const PREVIEW_GUIDE=[
  'For visual work (games, pages, dashboards, UI), let the user watch the build unfold in Main. Skip preview tools for nonvisual work.',
  'For a NEW game or app in an existing project, create a fresh subfolder named for it. Never overwrite, move or rename existing files when starting a new project.',
@@ -205,13 +207,13 @@ const PREVIEW_GUIDE=[
  'Around every test pass call preview_test with action "start" and a short note like “Testing the double jump”, then action "stop" as soon as you finish, including after errors. The lead checks preview_errors, fixes issues, ships the integration and inspects the result.'
 ].join('\n')
 
-export function createStudio({home,projectsDir,transport=codexRPC,launchClaude,claudeChat,loadClaudeModels}){
+export function createStudio({home,projectsDir,transport=codexRPC,launchClaude,claudeChat,loadClaudeModels,claudeStatus,installCodex=downloadCodex}){
  mkdirSync(home,{recursive:true})
  const db=join(home,'chats.json')
  let disk=existsSync(db)?JSON.parse(readFileSync(db,'utf8')):{projects:[],sessions:[]}
  const projects=disk.projects,sessions=new Map(disk.sessions.map(s=>[s.id,s]))
  const runtime=new Map(),owners=new Map(),requests=new Map(),queues=new Map(),steering=new Set(),held=new WeakSet()
- const claudeRuns=new Map()
+ const claudeRuns=new Map(),claudeChats=new Map()
  let claudeModels=[],claudeModelsAt=0,loadingClaudeModels
  async function claudeCatalog(){
   requireThat(loadClaudeModels,'Claude model discovery is unavailable.')
@@ -357,9 +359,10 @@ export function createStudio({home,projectsDir,transport=codexRPC,launchClaude,c
   changed(s)
  }
  function disconnected(error){
-  void releasePreviews()
-  rpc=null;models=[];limits=null;account={state:'offline',error:msg(error)}
-  for(const s of sessions.values())if(s.provider!=='claude')failed(s,account.error)
+  // Claude chats run their own previews and do not depend on this connection.
+  for(const s of sessions.values())if(s.provider!=='claude')void releasePreviews(s.id)
+  rpc=null;models=[];limits=null;account=error?.code==='CODEX_MISSING'?{state:'missing'}:{state:'offline',error:msg(error)}
+  for(const s of sessions.values())if(s.provider!=='claude')failed(s,msg(error))
   owners.clear();runtime.clear();version++
  }
  async function readAccount(client){
@@ -379,8 +382,33 @@ export function createStudio({home,projectsDir,transport=codexRPC,launchClaude,c
   version++
   client.call('account/rateLimits/read',{},10000).then(r=>{if(rpc===client){limits=limited(r.rateLimits);version++}}).catch(()=>{})
  }
+ // Claude Code keeps its own sign-in, so ask it instead of guessing.
+ let claudeState=!claudeChat?null:claudeStatus?'checking':'ready',checkingClaude,claudeWatch,installing
+ const closing=new AbortController()
+ function checkClaude(){
+  if(!claudeChat||!claudeStatus)return Promise.resolve()
+  return checkingClaude??=Promise.resolve().then(()=>claudeStatus()).catch(()=>'unknown').then(state=>{
+   if(state!==claudeState){claudeState=state;version++}
+  }).finally(()=>{checkingClaude=null})
+ }
+ // Notice when the user finishes signing in from the Claude Code window.
+ function watchClaude(until=Date.now()+600000){
+  clearTimeout(claudeWatch)
+  if(claudeState==='ready'||Date.now()>until||closing.signal.aborted)return
+  claudeWatch=setTimeout(()=>checkClaude().then(()=>watchClaude(until)),4000)
+  claudeWatch.unref()
+ }
+ function addCodex(){
+  requireThat(account.state==='missing'&&!installing,'Codex is already set up here.')
+  account={state:'installing'};version++
+  installing=installCodex({signal:closing.signal}).then(()=>{installing=null;return connect()},error=>{
+   installing=null;account={state:'missing',error:msg(error)};version++
+  })
+ }
  function connect(){
+  void checkClaude()
   if(connecting)return connecting
+  if(installing)return Promise.resolve()
   connecting=(async()=>{
    account={state:'connecting'};version++
    try{
@@ -568,11 +596,13 @@ export function createStudio({home,projectsDir,transport=codexRPC,launchClaude,c
   if(provider==='codex')requireThat(account.state==='ready'&&rpc,'Connect your ChatGPT subscription to continue.')
   const previous=sessions.get(id)
   requireThat(!id||previous,'Chat not found.')
-  const mode=permissionMode(request,previous)
+  let mode=permissionMode(request,previous)
   const p=projects.find(x=>x.id===(previous?.project||pid))
   requireThat(p&&statSync(p.path,{throwIfNoEntry:false})?.isDirectory(),'The project folder is unavailable.')
   requireThat(!previous||!running(previous),'This chat is already running.')
   const choice=chooseProvider(provider,model,prompt)
+  // Automatic review depends on the Claude model. Ask the user without it.
+  if(provider==='claude'&&mode==='auto'&&!choice?.auto)mode='edit'
   const {text,labels,input}=prompt
   const s=previous||{id:randomUUID(),project:p.id,title:(text||labels[0].name).replace(/\s+/g,' ').slice(0,64),createdAt:Date.now(),messages:[],events:[],threadId:null}
   if(provider==='claude'){
@@ -583,52 +613,95 @@ export function createStudio({home,projectsDir,transport=codexRPC,launchClaude,c
   s.mode=mode;s.provider=provider
   const unseen=s.messages.slice(s.codexHistoryOffset||0)
   const history=provider==='claude'?transcript(s.messages):unseen.some(m=>m.provider==='claude')?transcript(unseen):''
+  const sinceClaude=s.messages.slice(s.claudeHistoryOffset||0)
+  const recent=sinceClaude.some(m=>m.provider==='codex')?transcript(sinceClaude):''
   held.delete(s)
   s.status='running';s.diff='';s.snippets={}
   s.messages.push({role:'user',provider,text,attachments:labels,startedAt:Date.now(),eventStart:s.events.length})
   sessions.set(s.id,s);changed(s);save()
-  if(provider==='claude')void runClaude(s,p,input,history)
+  if(provider==='claude')void runClaude(s,p,input,history,recent)
   else{
    const delivered=history?[textInput('Transcript since the last Codex turn, for context only:\n'+history),...input]:input
    run(s,p,delivered,rpc).catch(e=>failed(s,msg(e)))
   }
   return {id:s.id}
  }
- async function runClaude(s,p,input,history){
-  const controller=new AbortController()
-  claudeRuns.set(s.id,controller)
-  let reply
-  const approve=(tool,args,signal)=>new Promise(resolve=>{
+ function track(s,p,rootId){
+  const claude=s.provider==='claude'
+  return studioEvents({rootId,leadName:claude?'Claude':'Codex',cwd:p.path,restore:s.events.slice(),clock:()=>Math.max(0,(Date.now()-s.createdAt)/1000),emit:event=>{
+   if(event.kind==='usage'){
+    event.model=claude?s.claudeRunning:s.model
+    if(claude)event.provider='claude'
+   }
+   s.events.push(event);changed(s)
+  },onPreview:({result,folder,primaryURL})=>{
+   rememberPreview(s,result)
+   s.preview={url:primaryURL,folder}
+  }})
+ }
+ async function runClaude(s,p,input,history,recent){
+  const controller=new AbortController(),root='claude:'+s.id,run={controller},replies=new Map()
+  claudeRuns.set(s.id,run)
+  if(runtime.has(s.id))runtime.get(s.id).stale=true
+  let chat=claudeChats.get(s.id)
+  if(!chat)claudeChats.set(s.id,chat={preview:previewTools()})
+  if(!chat.tracker||chat.stale){chat.tracker=track(s,p,root);chat.stale=false}
+  const {tracker,preview}=chat
+  tracker.resetTurn(true)
+  const current=()=>claudeRuns.get(s.id)===run
+  const approve=(tool,args,signal,{thread=root,changes=[]}={})=>new Promise(resolve=>{
    if(signal?.aborted||controller.signal.aborted||!running(s)){resolve(false);return}
-   const key=randomUUID()
-   const command=tool==='Bash',filePath=typeof args.file_path==='string'?args.file_path:''
-   const request={key,kind:command?'command':'file',reason:'Claude Code requested '+tool,command:command?String(args.command||''):'',path:filePath}
-   if(!command&&filePath)request.changes=[{kind:{type:'update'},path:filePath,
-    diff:tool==='Edit'?'- '+String(args.old_string||'')+'\n+ '+String(args.new_string||''):String(args.content||'')}]
+   const key=randomUUID(),agent=tracker.idFor(thread)
+   const file=tool==='Edit'||tool==='Write'
+   const request={key,kind:file?'file':'command',reason:tool==='SandboxNetworkAccess'?'Claude Code requested network access':'Claude Code requested '+tool,
+    command:tool==='Bash'?String(args.command||''):'',path:typeof args.file_path==='string'?args.file_path:'',host:args.host,...(file&&{changes})}
    const cancel=()=>{resolve(false);clearRequest(key)}
    signal?.addEventListener('abort',cancel,{once:true})
-   requests.set(key,{s,agent:'lead',request,answer:allow=>{signal?.removeEventListener('abort',cancel);resolve(allow)}})
-   s.events.push({kind:'approval',id:'lead',active:true,t:(Date.now()-s.createdAt)/1000})
+   waiting(s,agent,true)
+   requests.set(key,{s,agent,request,answer:allow=>{signal?.removeEventListener('abort',cancel);resolve(allow)}})
    changed(s)
   })
+  const onEvent=(method,event)=>{
+   if(!current())return
+   if(event.model)s.claudeRunning=event.model
+   if(trackSnippet(s,tracker.idFor(event.threadId),method,event))changed(s)
+   const {item}=event
+   if(method==='item/completed'&&item.type==='fileChange'&&item.status==='completed'){
+    s.diff=(s.diff+patchText(p.path,item.changes)).slice(0,350000)
+    changed(s)
+   }
+   tracker.accept(method,event)
+  }
   let error
   try{
-   await claudeChat({cwd:p.path,history,input,mode:s.mode,model:s.claudeModel,effort:s.claudeEffort,fast:s.fast,controller,approve,onText:text=>{
-    if(controller.signal.aborted||claudeRuns.get(s.id)!==controller)return
-    if(!reply){reply={role:'assistant',provider:'claude',text:''};s.messages.push(reply)}
-    reply.text=text;changed(s)
-   }})
+   await claudeChat({cwd:p.path,history,recent,input,mode:s.mode,model:s.claudeModel,effort:s.claudeEffort,fast:s.fast,controller,approve,
+    guide:PREVIEW_GUIDE,root,preview,session:s.claudeSession,spent:s.claudeSpent,
+    onSession:(id,spent)=>{if(current()){s.claudeSession=id;s.claudeSpent=spent;changed(s)}},
+    onSteer:steer=>{run.steer=steer;version++},onEvent,
+    onText:(text,block)=>{
+     if(controller.signal.aborted||!current())return
+     let reply=replies.get(block)
+     if(!reply){reply={role:'assistant',provider:'claude',text:''};s.messages.push(reply);replies.set(block,reply)}
+     reply.text=text;changed(s)
+    }})
   }catch(e){error=e}
   finally{
    claudeRuns.delete(s.id);closeRequests(s)
-   if(error&&!controller.signal.aborted){failed(s,msg(error));return}
-   finishTurn(s)
-   if(controller.signal.aborted){holdQueue(s);s.messages.push({role:'notice',text:'Stopped.'})}
-   s.status='idle';changed(s);save();dispatch(s)
+   s.claudeHistoryOffset=s.messages.length
+   if(error)s.claudeSession=undefined
+   if(error&&!controller.signal.aborted)failed(s,msg(error))
+   else{
+    finishTurn(s)
+    if(controller.signal.aborted){holdQueue(s);s.messages.push({role:'notice',text:'Stopped.'})}
+    s.status='idle';changed(s);save()
+    if(unattended)void releasePreviews(s.id)
+    dispatch(s)
+   }
   }
  }
  async function run(s,p,input,client){
   let rt=runtime.get(s.id)
+  if(claudeChats.has(s.id))claudeChats.get(s.id).stale=true
   const access=permissions(s.mode)
   if(!rt){
    const common={cwd:p.path,model:s.model,modelProvider:'openai',developerInstructions:PREVIEW_GUIDE,...access.thread}
@@ -636,12 +709,10 @@ export function createStudio({home,projectsDir,transport=codexRPC,launchClaude,c
    requireThat(acceptsPermissions(s.mode,response)&&response.thread?.id&&(!s.threadId||response.thread.id===s.threadId),permissionError)
    s.threadId=response.thread.id
    owners.set(s.threadId,s)
-   const tracker=studioEvents({rootId:s.threadId,cwd:p.path,restore:s.events.slice(),clock:()=>Math.max(0,(Date.now()-s.createdAt)/1000),emit:event=>{if(event.kind==='usage')event.model=s.model;s.events.push(event);changed(s)},onPreview:({result,folder,primaryURL})=>{
-    rememberPreview(s,result)
-    s.preview={url:primaryURL,folder}
-   }})
-   rt={tracker,completed:new Set(),patches:new Map(),following:new Set()};runtime.set(s.id,rt);changed(s)
+   rt={tracker:track(s,p,s.threadId),completed:new Set(),patches:new Map(),following:new Set()};runtime.set(s.id,rt);changed(s)
   }
+  // Claude ran since this thread was last used. Pick up its agents and totals.
+  if(rt.stale){rt.tracker=track(s,p,s.threadId);rt.stale=false}
   if(s.status==='stopping'){finishTurn(s);holdQueue(s);s.status='idle';s.messages.push({role:'notice',text:'Stopped before sending.'});changed(s);return}
   rt.replies=new Map();rt.cwd=p.path;rt.applied=new Set();rt.hasDiff=false;rt.tracker.resetTurn()
   const params={threadId:s.threadId,input,cwd:p.path,model:s.model,effort:s.effort,...access.turn}
@@ -652,15 +723,23 @@ export function createStudio({home,projectsDir,transport=codexRPC,launchClaude,c
  }
  async function interrupt(s){
   const claude=claudeRuns.get(s.id)
-  if(claude){claude.abort();closeRequests(s);return}
+  if(claude){claude.controller.abort();closeRequests(s);return}
   const rt=runtime.get(s.id)
   if(!rt?.turnId||rt.stopping===rt.turnId)return
   rt.stopping=rt.turnId
   try{await rpc.call('turn/interrupt',{threadId:s.threadId,turnId:rt.turnId})}
   catch(e){rt.stopping=null;if(running(s)){s.status='running';changed(s);throw e}}
  }
+ function steered(s,list,index,item,original){
+  if(index>=0)list.splice(index,1)
+  if(s.unsent)s.unsent=s.unsent.filter(d=>d.key!==item.key)
+  if(original)original.swarmHard=true
+  else s.messages.push({role:'user',provider:s.provider==='claude'?'claude':'codex',steered:true,text:item.prompt.text,attachments:item.prompt.labels,startedAt:Date.now()})
+  changed(s);save()
+ }
  function swarmTarget(s){
-  if(s.provider==='claude'||s.status!=='running'||!runtime.get(s.id)?.turnId||[...requests.values()].some(r=>r.s===s))return
+  const steerable=s.provider==='claude'?claudeRuns.get(s.id)?.steer:runtime.get(s.id)?.turnId
+  if(s.status!=='running'||!steerable||[...requests.values()].some(r=>r.s===s))return
   const original=s.messages.findLast(m=>m.role==='user'&&!m.steered)
   if(original&&!original.swarmHard&&!/\b(swarm|crew|team|squad)\b/i.test(original.text))return original
  }
@@ -672,24 +751,25 @@ export function createStudio({home,projectsDir,transport=codexRPC,launchClaude,c
   if(session)session.canSwarm=!!swarmTarget(s)
   const waiting=new Set([...requests.values()].map(r=>r.s))
   const folders=projects.map(projectInfo)
-  return {version,account,models,limits,projects:folders,session,storageError,claudeCode:!!launchClaude,claudeChat:!!claudeChat,chats:[...sessions.values()].map(s=>({...summary(s),pendingApproval:waiting.has(s)})).sort((a,b)=>b.updatedAt-a.updatedAt)}
+  return {version,account,models,limits,projects:folders,session,storageError,claudeCode:!!launchClaude,claudeChat:!!claudeChat,claude:claudeState,chats:[...sessions.values()].map(s=>({...summary(s),pendingApproval:waiting.has(s)})).sort((a,b)=>b.updatedAt-a.updatedAt)}
  }
  async function action(method,body={}){
   if(method==='state')return state(body)
   if(method==='claude-models')return claudeCatalog()
   if(method==='project')return project(body)
   if(method==='claude-code'){
-   requireThat(launchClaude,'The Claude Code launcher is available on macOS.')
+   requireThat(launchClaude,'The Claude Code launcher is available on macOS and Windows.')
    const selected=projects.find(p=>p.id===body.project)
    requireThat(selected&&statSync(selected.path,{throwIfNoEntry:false})?.isDirectory(),'Choose an available project folder to open Claude Code.')
    await launchClaude(selected.path)
+   watchClaude()
    return {}
   }
   if(method==='delete'){
    const s=sessions.get(body.id)
    requireThat(s,'Chat not found.')
    requireThat(!running(s)&&!steering.has(s.id),'Stop the running task before deleting this chat.')
-   forget(s);queues.delete(s.id);sessions.delete(s.id)
+   forget(s);queues.delete(s.id);sessions.delete(s.id);claudeChats.delete(s.id)
    changed();save()
    await releasePreviews(s.id)
    return {}
@@ -714,7 +794,7 @@ export function createStudio({home,projectsDir,transport=codexRPC,launchClaude,c
    if(method==='steer'&&body.swarmHard===true){
     original=swarmTarget(s)
     requireThat(!key&&original&&original.startedAt===body.startedAt,'Swarm hard is unavailable for this turn.')
-    item={mode:s.mode,prompt:preparePrompt({text:SWARM_HARD})}
+    item={mode:s.mode,provider:s.provider,prompt:preparePrompt({text:SWARM_HARD})}
    }
    if(!item){
     const mode=permissionMode(body,s),prompt=preparePrompt(body),provider=body.provider==='claude'?'claude':'codex'
@@ -722,6 +802,14 @@ export function createStudio({home,projectsDir,transport=codexRPC,launchClaude,c
     item={key:randomUUID(),id,model:choice?.id==='default'?'':choice?.id,effort,fast:choice?.fast&&typeof body.fast==='boolean'?body.fast:undefined,mode,provider,confirmFullAccess:mode==='full',prompt}
    }
    const changesSpeed=item.fast!==undefined&&item.fast!==!!s.fast
+   if(method==='steer'&&s.provider===item.provider&&s.provider==='claude'&&!changesSpeed&&claudeRuns.get(id)?.steer){
+    requireThat(item.mode===s.mode,'Match the running permissions to steer, or queue for later.')
+    requireThat(![...requests.values()].some(r=>r.s===s),'Resolve the pending request before steering.')
+    if(claudeRuns.get(id).steer(item.prompt.input)){
+     steered(s,list,index,item,original)
+     return {id}
+    }
+   }
    if(method==='steer'&&s.provider!=='claude'&&item.provider!=='claude'&&!changesSpeed){
     requireThat(item.mode===s.mode,'Match the running permissions to steer, or queue for later.')
     chooseModel(s.model,item.prompt)
@@ -734,11 +822,8 @@ export function createStudio({home,projectsDir,transport=codexRPC,launchClaude,c
      try{
       const result=await rpc.call('turn/steer',{threadId:s.threadId,expectedTurnId,input:item.prompt.input})
       if(result.turnId===expectedTurnId){
-       if(index>=0)list.splice(index,1)
-       if(s.unsent)s.unsent=s.unsent.filter(d=>d.key!==item.key)
-       if(original)original.swarmHard=true
-       else s.messages.push({role:'user',provider:'codex',steered:true,text:item.prompt.text,attachments:item.prompt.labels,startedAt:Date.now()})
-       changed(s);save();return {id}
+       steered(s,list,index,item,original)
+       return {id}
       }
      }catch(e){
       if(!/no (?:active|running) turn|turn.*(mismatch|match|finished|ended|not active|not found|completed|no longer)|expected.*turn/i.test(msg(e)))throw e
@@ -763,6 +848,8 @@ export function createStudio({home,projectsDir,transport=codexRPC,launchClaude,c
    return {}
   }
   if(method==='connect'){await connect();return {}}
+  if(method==='claude-status'){await checkClaude();return {}}
+  if(method==='install-codex'){addCodex();return {}}
   if(method==='login'){
    requireThat(account.state==='signedOut'&&rpc,'Refresh the account connection first.')
    const result=await rpc.call('account/login/start',{type:'chatgpt'})
@@ -772,5 +859,5 @@ export function createStudio({home,projectsDir,transport=codexRPC,launchClaude,c
   }
   throw Error('Unknown action.')
  }
- return {connect,action,workspaceOpen,close(){const stopped=releasePreviews();for(const c of claudeRuns.values())c.abort();save(3);rpc?.close();return stopped}}
+ return {connect,action,workspaceOpen,close(){closing.abort();clearTimeout(claudeWatch);const stopped=releasePreviews();for(const run of claudeRuns.values())run.controller.abort();save(3);rpc?.close();return stopped}}
 }

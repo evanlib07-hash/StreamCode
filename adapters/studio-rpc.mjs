@@ -1,19 +1,16 @@
 import {spawn} from 'node:child_process'
 import {existsSync,readdirSync} from 'node:fs'
 import {homedir} from 'node:os'
-import {delimiter,isAbsolute,join,resolve} from 'node:path'
+import {join,resolve} from 'node:path'
 import {createInterface} from 'node:readline'
 import {fileURLToPath} from 'node:url'
 import {redact} from '../shared/safe.js'
+import {availableCodex} from './codex-install.mjs'
 
 function executable(){
-  if(process.env.CODEX_BIN)return resolve(process.env.CODEX_BIN)
-  if(process.platform!=='win32')return 'codex'
-  // On Windows an unqualified executable name can pick up a binary from the project.
-  const dirs=(process.env.PATH||'').split(delimiter)
-  if(process.env.LOCALAPPDATA)dirs.push(join(process.env.LOCALAPPDATA,'Programs','OpenAI','Codex','bin'))
-  return dirs.filter(isAbsolute).map(dir=>join(dir,'codex.exe')).find(path=>existsSync(path))
-    ?? resolve(process.execPath,'..','codex.exe')
+  const program=availableCodex()
+  if(program)return program
+  throw Object.assign(new Error('Codex is not installed on this computer.'),{code:'CODEX_MISSING'})
 }
 
 // Stream Code shows Codex's own subagents in Main. When the app is launched from
@@ -41,7 +38,7 @@ export function codexIsolation(env=process.env,home=homedir()){
 }
 
 // One private stdio connection. Codex owns sign-in and all credential handling.
-export function codexRPC({cwd, onNotification, onRequest, onDisconnect, spawnImpl=spawn, isolation=codexIsolation}={}){
+export function codexRPC({cwd, onNotification, onRequest, onDisconnect, spawnImpl=spawn, isolation=codexIsolation, program=executable}={}){
   const pending=new Map()
   let child, reader, starting, closed=false, seq=0
 
@@ -124,10 +121,10 @@ export function codexRPC({cwd, onNotification, onRequest, onDisconnect, spawnImp
   async function connect(){
     try{
       const isolated=isolation()
-      child=spawnImpl(executable(),[...isolated.args,'app-server','--stdio'],{
+      child=spawnImpl(program(),[...isolated.args,'app-server','--stdio'],{
         cwd, env:isolated.env, windowsHide:true, shell:false, stdio:['pipe','pipe','ignore']
       })
-      child.once('error',()=>finish(new Error('Could not start Codex. Install the Codex CLI or set CODEX_BIN to the executable.')))
+      child.once('error',()=>finish(new Error('Codex could not start. Try again, or reinstall Codex.')))
       child.once('exit',failed)
       child.stdin.on('error',failed)
       child.stdout.on('error',failed)
@@ -138,7 +135,7 @@ export function codexRPC({cwd, onNotification, onRequest, onDisconnect, spawnImp
       const result=await call('initialize',{
         clientInfo:{name:'swarmcast',title:'Swarmcast',version:'1.0.0'},
         capabilities:{experimentalApi:false,requestAttestation:false}
-      },15000)
+      },45000) // Windows scans a new program before its first run.
       if(!write({method:'initialized'}))throw new Error('Codex disconnected during startup.')
       return result
     }catch(err){

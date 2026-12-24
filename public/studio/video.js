@@ -36,7 +36,7 @@ export function videoDialog({sheet,content,node,appendButton,icon,save,model,voi
  content.append(stage,strip,status,audioRow,editor,picker,actions,note)
  const setNote=()=>{
   const narration=model?.audio?'audio':'a local transcript of the audio'
-  note.textContent=lab?'Style lab uses a local preview. Nothing is sent to Codex.':'When you send, Codex receives up to 10 timed frames'+(audio.checked?' and '+narration:'')+'. The video stays in this tab.'
+  note.textContent=lab?'Style lab uses a local preview. Nothing is sent to Codex.':'When you send, your agent receives up to 10 timed frames'+(audio.checked?' and '+narration:'')+'. The video stays in this tab.'
  }
  function updateReview(){
   editor.hidden=!editing||!audio.checked

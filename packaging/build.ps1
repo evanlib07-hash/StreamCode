@@ -13,7 +13,7 @@ $work = Join-Path $PSScriptRoot '.work'
 $stage = Join-Path $work ('build-' + [Guid]::NewGuid().ToString('N').Substring(0,10))
 $files = Join-Path $stage 'files'
 $dist = Join-Path $PSScriptRoot 'dist'
-$version = '2.3.1'
+$version = '2.3.2'
 $shellVersion = "$version.0"
 $manifest = [xml][IO.File]::ReadAllText((Join-Path $root 'desktop\StreamCode.manifest'))
 if ($manifest.assembly.assemblyIdentity.version -ne $shellVersion) {
@@ -57,9 +57,9 @@ function Copy-StreamCodeRuntimeFile([string]$SourcePath,[string]$RelativeName) {
 }
 $required = @('Start Stream Code.cmd','setup.mjs','studio.mjs','SETUP.md','Stream Code Replay.html',
     'adapters\data.mjs','adapters\studio.mjs','adapters\studio-rpc.mjs','adapters\studio-events.mjs',
-    'adapters\preview.mjs','adapters\preview-mcp.mjs','adapters\preview-capture.mjs',
+    'adapters\preview.mjs','adapters\preview-mcp.mjs','adapters\preview-tools.mjs','adapters\preview-capture.mjs',
     'adapters\preview-shapes.mjs','adapters\live.js','adapters\live-three.js',
-    'adapters\claude-code.mjs','adapters\claude-chat.mjs','adapters\updates.mjs',
+    'adapters\codex-install.mjs','adapters\claude-code.mjs','adapters\claude-chat.mjs','adapters\claude-events.mjs','adapters\updates.mjs',
     'adapters\dictation.mjs','adapters\speech-models.mjs','adapters\snippets.mjs',
     'shared\state.js','shared\chat.js','shared\safe.js','shared\stream-stats.js','shared\private.js',
     'public\stream\agents.js','public\stream\agents.css','public\stream\model.js',
@@ -76,16 +76,18 @@ $studio = @('app.js','audio.js','board.css','board.js','cast.css','composer.js',
     'stream.html','style.css','T3-Code.LICENSE','timeline.js','ui.js','video.js')
 foreach ($name in $studio) { $required += "public\studio\$name" }
 foreach ($file in $required) { Copy-StreamCodeRuntimeFile (Join-Path $root $file) $file }
+# Claude chats need the Agent SDK. It drives the user's own Claude Code, so the
+# SDK's optional bundled copy is left out.
 # Package only the pinned speech runtime for Windows x64. Keep the optional
 # native modules at their npm paths. The models are downloaded on first use.
-$speech = @(
+$modules = @('@anthropic-ai\claude-agent-sdk',
     'transcribe-cpp\package.json','transcribe-cpp\LICENSE','transcribe-cpp\dist',
     '@transcribe-cpp\win32-x64-cpu-vulkan','@koromix\koffi-win32-x64',
     'koffi\package.json','koffi\LICENSE.txt','koffi\index.js','koffi\index.cjs',
     'koffi\src\koffi\index.js','koffi\src\koffi\index.cjs',
     'koffi\src\koffi\src\static.js','koffi\src\koffi\src\static.cjs'
 )
-foreach ($entry in $speech) {
+foreach ($entry in $modules) {
     $relative = Join-Path 'node_modules' $entry
     $source = Join-Path $root $relative
     if (!(Test-Path -LiteralPath $source)) { throw "Missing $relative. Run npm ci with optional dependencies on Windows x64." }

@@ -1,25 +1,23 @@
-// The live app has no runtime npm dependencies. Keep setup independent of the
-// replay gallery, its test browser and platform-specific media utilities.
+// Keep setup independent of npm packages. The app itself offers to add Codex or
+// connect Claude, so a missing coding agent never stops it from opening.
 import {spawn,spawnSync} from 'node:child_process'
-import {closeSync,mkdirSync,openSync,readFileSync,realpathSync,statSync,unlinkSync,writeFileSync} from 'node:fs'
+import {closeSync,mkdirSync,openSync,readFileSync,realpathSync,unlinkSync,writeFileSync} from 'node:fs'
 import {createServer} from 'node:net'
 import {get} from 'node:http'
-import {homedir} from 'node:os'
-import {delimiter,dirname,isAbsolute,join,resolve} from 'node:path'
+import {dirname,join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {setTimeout as sleep} from 'node:timers/promises'
 import {parseArgs} from 'node:util'
 import {dataDir,dataPath,isolatedDir,migrationSource,studioInstance} from './adapters/data.mjs'
+import {availableCodex,isFile} from './adapters/codex-install.mjs'
+import {claudeBinary} from './adapters/claude-code.mjs'
 
 const root=dirname(fileURLToPath(import.meta.url))
 const local=dataPath()
 const instance=studioInstance(root,join(local,'Studio'))
-const tools=join(local,'tools')
 const windows=process.platform==='win32'
-const paths=(process.env.PATH||'').split(delimiter).map(p=>p.replace(/^"|"$/g,'')).filter(isAbsolute)
+const version=JSON.parse(readFileSync(join(root,'package.json'),'utf8')).version
 const url=port=>'http://127.0.0.1:'+port+'/'
-// PATH can include stale, unmounted, or inaccessible directories.
-const isFile=file=>{try{return !!file&&statSync(file).isFile()}catch{return false}}
 const read=file=>{try{return JSON.parse(readFileSync(file,'utf8'))}catch{return null}}
 const running=pid=>{try{if(!Number.isInteger(pid)||pid<1)return false;process.kill(pid,0);return true}catch(e){return e.code==='EPERM'}}
 
@@ -32,65 +30,6 @@ export function options(args,env=process.env){
  if(value===null)return {...v,port:0}
  if(!/^\d+$/.test(value)||+value<1024||+value>65535)throw Error('Choose a port from 1024 to 65535.')
  return {...v,port:+value}
-}
-
-export function nativeCodexPaths(prefix,platform=process.platform,arch=process.arch){
- const cpu={x64:'x86_64',arm64:'aarch64'}[arch]
- const target={win32:'pc-windows-msvc',darwin:'apple-darwin',linux:'unknown-linux-musl'}[platform]
- if(!cpu||!target)return []
- const name=platform==='win32'?'codex.exe':'codex'
- // Modern npm installs place the native executable in an optional platform
- // package. Older versions vendored it directly under the main package.
- const base=join(prefix,'node_modules','@openai')
- const pkg='codex-'+platform+'-'+arch
- return [join(base,pkg),join(base,'codex','node_modules','@openai',pkg),join(base,'codex')]
-  .flatMap(dir=>['bin','codex'].map(bin=>join(dir,'vendor',cpu+'-'+target,bin,name)))
-}
-
-function availableCodex(){
- const binary=windows?'codex.exe':'codex'
- const dirs=[...paths,join(homedir(),'.local','bin')]
- if(windows&&process.env.LOCALAPPDATA)dirs.push(join(process.env.LOCALAPPDATA,'Programs','OpenAI','Codex','bin'))
- const candidates=dirs.map(dir=>join(dir,binary))
- // Prefer npm's own Unix shim over assuming a particular layout inside its
- // optional native package. Windows needs a real .exe for shell-free spawn.
- if(!windows)candidates.push(join(tools,'node_modules','.bin','codex'))
- const prefixes=[tools]
- if(windows){
-  prefixes.push(...dirs)
-  if(process.env.APPDATA)prefixes.push(join(process.env.APPDATA,'npm'))
- }
- for(const dir of prefixes)candidates.push(...nativeCodexPaths(dir))
- if(process.env.CODEX_BIN){
-  const explicit=resolve(process.env.CODEX_BIN)
-  if(!isFile(explicit))throw Error('CODEX_BIN must point to a Codex executable.')
-  return explicit
- }
- return candidates.find(isFile)
-}
-
-export function findNpm(node,dirs,win=windows){
- const bin=dirname(node)
- const cli=[join(bin,'node_modules','npm','bin','npm-cli.js'),join(bin,'..','lib','node_modules','npm','bin','npm-cli.js')]
- if(win)cli.push(...dirs.map(p=>join(p,'node_modules','npm','bin','npm-cli.js')))
- const script=cli.find(isFile)
- if(script)return [node,script]
- const npm=!win&&dirs.map(p=>join(p,'npm')).find(isFile)
- return npm?[npm]:null
-}
-
-function installCodex(){
- const npm=findNpm(process.execPath,paths)
- if(!npm)throw Error('Install the Codex CLI or a Node.js distribution that includes npm, then retry.')
- console.log('Installing @openai/codex for Stream Code in '+tools)
- mkdirSync(tools,{recursive:true})
- const args=['install','--prefix',tools,'--no-audit','--no-fund','--no-save','--no-package-lock','--ignore-scripts','--include=optional','@openai/codex@latest']
- const [cmd,...prefix]=npm
- const r=spawnSync(cmd,[...prefix,...args],{cwd:tools,stdio:'inherit',windowsHide:true})
- if(r.status!==0)throw Error('Codex installation failed. Check your npm connection or set CODEX_BIN.')
- const bin=availableCodex()
- if(!bin)throw Error('No native Codex binary was found. Install Codex for this platform and set CODEX_BIN.')
- return bin
 }
 
 export function loginState(binary){
@@ -158,9 +97,30 @@ export async function existing(port,record,fallback=4174){
  return null
 }
 
+// Closing the window leaves the local server running. After an update, replace
+// this folder's idle server so the new version does not talk to the old one.
+export async function retire(record,build=version,own=instance){
+ const saved=read(record)
+ if(!Number.isInteger(saved?.port)||!running(saved.pid))return false
+ let health
+ try{health=JSON.parse(await probe(saved.port,'health'))}catch{return false}
+ if(health.app!=='stream-code'||health.instance!==own||health.build===build)return false
+ const base=url(saved.port),nonce=(await probe(saved.port,'')).match(/name="studio" content="([^"]+)"/)?.[1]
+ if(!nonce)return false
+ try{
+  const res=await fetch(base+'api/state',{method:'POST',body:'{}',signal:AbortSignal.timeout(3000),
+   headers:{origin:base.slice(0,-1),'content-type':'application/json','x-studio':nonce}})
+  const {chats}=await res.json()
+  if(!res.ok||chats.some(chat=>['running','stopping'].includes(chat.status)))return false
+  process.kill(saved.pid)
+ }catch{return false}
+ for(let n=0;n<50&&running(saved.pid);n++)await sleep(100)
+ return true
+}
+
 export async function start(port,bin,record,entry=join(root,'studio.mjs')){
  const child=spawn(process.execPath,[entry],{
-  cwd:root,detached:true,windowsHide:true,stdio:'ignore',env:{...process.env,CODEX_BIN:bin,STUDIO_PORT:String(port)}
+  cwd:root,detached:true,windowsHide:true,stdio:'ignore',env:{...process.env,...(bin&&{CODEX_BIN:bin}),STUDIO_PORT:String(port)}
  })
  let failure
  child.once('error',e=>{failure=e})
@@ -231,24 +191,24 @@ async function launch(opts){
  }
  let address
  try{
+  if(!inspect)await retire(record)
   const openPort=isolatedDir()?await existing(null,record,null):await existing(opts.port,record)
   const port=openPort||await freePort(opts.port)
   address=url(port)
   console.log('Node '+process.versions.node)
-  let bin=availableCodex()
-  if(!bin&&!openPort&&!inspect&&!opts['no-install'])bin=installCodex()
-  const state=bin?loginState(bin):'missing'
-  console.log('Codex '+({connected:'connected to ChatGPT',other:'uses another login method. Sign in through ChatGPT to use Studio.',missing:'is missing',unavailable:'could not run', 'signed-out':'needs sign-in. Use the ChatGPT account button in the app.'})[state])
+  const bin=availableCodex()
   if(inspect){
+   const state=bin?loginState(bin):'missing'
+   console.log('Codex '+({connected:'connected to ChatGPT',other:'uses another login method. Sign in through ChatGPT to use it here.',missing:'is not installed. The app can add it.',unavailable:'could not run', 'signed-out':'needs sign-in. Use the account button in the app.'})[state])
+   let claude=false
+   try{claude=!!claudeBinary()}catch{}
+   console.log('Claude Code '+(claude?'is installed':'is not installed'))
    console.log((openPort?'Existing app at ':'Available address ')+address)
-   if(opts.check&&!openPort&&['missing','unavailable'].includes(state))process.exitCode=1
-   if(!bin&&!openPort)console.log('Normal setup installs @openai/codex into '+tools)
+   if(opts.check&&!openPort&&!claude&&['missing','unavailable'].includes(state))process.exitCode=1
    return
   }
-  if(!openPort){
-   if(!bin||state==='unavailable')throw Error('Install the Codex CLI or set CODEX_BIN, then retry.')
-   await start(port,bin,record)
-  }
+  console.log('Codex '+(bin?'found':'is not installed. Choose ChatGPT or Claude in the app.'))
+  if(!openPort)await start(port,bin,record)
   console.log((openPort?'Reusing Stream Code at ':'Stream Code ready at ')+address)
  }finally{if(held)unlinkSync(lock)}
  if(!opts['no-open'])await openApp(address,opts.browser)

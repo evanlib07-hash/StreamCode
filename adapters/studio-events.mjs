@@ -96,7 +96,9 @@ function previewErrors(errors){
 
 // One adapter per conversation. The caller routes only its own thread tree.
 // Resetting a turn never resets cumulative counters for the same Codex thread.
-export function studioEvents({emit,leadId='lead',clock,rootId,restore=[],onPreview,cwd=process.cwd()}){
+// Each Claude turn counts from zero. Codex counts for the life of its thread,
+// so only its own earlier usage can be the starting point after a restart.
+export function studioEvents({emit,leadId='lead',leadName='Codex',clock,rootId,restore=[],onPreview,cwd=process.cwd()}){
  let previewRoot,primaryURL
  const previewURLs=new Set()
  const meter=makeMeter(),people=new Map(),active=new Set(),totals=new Map(),fills=new Map()
@@ -112,7 +114,10 @@ export function studioEvents({emit,leadId='lead',clock,rootId,restore=[],onPrevi
    retired.delete(e.id)
   }
   if(e.kind==='retire')retired.add(e.id)
-  if(e.kind==='usage')totals.set(e.id,m.agent)
+  if(e.kind==='usage'&&e.provider!=='claude'&&leadName==='Codex'){
+   const old=totals.get(e.id)||{input:0,output:0,cost:0}
+   totals.set(e.id,{input:old.input+m.input,output:old.output+m.output,cost:0})
+  }
   if(e.kind==='context')fills.set(e.id,e.fill)
   if(e.kind==='handoff')delegated.add(e.to)
  }
@@ -120,9 +125,10 @@ export function studioEvents({emit,leadId='lead',clock,rootId,restore=[],onPrevi
   priorCrew.delete(id)
   if(active.has(id))return
   const resumed=people.has(id)&&id!==leadId
+  if(id===leadId&&people.has(id))people.set(id,{...people.get(id),name:leadName})
   if(!people.has(id)){
    const n=people.size
-   people.set(id,id===leadId?{name:'Codex',role:'Lead',parent:null,color:colors[0]}:{
+   people.set(id,id===leadId?{name:leadName,role:'Lead',parent:null,color:colors[0]}:{
     name:label(name,'Agent '+Math.max(1,n)),role:label(role,'Worker'),parent,color:colors[1+Math.max(0,n-1)%(colors.length-1)]
    })
   }
@@ -174,13 +180,13 @@ export function studioEvents({emit,leadId='lead',clock,rootId,restore=[],onPrevi
  }
  function usage(id,u){
   if(!u?.total)return
-  const old=totals.get(id)||{input:0,output:0}
+  const old=totals.get(id)||{input:0,output:0,cost:0}
   // Cached input and reasoning output are already included in these totals.
-  const input=count(u.total.inputTokens),output=count(u.total.outputTokens)
+  const input=count(u.total.inputTokens),output=count(u.total.outputTokens),cost=Math.max(old.cost,u.total.cost||0)
   if(input<old.input||output<old.output)return
   if(input>old.input||output>old.output){
-   totals.set(id,{input,output})
-   post(id,'usage',{input:input-old.input,output:output-old.output,cost:0})
+   totals.set(id,{input,output,cost})
+   post(id,'usage',{input:input-old.input,output:output-old.output,cost:cost-old.cost})
   }
   if(count(u.modelContextWindow)&&u.last?.totalTokens!=null){
    const fill=Math.min(1,count(u.last.totalTokens)/u.modelContextWindow)
@@ -332,7 +338,8 @@ export function studioEvents({emit,leadId='lead',clock,rootId,restore=[],onPrevi
   else if(method==='thread/status/changed'&&p.status?.type==='systemError')stop(id,'Session error')
   else if(method==='thread/closed')id===leadId?stop(id):retire(id)
  }
- return {accept,idFor,resetTurn(){
+ return {accept,idFor,resetTurn(newCounts=false){
+  if(newCounts)totals.clear()
   started.clear();completed.clear();tests.clear();waking.clear();primaryURL=undefined;previewURLs.clear()
   priorCrew.clear()
   for(const id of people.keys())if(id!==leadId&&!retired.has(id))priorCrew.add(id)

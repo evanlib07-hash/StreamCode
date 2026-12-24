@@ -7,9 +7,13 @@ import {promisify} from 'node:util'
 const run=promisify(execFile)
 const quote=value=>"'"+value.replaceAll("'","'\"'\"'")+"'"
 
-export function claudeBinary(env=process.env,userHome=homedir()){
- const folders=[join(userHome,'.local','bin'),...(env.PATH||'').split(delimiter)]
- const binary=folders.filter(isAbsolute).map(folder=>join(folder,'claude')).find(file=>{
+// npm on Windows adds a claude.cmd wrapper. Run the program it points to, as
+// batch files cannot be started without a shell.
+const names=platform=>platform==='win32'?['claude.exe',join('node_modules','@anthropic-ai','claude-code','bin','claude.exe')]:['claude']
+export function claudeBinary(env=process.env,userHome=homedir(),platform=process.platform){
+ const folders=[join(userHome,'.local','bin'),...(env.PATH||env.Path||'').split(delimiter)]
+ if(platform==='win32'&&env.APPDATA)folders.push(join(env.APPDATA,'npm'))
+ const binary=folders.filter(isAbsolute).flatMap(folder=>names(platform).map(name=>join(folder,name))).find(file=>{
   try{
    accessSync(file,constants.X_OK)
    return statSync(file).isFile()
@@ -19,9 +23,23 @@ export function claudeBinary(env=process.env,userHome=homedir()){
  return binary
 }
 
-export async function openClaudeCode(project,{env=process.env,userHome=homedir(),open=script=>
- run('/usr/bin/open',['-b','com.apple.Terminal',script],{timeout:10000})}={}){
- const binary=claudeBinary(env,userHome)
+// Pass both paths as data so no character in them can be read as a command.
+const windowsLaunch=`$start = New-Object System.Diagnostics.ProcessStartInfo
+$start.FileName = $env:STREAMCODE_CLAUDE
+$start.WorkingDirectory = $env:STREAMCODE_PROJECT
+$start.UseShellExecute = $true
+[void][System.Diagnostics.Process]::Start($start)`
+
+export async function openClaudeCode(project,{env=process.env,userHome=homedir(),platform=process.platform,open=script=>
+ run('/usr/bin/open',['-b','com.apple.Terminal',script],{timeout:10000}),shell=run}={}){
+ const binary=claudeBinary(env,userHome,platform)
+ if(platform==='win32'){
+  try{
+   await shell('powershell.exe',['-NoProfile','-NonInteractive','-Command',windowsLaunch],{windowsHide:true,timeout:15000,
+    env:{...env,STREAMCODE_CLAUDE:binary,STREAMCODE_PROJECT:project}})
+   return
+  }catch{throw Error('Could not open Claude Code in a new window.')}
+ }
  const directory=mkdtempSync(join(tmpdir(),'stream-code-claude-'))
  const script=join(directory,'Claude Code.command')
  try{
@@ -43,12 +61,17 @@ export async function openClaudeCode(project,{env=process.env,userHome=homedir()
 
 // Claude owns account credentials. Check the CLI's resolved billing method
 // before a turn so a configured API key cannot silently bill the user.
-export async function claudeSubscription(binary){
+export async function claudeAccount(binary){
+ if(!binary)try{binary=claudeBinary()}catch{return 'missing'}
+ let output
+ // The CLI exits with an error when signed out but still prints its status.
+ try{output=(await run(binary,['auth','status','--json'],{timeout:20000,windowsHide:true})).stdout}
+ catch(error){output=error.stdout}
  let status
- try{
-  const {stdout}=await run(binary,['auth','status','--json'],{timeout:6000})
-  status=JSON.parse(stdout)
- }catch{}
- if(!status?.loggedIn||status.authMethod!=='claude.ai')
+ try{status=JSON.parse(output)}catch{return 'unknown'}
+ return status?.loggedIn&&status.authMethod==='claude.ai'?'ready':'signedOut'
+}
+export async function claudeSubscription(binary){
+ if(await claudeAccount(binary)!=='ready')
   throw Error('Sign in to Claude Code with your Claude subscription, then try again.')
 }

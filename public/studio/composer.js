@@ -12,16 +12,16 @@ import {studioNode as $} from './stream-safe.js'
 const modes=[
  ['read','Read only','eye','Inspect files without editing the project.'],
  ['edit','Default permissions','shield','Edit project files. Ask me when a command needs approval.'],
- ['auto','Approve for me','auto','Codex reviews supported requests automatically. Project restrictions still apply.'],
+ ['auto','Approve for me','auto','The agent reviews supported requests automatically. Project restrictions still apply.'],
  ['full','Full access','unlock','Allow commands, network access and edits outside the project without asking.']
 ]
-export function permissions({openSheet,sheet,content,button,box,isClaude=()=>false}){
+export function permissions({openSheet,sheet,content,button,box,canReview=()=>true}){
  const mode=$('#mode')
  let selected='auto'
  function set(id){
   const [value,title,glyph,description]=modes.find(m=>m[0]===id)||modes[1]
   selected=value
-  mode.value=value;mode.dataset.mode=value;mode.title=isClaude()&&value==='edit'?'Review Claude file changes and commands before they run.':description
+  mode.value=value;mode.dataset.mode=value;mode.title=description
   const label=document.createElement('span');label.textContent=title
   mode.replaceChildren(icon(glyph),label,icon('chevron'))
   mode.setAttribute('aria-label','Permissions, '+title)
@@ -41,11 +41,11 @@ export function permissions({openSheet,sheet,content,button,box,isClaude=()=>fal
  mode.onclick=()=>{
   openSheet('Permissions')
   for(const [id,title,glyph,description] of modes){
-   if(id==='auto'&&isClaude())continue
+   if(id==='auto'&&!canReview())continue
    const option=button(content,'',()=>id==='full'&&selected!=='full'?confirm():apply(id),'access-option')
    option.dataset.mode=id;option.setAttribute('aria-pressed',String(selected===id))
    const label=document.createElement('span'),hint=document.createElement('small')
-   label.textContent=title;hint.textContent=isClaude()&&id==='edit'?'Ask before running commands or changing files.':description;label.append(hint)
+   label.textContent=title;hint.textContent=description;label.append(hint)
    option.append(icon(glyph),label,icon('check'))
   }
   content.querySelector('[aria-pressed=true]')?.focus()

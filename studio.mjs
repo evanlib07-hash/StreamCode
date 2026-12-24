@@ -7,7 +7,7 @@ import {randomBytes} from 'node:crypto'
 import {execFile} from 'node:child_process'
 import {promisify} from 'node:util'
 import {createStudio} from './adapters/studio.mjs'
-import {openClaudeCode} from './adapters/claude-code.mjs'
+import {claudeAccount,openClaudeCode} from './adapters/claude-code.mjs'
 import {listClaudeModels,runClaudeChat} from './adapters/claude-chat.mjs'
 import {createSpeech} from './adapters/dictation.mjs'
 import {checkForUpdate} from './adapters/updates.mjs'
@@ -63,16 +63,17 @@ async function chooseFolder(){
   return {path:stdout.trim()}
  }catch{throw Error('Could not open the folder picker. Paste a project path instead.')}
 }
-export async function serveStudio({port=0,home,projectsDir,transport,launchClaude=process.platform==='darwin'?openClaudeCode:null,
+export async function serveStudio({port=0,home,projectsDir,transport,launchClaude=['darwin','win32'].includes(process.platform)?openClaudeCode:null,
  claudeChat=existsSync(join(root,'node_modules','@anthropic-ai','claude-agent-sdk','sdk.mjs'))?runClaudeChat:null,
- loadClaudeModels=claudeChat?listClaudeModels:null}={}){
+ loadClaudeModels=claudeChat?listClaudeModels:null,
+ claudeStatus=claudeChat===runClaudeChat?claudeAccount:null,installCodex}={}){
  // Explicit fixture paths must never trigger migration of the user's data.
  const installed=process.env.STREAMCODE_PORTABLE==='1'||existsSync(join(root,'StreamCode.exe'))
  home??=join(dataDir(),'Studio')
  const instance=studioInstance(root,home)
  projectsDir??=isolatedDir()?join(isolatedDir(),'Projects'):
   process.env.LARP_PROJECTS_DIR||join(installed?dataDir():root,'Projects')
- const studio=createStudio({home,projectsDir,transport,launchClaude,claudeChat,loadClaudeModels})
+ const studio=createStudio({home,projectsDir,transport,launchClaude,claudeChat,loadClaudeModels,claudeStatus,installCodex})
  const speech=createSpeech(join(home,'..','speech-models'))
  const nonce=key()
  // The desktop launchers can share a detached Studio. Track workspace
@@ -134,7 +135,7 @@ export async function serveStudio({port=0,home,projectsDir,transport,launchClaud
     return send(200,readFileSync(file),'image/png')
    }
    if(req.method!=='GET')return denied()
-   if(route==='/health')return send(200,{app:'stream-code',version:2,instance})
+   if(route==='/health')return send(200,{app:'stream-code',version:2,build:installedVersion,instance})
    const path=route==='/preview'?'/studio/player.html':['/styles','/stream-lab'].includes(route)?'/studio/stream.html':['/','/chat-styles'].includes(route)?'/studio/index.html':route
    if(!assets.test(path))return send(404,{error:'Not found'})
    const file=join(root,path.startsWith('/shared/')?'':'public',path)

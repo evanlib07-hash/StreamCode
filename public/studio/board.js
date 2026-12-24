@@ -236,7 +236,7 @@ export function studioBoard(root){
   $('.sb-main .sb-heading b').textContent=selected?'Agent activity':agents.length?'Agents · '+agents.length:'Agents'
   $('.sb-main .sb-heading span').textContent=model.calls?model.calls+' tool call'+(model.calls===1?'':'s'):''
   if(!agents.length){
-   $('.sb-blank strong').textContent=running?'Starting Codex…':tech?'No tool calls yet':'Waiting for a prompt'
+   $('.sb-blank strong').textContent=running?(current?.provider==='claude'?'Starting Claude…':'Starting Codex…'):tech?'No tool calls yet':'Waiting for a prompt'
    $('.sb-blank span').textContent=tech?'This view tracks tools and context by agent.':'Agent activity will appear here.'
    return
   }

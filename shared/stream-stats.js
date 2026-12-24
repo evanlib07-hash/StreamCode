@@ -100,8 +100,12 @@ function updateTokens(agent,stats,e){
   stats[key]=Number.isSafeInteger(overall)?Math.max(stats[key],overall):stats[key]+agent[key]-old
  }
  const [inRate,outRate]=rates.get(e.model)||rates.get('gpt-5.4')
- if(e.total?.cost>0)stats.cost=Math.max(stats.cost,e.total.cost)
- else if(stats.input!==input||stats.output!==output){
+ // Claude turns report a cost and Codex turns are estimated. A chat can mix
+ // both, so add only what is new in the reported total.
+ const reported=stats.reported||0,claude=e.provider==='claude'
+ if(claude)stats.estimated=true
+ if(e.total?.cost>reported){stats.cost+=e.total.cost-reported;stats.reported=e.total.cost}
+ else if(!claude&&(stats.input!==input||stats.output!==output)){
   if(e.cost>0)stats.cost+=e.cost
   else{
    stats.estimated=true
