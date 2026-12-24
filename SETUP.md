@@ -2,7 +2,7 @@
 
 ## Windows desktop
 
-Open [Stream Code Setup.exe](<install/Stream Code Setup.exe?raw=1>) on Windows x64 with Microsoft Edge WebView2 Runtime. The installer adds a Start menu shortcut for your account. Leave **Open Stream Code** checked to start the app. The first launch installs missing Node.js and Codex components for your account. Complete any ChatGPT sign-in yourself. If Windows blocks the unsigned installer, use [the source launcher](#source-checkout).
+Open [Stream Code Setup.exe](<install/Stream Code Setup.exe?raw=1>) on Windows x64 with Microsoft Edge WebView2 Runtime. The installer adds a Start menu shortcut for your account. Leave **Open Stream Code** checked to start the app. The first launch installs Node.js for your account if it is missing. Then choose ChatGPT or Claude under Accounts and complete sign-in yourself. Stream Code can add Codex or [Claude Code](https://code.claude.com/docs/en/setup) for you. If Windows blocks the unsigned installer, use [the source launcher](#source-checkout).
 
 ## macOS desktop
 
@@ -14,7 +14,7 @@ cd Stream-Code
 sh setup.sh
 ```
 
-The launcher opens Main in your browser. Complete any ChatGPT sign-in yourself.
+The launcher opens Main in your browser. Choose ChatGPT or Claude under Accounts and complete sign-in yourself.
 
 To build an app tied to your source checkout, use macOS 13 or later with Xcode Command Line Tools installed. Run `xcode-select --install` first if you need the tools. Quit any older Stream Code window after saving drafts, then run these commands from the repository root.
 
@@ -98,7 +98,7 @@ sh setup.sh
 
 If [Node.js 22 or newer](https://nodejs.org/en/download) is installed you can also run `node setup.mjs` directly. Both launchers check for Node. If missing, they download the [official Node 24 archive](https://nodejs.org/dist/latest-v24.x/) for your processor, check its SHA-256 against the published manifest and extract it to the app’s private runtime directory. This leaves your system PATH unchanged.
 
-The launcher checks for the [Codex CLI](https://developers.openai.com/codex/cli/) on your PATH, in the Windows Codex app and in Stream Code’s private tools directory. If missing, it uses npm to install `@openai/codex` privately. The live app runs without any development dependencies.
+The launcher checks for the [Codex CLI](https://developers.openai.com/codex/cli/) on your PATH, in the Windows Codex app and in Stream Code’s private tools directory. If it is missing, the app still opens. Choose **Set up ChatGPT** under Accounts to install `@openai/codex` privately with npm, or use Claude instead.
 
 On first launch, if the Stream Code data folder does not exist, the app copies the old Larp Code data and leaves the original folder intact. Close the older app first. Your browser can recover older preferences on the same origin in the same profile.
 
@@ -120,7 +120,9 @@ In the installed desktop app, open **Account and settings → Check for Updates*
 
 Codex manages your ChatGPT sign-in. If prompted, use the account button in Stream Code and complete sign-in in your own browser. Keep credentials out of agent messages. If your CLI uses an API key, switch to ChatGPT with `codex login` and reconnect. The launcher only checks sign-in status. It sends no prompts.
 
-Install [Claude Code](https://code.claude.com/docs/en/setup) and sign in through Claude Code with your Claude subscription. Open the chat's model picker, choose **Claude Code** or **Codex**, then select a model from that provider. Both use the same composer and transcript. Switching providers sends relevant conversation history to the newly selected provider. Claude asks before running commands or changing files under Default permissions. From a source checkout, run `npm ci` to enable Claude chat.
+Choose **Set up Claude** under Accounts to add [Claude Code](https://code.claude.com/docs/en/setup) with Anthropic's installer, then **Sign in with Claude** to use your Claude subscription. Open the chat's model picker, choose **Claude Code** or **Codex**, then select a model from that provider. Both use the same composer and transcript. Switching providers sends relevant conversation history to the newly selected provider. From a source checkout, run `npm ci` to enable Claude chat.
+
+Claude shows its work the same way Codex does: live game preview, several agents at once, agent labels, code snippets, steering and Swarm hard. Under Default permissions Claude edits files inside the project without asking. On macOS and Linux it also runs commands in a sandbox limited to the project, and asks before a command uses the network or leaves the sandbox. On Windows, and anywhere the sandbox is unavailable, Claude asks before running commands. **Approve for me** appears for Claude models that support automatic review. Claude Code keeps its own session history for the project. The cost shown for Claude is an estimate at API list prices. Your subscription covers these turns.
 
 ## Options
 
@@ -128,11 +130,11 @@ Append any of these options to either command.
 
 | Option | Effect |
 | --- | --- |
-| `--check` | Check Node, Codex sign-in and app availability without installing or starting anything. |
+| `--check` | Check Node, Codex sign-in, Claude Code and app availability without installing or starting anything. |
 | `--dry-run` | Print what setup finds and the address it would use. |
 | `--browser` | Open a browser tab instead of an app window. |
 | `--no-open` | Start or reuse the server and print its URL without opening a window. |
-| `--no-install` | Skip automatic installation. |
+| `--no-install` | Do not download Node.js if it is missing. |
 | `--port 4330` | Prefer another port on first launch. An already running workspace takes precedence. |
 
 ## Troubleshooting

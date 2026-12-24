@@ -2,11 +2,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createServer} from 'node:http'
 import {mkdtempSync,mkdirSync,readFileSync,rmdirSync,unlinkSync,writeFileSync} from 'node:fs'
-import {spawnSync} from 'node:child_process'
+import {spawn,spawnSync} from 'node:child_process'
+import {once} from 'node:events'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {existing,findNpm,freePort,identify,nativeCodexPaths,options,start} from '../setup.mjs'
+import {existing,freePort,identify,options,retire,start} from '../setup.mjs'
+import {findNpm,nativeCodexPaths} from '../adapters/codex-install.mjs'
 import {dataPath,studioInstance} from '../adapters/data.mjs'
 
 const root=fileURLToPath(new URL('..',import.meta.url))
@@ -134,4 +136,36 @@ test('npm Codex lookup handles native and nested package layouts',()=>{
  assert.ok(windows.includes(join('tools','node_modules','@openai','codex','node_modules','@openai','codex-win32-x64','vendor','x86_64-pc-windows-msvc','codex','codex.exe')))
  assert.ok(nativeCodexPaths('tools','linux','arm64').some(bin=>bin.includes('aarch64-unknown-linux-musl')))
  assert.ok(nativeCodexPaths('tools','darwin','arm64').some(bin=>bin.includes('aarch64-apple-darwin')))
+})
+
+test('an update replaces this folder’s idle server and leaves a busy or unrelated one running',async t=>{
+ const dir=mkdtempSync(join(tmpdir(),'stream-code-retire-')),entry=join(dir,'old.mjs'),record=join(dir,'launcher.json')
+ const children=[]
+ t.after(()=>{
+  for(const child of children)child.kill()
+  for(const file of [entry,record])unlinkSync(file)
+  rmdirSync(dir)
+ })
+ writeFileSync(entry,`
+  import {createServer} from 'node:http'
+  const [instance,build,status]=process.argv.slice(2)
+  const app=createServer((req,res)=>{
+   if(req.url==='/health')return res.end(JSON.stringify({app:'stream-code',version:2,instance,...(build&&{build})}))
+   if(req.url==='/')return res.end('<meta name="studio" content="key">')
+   const allowed=req.headers['x-studio']==='key'&&req.headers.origin==='http://'+req.headers.host
+   res.writeHead(allowed?200:403).end(JSON.stringify({chats:[{status}]}))
+  }).listen(0,'127.0.0.1',()=>process.stdout.write(String(app.address().port)))
+ `)
+ const retired=async(...args)=>{
+  const child=spawn(process.execPath,[entry,...args],{stdio:['ignore','pipe','inherit']})
+  children.push(child)
+  const [port]=await once(child.stdout,'data')
+  writeFileSync(record,JSON.stringify({pid:child.pid,port:+port}))
+  return retire(record,'9.9.9','ours')
+ }
+ assert.equal(await retired('ours','','running'),false)
+ assert.equal(await retired('ours','9.9.9','idle'),false)
+ assert.equal(await retired('other','','idle'),false)
+ assert.equal(await retired('ours','','idle'),true)
+ assert.equal(await retired('ours','2.3.1','error'),true)
 })

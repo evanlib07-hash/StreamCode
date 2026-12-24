@@ -1,0 +1,40 @@
+name: Build Stream Code for Windows
+on:
+  push:
+    branches-ignore: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm test
+  package:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Build, install, repair and remove
+        run: ./packaging/build.ps1 -SmokeTest
+        shell: powershell
+      - name: Open the packaged app without Codex or Claude
+        run: ./packaging/first-run.ps1
+        shell: powershell
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stream-code-windows
+          path: |
+            packaging/dist/Stream Code Setup.exe
+            packaging/dist/Stream Code Setup.exe.sha256
+          if-no-files-found: error

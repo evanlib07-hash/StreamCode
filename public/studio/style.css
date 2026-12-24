@@ -246,9 +246,14 @@ dialog header{justify-content:space-between;font-size:16px;margin-bottom:14px}
 dialog header strong{font-weight:590}
 #sheetBody{color:var(--dim);line-height:1.55;overflow-wrap:anywhere}
 #sheetBody code{font:12px/1.55 var(--mono)}
+.accounts section{padding:0 0 14px;margin:0 0 14px;border-bottom:1px solid var(--edge)}
+.accounts section:last-child{border:0;padding:0;margin:0}
+.accounts a{border-radius:var(--ctl-radius)}
+.accounts h3{font-size:14px;font-weight:590;color:var(--fg);margin:0 0 3px}
+.accounts p{margin:0 0 4px}
 #decision label,#sheetBody label{display:block;margin-top:12px}
 #decision input,#sheetBody input{display:block;margin:8px 0;width:100%;background:var(--bg);border:1px solid var(--edge);border-radius:var(--ctl-radius);padding:9px;color:var(--fg)}
-#decision button,button.popup{display:inline-flex;border:1px solid var(--edge);padding:7px 11px;font-size:13px;color:var(--fg);font-weight:510;margin:5px 6px 0 0;background:var(--raised)}
+#decision button,.popup:is(button,a){text-decoration:none;display:inline-flex;border:1px solid var(--edge);padding:7px 11px;font-size:13px;color:var(--fg);font-weight:510;margin:5px 6px 0 0;background:var(--raised)}
 button.popup:enabled:hover,#decision button:hover{border-color:var(--dim)}
 #decision .primary,.popup.primary,.popup.primary:hover{color:white;background:var(--cta);border-color:transparent}
 .design,.choice{width:100%;text-align:left;justify-content:start;padding:10px;gap:10px;color:var(--fg)}

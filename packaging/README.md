@@ -1,4 +1,4 @@
-# Stream Code 2.3.1 for Windows
+# Stream Code 2.3.2 for Windows
 
 The installer includes the native app, Main game preview and a standalone sample replay in `Stream Code Replay.html`. Installation is per user and requires no administrator access.
 
@@ -17,7 +17,7 @@ npm run release
 
 The build compiles the desktop shell in a fresh staging folder, so a running development copy can stay open. It collects only the files needed for the app, then uses [NSIS](https://nsis.sourceforge.io/Download) to produce `packaging\dist\Stream Code Setup.exe` and `Stream Code Setup.exe.sha256` in the same folder. The WebView2 SDK and portable compiler downloads are checked against pinned hashes. For offline builds, cache both downloads, run `npm run replay` and invoke the build script with `-Offline`.
 
-The build checks that the desktop manifest and executable file version both match `2.3.1.0`. To package an existing shell, use `-SkipShellBuild` for `desktop\bin` or specify a folder containing the matching executable, DLLs and WebView2 license.
+The build checks that the desktop manifest and executable file version both match `2.3.2.0`. To package an existing shell, use `-SkipShellBuild` for `desktop\bin` or specify a folder containing the matching executable, DLLs and WebView2 license.
 
 ```powershell
 & '.\packaging\build.ps1' -Offline -ShellDir '.\desktop\bin'
@@ -31,7 +31,7 @@ Save drafts and close any previous version first. The new release installs in it
 
 Run `& '.\Install.ps1'` from the checkout to verify the checksum, install and launch. The script checks `packaging\dist` first, then `install`. Use `-CheckOnly` to verify without installing.
 
-For a guided installation, open **Stream Code Setup.exe**. The wizard adds a shortcut to the current user's Start menu and offers to open Stream Code. The app uses Microsoft Edge WebView2 Runtime. The first launch checks Node.js and Codex and installs them for this account if needed. The user completes any ChatGPT sign-in.
+For a guided installation, open **Stream Code Setup.exe**. The wizard adds a shortcut to the current user's Start menu and offers to open Stream Code. The app uses Microsoft Edge WebView2 Runtime. The first launch installs Node.js for this account if needed. The user then chooses ChatGPT or Claude. The app can add Codex or Claude Code, and the user completes sign-in.
 
 Pop out the game preview to move it to another monitor or keep it visible while the main window is minimized. Drag the title bar to move it and drag any edge to resize it. Clear **Always on top** to unpin it. The app saves this preference and each window’s position and size separately in `%LOCALAPPDATA%\Stream Code`.
 

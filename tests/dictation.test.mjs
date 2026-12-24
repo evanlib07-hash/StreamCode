@@ -92,7 +92,7 @@ test('Windows transcribes multiple spoken phrases and bounds concurrent requests
  const fixture=createSpeech(root)
  const transcribe=data=>fixture.transcribe(data,true)
  const exe=join(process.env.SystemRoot||'C:\\Windows','System32','WindowsPowerShell','v1.0','powershell.exe')
- const sample=spawnSync(exe,['-NoLogo','-NoProfile','-NonInteractive','-Command',synthesize],{windowsHide:true,timeout:15000})
+ const sample=spawnSync(exe,['-NoLogo','-NoProfile','-NonInteractive','-Command',synthesize],{windowsHide:true,timeout:60000})
  if(sample.status===2||sample.error?.code==='ENOENT')return t.skip('Windows English speech engine unavailable')
  assert.equal(sample.status,0,String(sample.stderr))
  assert(sample.stdout.length>32000)

@@ -16,8 +16,8 @@ using Microsoft.Web.WebView2.WinForms;
 
 [assembly: AssemblyTitle("Stream Code")]
 [assembly: AssemblyProduct("Stream Code")]
-[assembly: AssemblyVersion("2.3.1.0")]
-[assembly: AssemblyFileVersion("2.3.1.0")]
+[assembly: AssemblyVersion("2.3.2.0")]
+[assembly: AssemblyFileVersion("2.3.2.0")]
 
 internal static class Launcher
 {
@@ -77,7 +77,6 @@ internal static class Launcher
             proc.OutputDataReceived += delegate(object sender, DataReceivedEventArgs e) {
                 if (String.IsNullOrEmpty(e.Data)) return;
                 if (e.Data.StartsWith("Downloading a private")) report("Installing the private Node.js runtime…");
-                if (e.Data.StartsWith("Installing @openai/codex")) report("Installing Codex for this app…");
                 if (e.Data.StartsWith("Codex ")) report("Connecting to the local workspace…");
                 var result = Regex.Match(e.Data, @"^(?:Reusing Stream Code at |Stream Code ready at )(http://127\.0\.0\.1:\d{4,5}/)$");
                 if (result.Success) ready = new Uri(result.Groups[1].Value);

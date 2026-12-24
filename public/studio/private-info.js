@@ -186,7 +186,7 @@ export function privateInfo({header,lab}={}){
  if(header&&!lab){
   button=document.createElement('button')
   button.className='pv-toggle';button.type='button'
-  button.title='Hide private info · Ctrl+Shift+H\nEmails, IPs, keys, card numbers and passwords are hidden on screen. Codex still gets what you type.'
+  button.title='Hide private info · Ctrl+Shift+H\nEmails, IPs, keys, card numbers and passwords are hidden on screen. Your agent still gets what you type.'
   button.setAttribute('aria-keyshortcuts','Control+Shift+H Meta+Shift+H')
   button.setAttribute('aria-label','Private info')
   button.setAttribute('data-private-ok','')
